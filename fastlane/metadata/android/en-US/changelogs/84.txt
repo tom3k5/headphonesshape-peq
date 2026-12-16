@@ -1,0 +1,6 @@
+v1.0.0 — Initial public release:
+- 8,850+ AutoEQ headphone models with target simulation and direct apply-to-EQ
+- 5–32 band Parametric EQ studio with preamp headroom protection and logarithmic chart
+- USB-C DAC/AMP HID support for 29 devices (MOONDROP Position & Dawn Pro 2, CrinEar Protocol Max & Micro, FiiO KA15 / K13 R2R, TRN Black Pearl, TANCHJIM SPACE II, Fosi Audio DS3)
+- English, Polish, and Simplified Chinese UI
+- Offline-first, zero telemetry, Apache 2.0 open source

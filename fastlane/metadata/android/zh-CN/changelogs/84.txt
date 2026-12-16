@@ -1,0 +1,6 @@
+v1.0.0 — 首个公开发布版本：
+- 支持 8,850+ AutoEQ 耳机模型与目标曲线仿真并可直接应用到 EQ
+- 支持 5–32 频段参量均衡器工作室，配备前级动态余量保护与对数频响图
+- 支持 29 款 USB-C DAC/耳放设备（MOONDROP Position / Dawn Pro 2、CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R、TRN Black Pearl、TANCHJIM SPACE II、Fosi DS3）
+- 简体中文、英语和波兰语完整界面
+- 离线优先，零遥测，Apache 2.0 开源协议

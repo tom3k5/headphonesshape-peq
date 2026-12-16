@@ -1,0 +1,6 @@
+v1.0.0 — Pierwsze wydanie publiczne:
+- Symulacja ponad 8 850 modeli słuchawek AutoEQ z bezpośrednim zastosowaniem w zakładce EQ
+- Studio PEQ (5–32 pasm) ze wskaźnikiem headroom i wykresem logarytmicznym
+- Obsługa USB-C DAC/AMP dla 29 urządzeń (MOONDROP Position i Dawn Pro 2, CrinEar Protocol Max i Micro, FiiO KA15 / K13 R2R, TRN Black Pearl, TANCHJIM SPACE II, Fosi Audio DS3)
+- Pełna polska, angielska i chińska wersja językowa
+- Tryb offline-first, brak telemetrii, licencja Apache 2.0

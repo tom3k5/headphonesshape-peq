@@ -1,0 +1,13 @@
+# Privacy Policy — HeadphonesShape PEQ
+
+**Last updated:** December 13, 2026
+
+**HeadphonesShape PEQ** (`io.github.tom3k5.headphonesshapepeq`) is an offline-first, open-source Android application. Official project page: [innovibe.pl/en/headphonesshape-peq/](https://innovibe.pl/en/headphonesshape-peq/) (Polish: [innovibe.pl/headphonesshape-peq/](https://innovibe.pl/headphonesshape-peq/)).
+
+- **No telemetry or analytics:** The app contains no analytics SDKs, crash-reporting trackers, advertising libraries, or user accounts.
+- **Local storage only:** Custom EQ profiles, app preferences, and cached AutoEQ measurements stay in private app storage on your device and are never uploaded anywhere.
+- **USB-C DAC/AMP hardware access:** Android USB Host permission is requested solely to read and write PEQ filter parameters on the USB audio device you connect.
+- **Bluetooth GAIA (optional beta/diagnostic builds):** Release and Play builds request no Bluetooth permissions. Internal beta/perf builds may use Bluetooth permissions strictly when you choose to connect to a compatible Bluetooth DAC to transfer PEQ settings.
+- **On-demand AutoEQ downloads:** The app makes network requests only when you explicitly browse or refresh AutoEQ headphone models/targets from GitHub (`jaakkopasanen/AutoEq`).
+- **Voluntary bug & hardware reports:** Tapping **SEND REPORT** or **REPORT BUG OR SEND FEEDBACK** opens your browser to a pre-filled GitHub Issues link (`github.com/tom3k5/headphonesshape-peq/issues/new`) that you review and choose whether to submit. Hardware report links contain only technical fields (`VID:PID`, USB interface/HID descriptors, chip probe summary, phone manufacturer/model, Android version, and app channel/version) — never device serial numbers, saved EQ profiles, files, or personal contact details.
+- **Contact & source:** Source code and issue tracker are hosted at [github.com/tom3k5/headphonesshape-peq](https://github.com/tom3k5/headphonesshape-peq).

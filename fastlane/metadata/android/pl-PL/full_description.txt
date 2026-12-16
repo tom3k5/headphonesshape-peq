@@ -1,0 +1,17 @@
+HeadphonesShape PEQ zamienia smartfon z Androidem w niezależne studio akustyczne słuchawek oraz precyzyjny sterownik DAC/AMP USB-C.
+
+Najważniejsze funkcje:
+- Studio parametrycznego korektora PEQ (5–32 pasma): edytuj częstotliwość, dobroć Q i wzmocnienie z ochroną przed przesterowaniem (preamp i headroom) oraz interaktywnym wykresem logarytmicznym.
+- Ponad 8 850 modeli AutoEQ i symulacja brzmienia: przeszukuj bazę słuchawek AutoEQ, porównuj sygnatury i symuluj brzmienie jednych słuchawek na drugich — a następnie zastosuj wynik bezpośrednio w zakładce EQ.
+- Narzędzia Sound Studio: szybka regulacja barwy Tone Tilt (Bass, Vocals, Air), suwak siły korekcji (Morph) oraz natychmiastowe porównanie A/B z wyrównaniem głośności.
+- Sprzętowe sterowanie DAC/AMP USB-C: wgrywaj wielopasmowe presety PEQ bezpośrednio do pamięci urządzenia przez USB HID w 29 obsługiwanych przetwornikach (m.in. MOONDROP Position i Dawn Pro 2, CrinEar Protocol Max i Micro, FiiO KA15 / K13 R2R / JA11 / Air Link, SnowSky RETRO NANO i Melody, TRN Black Pearl, TANCHJIM SPACE II, Fosi Audio DS3, JCally JM12, Kiwi Ears AD1 / Allegro Mini, LETSHUOER LC01, EPZ TP65 i inne).
+- Pełna niezależność offline: własne profile, gotowe presety i obsługa USB działają bez dostępu do internetu.
+- Interfejs w języku polskim, angielskim i chińskim uproszczonym.
+
+Prywatność i otwarty kod:
+- Zero telemetrii, zero reklam i zero trackerów.
+- Połączenie sieciowe służy wyłącznie do pobierania danych AutoEQ na żądanie użytkownika.
+- Otwarte oprogramowanie na licencji Apache 2.0.
+
+Strona projektu: https://innovibe.pl/headphonesshape-peq/
+Kod źródłowy i lista urządzeń: https://github.com/tom3k5/headphonesshape-peq

@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Supported devices
+    url: https://github.com/tom3k5/headphonesshape-peq#supported-hardware
+    about: "Check whether your DAC is listed before you report. Easier: plug the DAC into HeadphonesShape PEQ, tap ADD / REPORT THIS DAC, and tap SEND REPORT to open a pre-filled issue on GitHub."

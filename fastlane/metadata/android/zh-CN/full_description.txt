@@ -1,0 +1,17 @@
+HeadphonesShape PEQ 将您的 Android 手机变成独立的耳机声学工作站与 USB-C DAC/耳放硬件控制器。
+
+主要功能：
+- 5–32 频段参量均衡器 (PEQ) 工作站：支持在对数频响图上拖拽频段，精确调整频率、Q 值和增益，并内置前级增益与动态余量防削波保护。
+- 8,850+ AutoEQ 耳机模型与目标仿真：浏览 AutoEQ 耳机测量库，对比目标曲线并在现有耳机上模拟另一副耳机的声音特性，然后直接应用至 EQ 并写入硬件。
+- Sound Studio 快捷微调：支持 Tone Tilt（Bass、Vocals、Air）三段音色微调、强度混合滑块以及响度匹配即时 A/B 对比。
+- USB-C DAC/耳放硬件写入：通过 USB HID 将多频段 PEQ 参数直接写入支持设备，兼容 29 款硬件 DAC（包括 MOONDROP Position / Dawn Pro 2、CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R / JA11 / Air Link、SnowSky RETRO NANO / Melody、TRN Black Pearl、TANCHJIM SPACE II、Fosi Audio DS3、JCally JM12、Kiwi Ears AD1 / Allegro Mini、LETSHUOER LC01、EPZ TP65 等）。
+- 离线优先设计：预设管理、本地调音及 USB 写入完全无需联网。
+- 支持英语、波兰语和简体中文界面。
+
+隐私与开源：
+- 零遥测、零广告、零分析统计 SDK。
+- 仅在您主动获取或刷新 AutoEQ 耳机数据时发起网络请求。
+- 基于 Apache 2.0 协议开源。
+
+项目主页：https://innovibe.pl/en/headphonesshape-peq/
+源代码与支持设备列表：https://github.com/tom3k5/headphonesshape-peq
