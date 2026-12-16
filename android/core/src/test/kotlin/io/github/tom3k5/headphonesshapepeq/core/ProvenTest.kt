@@ -169,9 +169,9 @@ class ProvenTest {
         }
     }
 
-    @Test fun `the TRN offers its six verified settings rows and the Micro and Echo-A show read-only MIC GAIN`() {
+    @Test fun `the TRN offers its five verified settings rows and the Micro and Echo-A show read-only MIC GAIN`() {
         val trn = WalkPlayProfiles.trn
-        val trnRows = listOf("volume", "dac-filter", "work-mode", "gain-mode", "balance", "mic")
+        val trnRows = listOf("dac-filter", "work-mode", "gain-mode", "balance", "mic")
         release {
             assertEquals(trnRows, WalkPlaySettings.offered(trn).map { it.id })
             for (p in listOf(WalkPlayProfiles.micro, WalkPlayProfiles.echoA)) assertEquals(listOf("mic"), WalkPlaySettings.offered(p).map { it.id }, p.id)

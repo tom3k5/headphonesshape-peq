@@ -332,6 +332,9 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="dac_max_volume_note">作用于所有配置 · 保存在 DAC 中</string>
     <string name="dac_factory_reset">恢复出厂设置</string>
     <string name="dac_factory_reset_detail">先备份，再恢复出厂</string>
+    <string name="dac_factory_reset_status">先备份</string>
+    <string name="dac_factory_reset_action">恢复出厂</string>
+    <string name="dac_factory_reset_hold_hint">按住以开始恢复出厂设置</string>
     <string name="dac_flat_eq_title">DAC 音效</string>
     <string name="dac_flat_eq_active">已启用 EQ</string>
     <string name="dac_flat_eq_off_action">关闭 EQ</string>

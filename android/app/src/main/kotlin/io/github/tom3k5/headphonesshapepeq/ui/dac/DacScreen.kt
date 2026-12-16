@@ -78,6 +78,7 @@ import io.github.tom3k5.headphonesshapepeq.core.native.SettingKind
 import io.github.tom3k5.headphonesshapepeq.core.native.SettingReading
 import io.github.tom3k5.headphonesshapepeq.core.native.SettingWriteOutcome
 import io.github.tom3k5.headphonesshapepeq.core.native.VolumeTrim
+import io.github.tom3k5.headphonesshapepeq.core.native.WalkPlaySettings
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
@@ -312,9 +313,50 @@ internal fun DacScreen(
                     )
                 }
             }
-            // Capture the pass with the displayed value so a drag cannot use the old volume before recomposition.
+            DeviceCapabilitiesCard(
+                target = target,
+                slotCount = device.pickerSlots.size,
+                slotNames = device.slotNames,
+                firmware = firmware,
+            )
+            // the FreeDSP Mini: what was read (firmware, slot, pre-gain, every band) as plain text, so a user without adb can screenshot it; it wraps and the page scrolls
+            (device.snapshot?.familyState as? io.github.tom3k5.headphonesshapepeq.core.native.FamilyState.FreeDspMini)?.let { mini ->
+                Text(mini.pageLines().joinToString("\n") { CoreText.translate(context, it) }, style = Type.small, color = c.textDim, modifier = Modifier.padding(start = 6.dp, top = 8.dp).testTag("dac_mini_read"))
+            }
+            if (device.resetOffered && device.resetEnabled) ResetRow(
+                connected = device.link == Link.CONNECTED,
+                tapToConnect = device.tapToConnect,
+                sending = device.busy || device.transferring,
+                onConnect = { device.connect() },
+                onHoldComplete = { device.askFactoryReset() },
+                onQuickTap = { onNotSent(UiText.res(R.string.dac_factory_reset_hold_hint)) },
+            )
+            // Single-slot writable DACs without a Default/Bypass slot or EQ switch (e.g. TRN Black Pearl): turn off active EQ by writing 0 dB flat.
+            val offersFlatEq = !preview && !target.eqReadOnly && !device.slotPicker &&
+                target.settings.none { it.id == FamilySettings.EQ_SWITCH || it.id == FamilySettings.PRESET } &&
+                target.moondrop == null
+            if (offersFlatEq) {
+                val snap = if (device.link == Link.CONNECTED) device.snapshot else null
+                val hasCustomCurve = remember(snap) { snap?.hasActiveEqCurve() }
+                FlatEqRow(
+                    connected = device.link == Link.CONNECTED,
+                    tapToConnect = device.tapToConnect,
+                    hasCustom = hasCustomCurve,
+                    sending = flatSending || device.transferring,
+                    onConnect = { device.connect() },
+                    onHoldComplete = onResetEqToFlat,
+                    onQuickTap = { onNotSent(UiText.res(R.string.dac_flat_eq_hold_hint)) },
+                )
+            }
+            HeadphonesRow(
+                headphone = connectedHeadphone,
+                dacName = name,
+                onClick = onPickHeadphones,
+            )
+            // Order settings ergonomically from rarely changed / peripheral controls at the top down to frequent thumb-zone controls at the bottom.
+            val orderedSettings = remember(settings) { orderDacSettings(settings) }
             val settingsPass = device.settingsPasses
-            settings.forEachIndexed { i, s ->
+            orderedSettings.forEachIndexed { i, s ->
                 val shown: Shown
                 val value: Int?
                 if (preview) {
@@ -341,18 +383,12 @@ internal fun DacScreen(
                 val scaleChange = edits.scaleChange
                 // preview: the controls move locally; real DAC: only a setting that passed the write self-test (writeVerified) or, in a review build, any row with a write frame is sent
                 val writable = !preview && s.writeEnabled && s.read != null && device.link == Link.CONNECTED
-                val groupGap = if (i > 0 && s.group != settings[i - 1].group) Grid.GROUP - Grid.GAP else 0.dp
-                // A section's small caps header sits above its first row, after the gap that separates the groups.
-                val section = s.section
-                if (section != null) Text(
-                    CoreText.translate(context, section), style = Type.small, color = c.textDim, maxLines = 1,
-                    modifier = Modifier.padding(start = 6.dp, top = groupGap).testTag("dac_section_${section.lowercase()}"),
-                )
+                val groupGap = if (i == 0 || settingZone(s) != settingZone(orderedSettings[i - 1])) Grid.GROUP - Grid.GAP else 0.dp
                 if (s.kind == SettingKind.CHOICE && s.inlineChoice) InlineChoice(
                     s, value, preview || writable, dim,
                     onPick = { v -> pick(s, v) },
                     onBlocked = { onControlBlocked(s) },
-                    modifier = Modifier.padding(top = if (section != null) 0.dp else groupGap),
+                    modifier = Modifier.padding(top = groupGap),
                 ) else SettingRow(
                     s, value, shown, dim, preview || writable, levelMax,
                     detail = when {
@@ -381,7 +417,7 @@ internal fun DacScreen(
                     onPick = { v -> pick(s, v) },
                     onBlocked = { onControlBlocked(s) },
                     onOpen = { if (!preview && device.tapToConnect) device.connect() else choosing = s.id },
-                    modifier = Modifier.padding(top = if (section != null) 0.dp else groupGap),
+                    modifier = Modifier.padding(top = groupGap),
                 )
                 // MAX VOLUME is not a register of its own: one line says what it does (owner's sketch A, 25.11.2026)
                 if (s.id == VolumeTrim.ID) Text(
@@ -389,47 +425,6 @@ internal fun DacScreen(
                     modifier = Modifier.padding(start = 6.dp).testTag("dac_note_${s.id}"),
                 )
             }
-            // Single-slot writable DACs without a Default/Bypass slot or EQ switch (e.g. TRN Black Pearl): turn off active EQ by writing 0 dB flat.
-            val offersFlatEq = !preview && !target.eqReadOnly && !device.slotPicker &&
-                target.settings.none { it.id == FamilySettings.EQ_SWITCH || it.id == FamilySettings.PRESET } &&
-                target.moondrop == null
-            if (offersFlatEq) {
-                val snap = if (device.link == Link.CONNECTED) device.snapshot else null
-                val hasCustomCurve = remember(snap) { snap?.hasActiveEqCurve() }
-                FlatEqRow(
-                    connected = device.link == Link.CONNECTED,
-                    tapToConnect = device.tapToConnect,
-                    hasCustom = hasCustomCurve,
-                    sending = flatSending || device.transferring,
-                    onConnect = { device.connect() },
-                    onHoldComplete = onResetEqToFlat,
-                    onQuickTap = { onNotSent(UiText.res(R.string.dac_flat_eq_hold_hint)) },
-                )
-            }
-            HeadphonesRow(
-                headphone = connectedHeadphone,
-                dacName = name,
-                onClick = onPickHeadphones,
-            )
-            DeviceCapabilitiesCard(
-                target = target,
-                slotCount = device.pickerSlots.size,
-                slotNames = device.slotNames,
-                firmware = firmware,
-            )
-            // the FreeDSP Mini: what was read (firmware, slot, pre-gain, every band) as plain text, so a user without adb can screenshot it; it wraps and the page scrolls
-            (device.snapshot?.familyState as? io.github.tom3k5.headphonesshapepeq.core.native.FamilyState.FreeDspMini)?.let { mini ->
-                Text(mini.pageLines().joinToString("\n") { CoreText.translate(context, it) }, style = Type.small, color = c.textDim, modifier = Modifier.padding(start = 6.dp, top = 8.dp).testTag("dac_mini_read"))
-            }
-            // SnowSky Melody and Tiny A, FiiO KA15 and the WalkPlay Micro, Echo-A and TRN: the factory reset. Dimmed (a tap only says why) until the reset is proven (FiioReset.VERIFIED,
-            // WalkPlayReset.VERIFIED) or the build is a review build, which opens it and still says NOT VERIFIED; the sheet (HeadphonesShapeApp) runs the flow.
-            // A release shows the row only once the reset is proven.
-            if (device.resetOffered && device.resetEnabled) ResetRow(
-                enabled = device.resetEnabled && device.link == Link.CONNECTED,
-                verified = device.resetEnabled,
-                onTap = { device.askFactoryReset() },
-                modifier = Modifier.padding(top = Grid.GROUP - Grid.GAP),
-            )
         }
         confirmMode?.let { (row, value) ->
             val choice = CoreText.translate(context, row.options[value])
@@ -563,14 +558,18 @@ private fun SettingRow(
     }
 }
 
-/** Row for single-slot DACs without a hardware Default/Bypass slot: writes a flat 0 dB curve and 0 dB preamp. */
-/** Row for single-slot DACs without a hardware Default/Bypass slot: hold-to-bypass pill matching HoldToSend. */
+/** Shared DAC action row: stacked status on the left and a hold-to-trigger pill on the right. */
 @Composable
-private fun FlatEqRow(
+private fun HoldActionRow(
+    title: String,
+    statusText: String?,
+    pillLabel: String,
     connected: Boolean,
     tapToConnect: Boolean,
-    hasCustom: Boolean?,
+    active: Boolean,
     sending: Boolean,
+    rowTag: String,
+    holdTag: String,
     onConnect: () -> Unit,
     onHoldComplete: () -> Unit,
     onQuickTap: () -> Unit,
@@ -580,26 +579,12 @@ private fun FlatEqRow(
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
     val fill = remember { Animatable(0f) }
-    val active = connected && hasCustom == true && !sending
     val activeState = rememberUpdatedState(active)
     val connectState = rememberUpdatedState(tapToConnect)
     val onConnectNow = rememberUpdatedState(onConnect)
     val onDoneNow = rememberUpdatedState(onHoldComplete)
     val onQuickTapNow = rememberUpdatedState(onQuickTap)
 
-    val statusText = when {
-        !connected || hasCustom == null -> "..."
-        sending -> stringResource(R.string.dac_flat_eq_clearing)
-        hasCustom -> stringResource(R.string.dac_flat_eq_active)
-        else -> stringResource(R.string.dac_flat_eq_already)
-    }
-    val pillLabel = when {
-        sending -> stringResource(R.string.dac_flat_eq_clearing)
-        active -> stringResource(R.string.dac_flat_eq_off_action)
-        tapToConnect -> stringResource(R.string.hold_tap_to_connect)
-        !connected || hasCustom == null -> "..."
-        else -> stringResource(R.string.dac_flat_eq_off_pill)
-    }
     val pill = RoundedCornerShape(Radii.M)
     val pillShadow = rememberShadowSteps(pill, c.shadow)
 
@@ -610,7 +595,7 @@ private fun FlatEqRow(
             .lift(CARD)
             .background(c.surface, CARD)
             .padding(start = Grid.TEXT)
-            .testTag("dac_row_flat_eq"),
+            .testTag(rowTag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -620,14 +605,14 @@ private fun FlatEqRow(
                 .alpha(if (!connected && !tapToConnect) 0.4f else 1f),
             contentAlignment = Alignment.CenterStart,
         ) {
-            if (!connected || hasCustom == null) {
+            if (statusText == null) {
                 Column(verticalArrangement = Arrangement.Center) {
-                    Text(stringResource(R.string.dac_flat_eq_title), style = Type.paramLabel, color = c.textDim, maxLines = 1)
+                    Text(title, style = Type.paramLabel, color = c.textDim, maxLines = 1)
                     Text("...", style = Type.value, color = c.textDim, maxLines = 1, softWrap = false)
                 }
             } else {
                 StackedValue(
-                    stringResource(R.string.dac_flat_eq_title),
+                    title,
                     statusText,
                     "",
                     if (active || sending) c.text else c.textDim,
@@ -651,7 +636,7 @@ private fun FlatEqRow(
                 )
                 .clip(pill)
                 .background(if (sending) c.accent else if (active) c.fill else c.surface2)
-                .testTag("dac_flat_eq_hold")
+                .testTag(holdTag)
                 .pointerInput(Unit) {
                     awaitEachGesture {
                         val down = awaitFirstDown()
@@ -732,32 +717,82 @@ private fun FlatEqRow(
     }
 }
 
-/** FACTORY RESET: a row in the page's card language; the label over what the tap does, the whole row is the button. */
+/** Row for single-slot DACs without a hardware Default/Bypass slot: hold-to-bypass pill matching HoldToSend. */
 @Composable
-private fun ResetRow(enabled: Boolean, verified: Boolean, onTap: () -> Unit, modifier: Modifier) {
-    val c = pal
-    val haptics = LocalHaptics.current
-    Row(
-        modifier
-            .fillMaxWidth()
-            .height(Grid.ROW)
-            .lift(CARD)
-            .background(c.surface, CARD)
-            .clip(CARD)
-            .clickable {
-                if (!verified) { haptics.reject(); onTap() } // dimmed: the tap only says why
-                else if (enabled) { haptics.tap(); onTap() }
-            }
-            .padding(horizontal = Grid.TEXT)
-            .alpha(if (verified) 1f else 0.4f)
-            .testTag("dac_row_factory_reset"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-            Text(stringResource(R.string.dac_factory_reset), style = Type.paramLabel, color = c.textDim, maxLines = 1)
-            Text(stringResource(R.string.dac_factory_reset_detail), style = Type.segment, color = c.text, maxLines = 1, softWrap = false)
-        }
+private fun FlatEqRow(
+    connected: Boolean,
+    tapToConnect: Boolean,
+    hasCustom: Boolean?,
+    sending: Boolean,
+    onConnect: () -> Unit,
+    onHoldComplete: () -> Unit,
+    onQuickTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val active = connected && hasCustom == true && !sending
+    val statusText = when {
+        !connected || hasCustom == null -> null
+        sending -> stringResource(R.string.dac_flat_eq_clearing)
+        hasCustom -> stringResource(R.string.dac_flat_eq_active)
+        else -> stringResource(R.string.dac_flat_eq_already)
     }
+    val pillLabel = when {
+        sending -> stringResource(R.string.dac_flat_eq_clearing)
+        active -> stringResource(R.string.dac_flat_eq_off_action)
+        tapToConnect -> stringResource(R.string.hold_tap_to_connect)
+        !connected || hasCustom == null -> "..."
+        else -> stringResource(R.string.dac_flat_eq_off_pill)
+    }
+    HoldActionRow(
+        title = stringResource(R.string.dac_flat_eq_title),
+        statusText = statusText,
+        pillLabel = pillLabel,
+        connected = connected,
+        tapToConnect = tapToConnect,
+        active = active,
+        sending = sending,
+        rowTag = "dac_row_flat_eq",
+        holdTag = "dac_flat_eq_hold",
+        onConnect = onConnect,
+        onHoldComplete = onHoldComplete,
+        onQuickTap = onQuickTap,
+        modifier = modifier,
+    )
+}
+
+/** FACTORY RESET: hold-to-trigger action row matching FlatEqRow and HoldToSend. */
+@Composable
+private fun ResetRow(
+    connected: Boolean,
+    tapToConnect: Boolean,
+    sending: Boolean,
+    onConnect: () -> Unit,
+    onHoldComplete: () -> Unit,
+    onQuickTap: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val active = connected && !sending
+    val statusText = if (!connected) null else stringResource(R.string.dac_factory_reset_status)
+    val pillLabel = when {
+        active -> stringResource(R.string.dac_factory_reset_action)
+        tapToConnect -> stringResource(R.string.hold_tap_to_connect)
+        else -> "..."
+    }
+    HoldActionRow(
+        title = stringResource(R.string.dac_factory_reset),
+        statusText = statusText,
+        pillLabel = pillLabel,
+        connected = connected,
+        tapToConnect = tapToConnect,
+        active = active,
+        sending = sending,
+        rowTag = "dac_row_factory_reset",
+        holdTag = "dac_factory_reset_hold",
+        onConnect = onConnect,
+        onHoldComplete = onHoldComplete,
+        onQuickTap = onQuickTap,
+        modifier = modifier,
+    )
 }
 
 /**
@@ -1276,3 +1311,50 @@ private fun OfflineDacPage(
 
 @Composable
 private fun rememberScrollStateCompat(): ScrollState = androidx.compose.foundation.rememberScrollState()
+
+private const val THUMB_ZONE_MIN_RANK = 65
+
+private val SETTING_ORDER_RANKS: Map<String, Int> = mapOf(
+    FamilySettings.SAMPLE_FORMAT to 10,
+    "language" to 12,
+    "rotation" to 14,
+    "screen-off" to 16,
+    "brightness" to 18,
+    "uac" to 20,
+    FamilySettings.USB_MODE to 20,
+    "buttons" to 22,
+    "light" to 24,
+    FamilySettings.LED_COLOUR to 24,
+    FamilySettings.GAME to 26,
+    WalkPlaySettings.DRE to 28,
+    FamilySettings.UPSAMPLING to 30,
+    WalkPlaySettings.MIC to 40,
+    FamilySettings.MIC_GAIN to 40,
+    WalkPlaySettings.BALANCE to 50,
+    FamilySettings.GLOBAL_GAIN to 55,
+    FamilySettings.PRE_GAIN to 58,
+    VolumeTrim.ID to 59,
+    FamilySettings.EQ_INDEX to 65,
+    FamilySettings.PRESET to 65,
+    FamilySettings.EQ_SWITCH to 65,
+    WalkPlaySettings.WORK_MODE to 70,
+    "output" to 70,
+    WalkPlaySettings.GAIN_MODE to 80,
+    FamilySettings.GAIN to 80,
+    WalkPlaySettings.DAC_FILTER to 90,
+    FamilySettings.FILTER to 90,
+    "volume-steps" to 95,
+    WalkPlaySettings.VOLUME to 100,
+)
+
+private fun settingOrderRank(id: String): Int = SETTING_ORDER_RANKS[id] ?: 45
+
+private fun settingZone(s: DacSetting): Int = if (settingOrderRank(s.id) >= THUMB_ZONE_MIN_RANK) 1 else 0
+
+/**
+ * Sorts settings top-to-bottom from peripheral/rarely changed controls to frequent thumb-zone controls near the bottom bar.
+ */
+internal fun orderDacSettings(settings: List<DacSetting>): List<DacSetting> =
+    settings.withIndex()
+        .sortedWith(compareBy({ settingOrderRank(it.value.id) }, { it.index }))
+        .map { it.value }

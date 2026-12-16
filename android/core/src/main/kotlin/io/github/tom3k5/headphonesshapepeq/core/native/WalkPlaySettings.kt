@@ -288,9 +288,6 @@ object WalkPlaySettings {
      */
     const val EMBER_VOLUME_VERIFIED = true
     const val EMBER_VOLUME_UNIT = 0x0A
-    const val TRN_VOLUME_VERIFIED = true
-    private val trnVolume = DacSetting(VOLUME, "VOLUME", SettingKind.LEVEL, EvidenceRank.HW, min = -120, max = 0, unit = "dB", scale = 2, group = 0,
-        read = SettingRead.UacVolume(EMBER_VOLUME_UNIT), writeCommand = EMBER_VOLUME_UNIT, writeVerified = TRN_VOLUME_VERIFIED)
     private val emberVolume = DacSetting(VOLUME, "VOLUME", SettingKind.LEVEL, EvidenceRank.HW, min = -160, max = 0, unit = "dB", scale = 2, group = 1,
         read = SettingRead.UacVolume(EMBER_VOLUME_UNIT), writeCommand = EMBER_VOLUME_UNIT, writeVerified = EMBER_VOLUME_VERIFIED)
     /**
@@ -311,7 +308,7 @@ object WalkPlaySettings {
 
     /** The rows of [profile]'s DAC Settings (see the class comment): empty for a DAC the plan does not cover. */
     fun of(profile: WalkPlayProfile): List<DacSetting> = when (profile.id) {
-        "trn" -> listOf(trnVolume, dacFilter, workMode, gainMode, balance, trnMic)
+        "trn" -> listOf(dacFilter, workMode, gainMode, balance, trnMic)
         "max" -> maxRows
         "space-2" -> space2Rows
         "ember-01" -> emberRows

@@ -430,6 +430,9 @@
     <string name="dac_max_volume_note">PONIŻEJ KAŻDEGO PROFILU · ZAPISANE W DAC-U</string>
     <string name="dac_factory_reset">USTAWIENIA FABRYCZNE</string>
     <string name="dac_factory_reset_detail">ZAPISUJE KOPIĘ, POTEM RESETUJE</string>
+    <string name="dac_factory_reset_status">Zapisuje kopię</string>
+    <string name="dac_factory_reset_action">PRZYWRÓĆ</string>
+    <string name="dac_factory_reset_hold_hint">Przytrzymaj, aby przywrócić ustawienia fabryczne</string>
     <string name="dac_flat_eq_title">BRZMIENIE DAC</string>
     <string name="dac_flat_eq_active">Z korektą EQ</string>
     <string name="dac_flat_eq_off_action">WYŁĄCZ KOREKTĘ</string>

@@ -45,10 +45,7 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
             Band("d2", FilterType.PEAK, 1000.0, -3.0, 1.5),
             Band("d3", if (peakOnly) FilterType.PEAK else FilterType.HIGH_SHELF, 8000.0, 2.0, 0.7)), preampDb = -3.0, createdAt = 0, updatedAt = 0)
         runCatching { WalkPlaySession(profile, this).write(demo, explicitHold = true) }
-        if (profile.id == "trn") {
-            filter = 1; work = 0; gain = 1
-            uacVolume[1] = -20 * 256; uacVolume[2] = -20 * 256
-        }
+        if (profile.id == "trn") { filter = 1; work = 0; gain = 1 }
     }
 
     private fun report(hex: String): ByteArray = hex.trim().split(Regex("\\s+")).map { it.toInt(16).toByte() }.toByteArray().copyOf(WalkPlay.REPORT_SIZE)
@@ -95,7 +92,7 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
 
     override fun classRequest(toDevice: Boolean, request: Int, value: Int, entity: Int, data: ByteArray): Int {
         val ch = value and 255
-        if ((!ember && profile.id != "trn") || request != 1 || value shr 8 != 2 || entity != 0x0A || ch !in 1..2) return -1
+        if (!ember || request != 1 || value shr 8 != 2 || entity != 0x0A || ch !in 1..2) return -1
         if (toDevice) uacVolume[ch] = (data[0].toInt() and 255) or (data[1].toInt() shl 8)
         else { data[0] = uacVolume[ch].toByte(); data[1] = (uacVolume[ch] shr 8).toByte() }
         return data.size

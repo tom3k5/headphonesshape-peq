@@ -482,6 +482,9 @@
     <!-- The factory reset row of the page -->
     <string name="dac_factory_reset">FACTORY RESET</string>
     <string name="dac_factory_reset_detail">SAVES A COPY, THEN RESETS</string>
+    <string name="dac_factory_reset_status">Saves backup</string>
+    <string name="dac_factory_reset_action">RESET DAC</string>
+    <string name="dac_factory_reset_hold_hint">Hold to start factory reset</string>
     <!-- Single-slot DAC flat/bypass curve row (TRN Black Pearl, etc.) -->
     <string name="dac_flat_eq_title">DAC SOUND</string>
     <string name="dac_flat_eq_active">EQ Active</string>

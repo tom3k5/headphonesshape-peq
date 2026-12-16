@@ -82,7 +82,7 @@
   "info": [],
   "preview": {},
   "reset": { "offered": "unknown", "src": "the WalkPlay web tool's resetDevice (class s2, which SchemeNo16 resolves to as well) is decoded (walkplay-plan.md item 4, rank KOD): 01 03 02 00 00; eight flat PURE band frames (bands 0-7 only, length byte 0x18, while Contour's own TRN write sends 0x21 for 10 bands); 01 0A 04 00 00 FF FF; 01 01 00; 01 05 01..04; 01 17 00. Contour has it in the bench only (reset-plan trn --owner-consent --low-volume, after a full backup, restored afterwards); not in the app, not run on a unit; the bench must read bands 9 and 10 after a reset (the vendor does not write them); what it erases beyond the EQ is unknown. Restoring the factory flat EQ through the ordinary write remains an EQ reset, not a device reset (scope-kt-walkplay.md:123,134-136)" },
-  "hwVolume": { "inScope": true, "src": "USB Audio Class 2.0 Feature Unit 0x0A (channels 1 & 2, -60.0 to 0.0 dB in 0.5 dB steps; verified live on FW 0.6 via UAC control pipe / ALSA PCM Playback Volume). Case +/- buttons also step output level independently." },
+  "hwVolume": { "inScope": false, "src": "On FW 0.6 the case buttons control an independent hardware stage not exposed via HID 0x4B or UAC 0x0A, while UAC Feature Unit 0x0A (-60..0 dB, 0.5 dB steps) resets to 0.0 dB on every USB plug-in and does not track the buttons or Android volume; omitted from UI like WalkPlay web app." },
   "upstream": {
     "sourceUrl": "https://github.com/jeromeof/devicePEQ/blob/0617f382e76629792a5933e6933e4b396a756a93/devicePEQ/usbDeviceConfig.js#L940",
     "constraintsUrl": "https://github.com/jeromeof/devicePEQ/blob/0617f382e76629792a5933e6933e4b396a756a93/devicePEQ/peqConstraintsConfig.json",
@@ -96,7 +96,7 @@
     "contour": null,
     "rangesAccepted": { "result": "pass", "note": "The factory state (10 PK bands at 0 dB) was read; PK +10 dB Q 1, PK -10 dB Q 10 and both shelves were stored as sent and read back byte identical on the PC, and a five-band profile and a -6 dB preamp sent from a Pixel were verified. The unit also stores values beyond +-10 dB as sent (-10.4 dB seen); Contour sends within +-10." },
     "persistence": { "result": "pass", "note": "The whole state including a -12 dB preamp came back after unplug and replug (after 01 04 00), and a write from the phone survived the move to the PC; the preamp without 01 04 00 was not tested." },
-    "settings": { "result": "pass", "note": "The DAC page offers VOLUME (UAC2 Feature Unit 0x0A, -60.0..0.0 dB in 0.5 dB steps), FILTER (FAST-LL, FAST-PC, SLOW-LL, SLOW-PC, NON-OS), OUTPUT (CLASS H, CLASS AB), GAIN (LOW, HIGH), BALANCE (15 steps to either side) and MIC GAIN (HID 0x02, Q8.8 1.5 dB steps -15.0..+15.0 dB): all six verified live on FW 0.6 (2026-12-16) and earlier Pixel runs." },
+    "settings": { "result": "pass", "note": "The DAC page offers FILTER (FAST-LL, FAST-PC, SLOW-LL, SLOW-PC, NON-OS), OUTPUT (CLASS H, CLASS AB), GAIN (LOW, HIGH), BALANCE (15 steps to either side) and MIC GAIN (HID 0x02, Q8.8 1.5 dB steps -15.0..+15.0 dB): all five verified live on FW 0.6 (2026-12-16) and earlier Pixel runs." },
     "beyondVendor": "devicePEQ and FreeDSP list SchemeNo16 as PK, LS and HS only; the app also offers LOW PASS and HIGH PASS (native codes 4 and 5) on the TRN.",
     "runs": ["run:2026-10-21-trn-black-pearl-01", "run:2026-10-21-trn-black-pearl-02", "run:2026-10-25-trn-black-pearl-01-mac-eqtest"]
   }

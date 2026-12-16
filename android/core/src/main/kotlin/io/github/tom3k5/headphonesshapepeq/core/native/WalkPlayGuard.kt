@@ -86,13 +86,8 @@ object WalkPlayGuard {
      */
     fun classRefusal(profile: WalkPlayProfile, toDevice: Boolean, request: Int, value: Int, entity: Int, data: ByteArray): String? {
         val raw = if (data.size == 2) (data[0].toInt() and 255) or (data[1].toInt() shl 8) else null
-        val minRaw = when (profile.protocol) {
-            io.github.tom3k5.headphonesshapepeq.core.DeviceProtocol.EMBER_01 -> -80 * 256
-            io.github.tom3k5.headphonesshapepeq.core.DeviceProtocol.TRN -> -60 * 256
-            else -> null
-        }
-        val ok = minRaw != null && request == 0x01 && value in 0x0201..0x0202 && entity == WalkPlaySettings.EMBER_VOLUME_UNIT && raw != null &&
-            (!toDevice || (raw in minRaw..0 && raw % 128 == 0))
+        val ok = profile.protocol == io.github.tom3k5.headphonesshapepeq.core.DeviceProtocol.EMBER_01 && request == 0x01 && value in 0x0201..0x0202 && entity == WalkPlaySettings.EMBER_VOLUME_UNIT && raw != null &&
+            (!toDevice || (raw in -80 * 256..0 && raw % 128 == 0))
         return if (ok) null else "class request %s %02x %04x %02x on the %s is not its volume: never sent".format(if (toDevice) "21" else "a1", request, value, entity, profile.name)
     }
 
