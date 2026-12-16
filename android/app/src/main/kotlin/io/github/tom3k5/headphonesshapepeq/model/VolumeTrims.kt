@@ -7,7 +7,7 @@ import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
 import io.github.tom3k5.headphonesshapepeq.core.ProtocolMicro
 
 /**
- * MAX VOLUME per DAC (owner 25.11.2026, a Reddit report: the Protocol Micro plays at full scale, 20 % of the phone's volume was already very loud): the fixed cut HeadphonesShape PEQ adds
+ * MAX VOLUME per DAC (maintainer 25.11.2026, a Reddit report: the Protocol Micro plays at full scale, 20 % of the phone's volume was already very loud): the fixed cut HeadphonesShape PEQ adds
  * under every profile's preamp when it sends to that DAC ([ProtocolMicro.trimmedRegister]), kept across restarts by the DAC's device record id ([DeviceTarget.recordIdOf]).
  * The controller changes it only after a write under the new value read back VERIFIED, so it is what the DAC holds unless another tool wrote to it since. Observable: the
  * DAC page reads it while it draws. A DAC without MAX VOLUME ([DeviceTarget.takesVolumeTrim]) always reads 0.

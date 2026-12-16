@@ -5,7 +5,7 @@ import io.github.tom3k5.headphonesshapepeq.core.ProtocolMicro
 import io.github.tom3k5.headphonesshapepeq.core.WalkPlay
 
 /**
- * The MAX VOLUME row of the DAC page (owner 25.11.2026, sketch A: a DAC page for the Micro with one slider, -30..0 dB in whole dB). Not a register of its own: the value is
+ * The MAX VOLUME row of the DAC page (maintainer 25.11.2026, sketch A: a DAC page for the Micro with one slider, -30..0 dB in whole dB). Not a register of its own: the value is
  * the cut HeadphonesShape PEQ adds under every profile's preamp ([ProtocolMicro.trimmedRegister]), kept per DAC by the app. A move of the slider sends again what is ON DAC under the
  * new value through the proven write sequence (bands, the preamp frame `01 03 02 00 g`, commit) and reads it back; the DAC keeps it in flash with the EQ.
  * It is never part of [DeviceTarget.settings], so no settings read asks a DAC for it.

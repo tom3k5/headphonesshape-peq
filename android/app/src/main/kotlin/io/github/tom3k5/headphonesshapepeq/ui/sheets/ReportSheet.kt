@@ -58,7 +58,7 @@ import io.github.tom3k5.headphonesshapepeq.usb.UsbLog
 import kotlinx.coroutines.launch
 
 /**
- * REPORT THIS DAC (owner 29.11.2026): what HeadphonesShape PEQ read from a USB audio device it does not support - names and ids from USB, the EQ channel, the phone and the app, never the serial
+ * REPORT THIS DAC (maintainer 29.11.2026): what HeadphonesShape PEQ read from a USB audio device it does not support - names and ids from USB, the EQ channel, the phone and the app, never the serial
  * number or a profile - in a read-only box, no input field (the name for the device list and the contact are typed on the page), SEND REPORT (opens contoureq.app/add/ with the report in
  * the link, format v2: the app has no internet permission, the person sends it from the page) and COPY (the plain text on the clipboard). The format is [DeviceReport].
  * The CHIP row (stage 2): CHECK asks for the USB permission of the device and reads which chip family it answers as and the EQ it holds ([ChipCheck]: read-only, the read frames of a table of

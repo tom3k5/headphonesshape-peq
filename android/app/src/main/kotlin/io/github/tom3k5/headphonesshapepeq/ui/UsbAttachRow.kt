@@ -51,14 +51,14 @@ import io.github.tom3k5.headphonesshapepeq.ui.sheets.ChoiceSheet
 import io.github.tom3k5.headphonesshapepeq.usb.AttachOpen
 import kotlin.math.ceil
 
-/** The settings rows of the library's bottom (owner 26.11.2026, the DAC pages' kind of row): 64 dp like a profile row, the label from [Grid.TEXT], the control 48 dp with [Grid.GAP] air to the top, bottom and right edge. */
+/** The settings rows of the library's bottom (maintainer 26.11.2026, the DAC pages' kind of row): 64 dp like a profile row, the label from [Grid.TEXT], the control 48 dp with [Grid.GAP] air to the top, bottom and right edge. */
 private val SETTING_ROW = 64.dp
 private val CONTROL_H = 48.dp
 /** The knob of a well slides like the prototype's (.2 s, cubic-bezier(.2, .8, .2, 1)). */
 private val KNOB_EASE = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)
 
 /**
- * The width of ONE option of every well of the library's foot (owner 26.11.2026: the ON knob as wide as the MEDIUM knob): the widest of OFF, ON, LOW, MEDIUM and HIGH in
+ * The width of ONE option of every well of the library's foot (maintainer 26.11.2026: the ON knob as wide as the MEDIUM knob): the widest of OFF, ON, LOW, MEDIUM and HIGH in
  * [Type.segment] (so MEDIUM fits without shrinking, whatever the font scale) and [Grid.INSET] on each side.
  */
 @Composable

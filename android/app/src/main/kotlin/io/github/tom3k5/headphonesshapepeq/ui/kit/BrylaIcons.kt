@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 // Generated two-tone Bryla profile icon paths - do not edit by hand.
 
 /**
- * The Bryla profile icons (owner 16.11.2026: direction B "Bryla", 40 icons, two-tone only for the icons of profiles; every interface icon stays
+ * The Bryla profile icons (maintainer 16.11.2026: direction B "Bryla", 40 icons, two-tone only for the icons of profiles; every interface icon stays
  * Material). Own drawing: nothing for THIRD_PARTY_NOTICES. The second tone is alpha 0.4 of the tint, so one Icon(tint = ...) draws both.
  */
 internal object BrylaIcons {

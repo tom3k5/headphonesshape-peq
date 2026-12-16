@@ -92,7 +92,7 @@ internal fun rememberUsbOutput(guide: TestWatch.Guide): Boolean {
 }
 
 /**
- * The tone check of the sheet after unplugging (owner 09.12.2026): the text, the three tones (a tap plays that sine through the DAC, one at a time) and the choice row. [tone] = the choice ("500", "1000", "2000", "none") or null; nothing is
+ * The tone check of the sheet after unplugging (maintainer 09.12.2026): the text, the three tones (a tap plays that sine through the DAC, one at a time) and the choice row. [tone] = the choice ("500", "1000", "2000", "none") or null; nothing is
  * chosen at first; a tap on the chosen one clears it. [anyOutput]: the review hook of the perf channel, the tones play to the default output.
  */
 @Composable

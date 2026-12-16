@@ -115,7 +115,7 @@ class DeviceRecognitionTest {
         val uac2 = assertNotNull(DeviceTarget.findDevice(0x2972, 0x0151, "JadeAudio JIEZI"))
         assertEquals(DeviceTarget.FIIO_JIEZI, uac2); assertFalse(uac2.readOnly); assertTrue(uac2.issues(p).isEmpty())
         assertEquals(DeviceTarget.KA15, DeviceTarget.findDevice(0x2972, 0x0103, "FIIO KA15")); assertFalse(DeviceTarget.KA15.readOnly)
-        // the JA11 under its UAC 1.0 identity (2972:0101) is read only the same way (owner 06.12.2026: nobody has written one in this mode, and the JIEZI hung in it); 0102 stays the JA11's
+        // the JA11 under its UAC 1.0 identity (2972:0101) is read only the same way (maintainer 06.12.2026: nobody has written one in this mode, and the JIEZI hung in it); 0102 stays the JA11's
         val ja11 = assertNotNull(DeviceTarget.findDevice(0x2972, 0x0101, "JadeAudio JA11"))
         assertTrue(ja11.readOnly); assertEquals("${ja11.caps.name} takes an EQ only in UAC 2.0: set UAC version to UAC 2.0 in FiiO Control", ja11.readOnlyIssue)
         assertEquals("fiio-ja11", DeviceTarget.recordIdOf(ja11)); assertEquals(DeviceTarget.FIIO_JA11, DeviceTarget.findDevice(0x2972, 0x0102, "JadeAudio JA11"))

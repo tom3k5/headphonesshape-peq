@@ -195,7 +195,7 @@
     <string name="add_row_bands">BANDS</string>
     <string name="add_read_dac">TRY AGAIN</string>
     <string name="add_to_app">ADD TO HEADPHONESSHAPE PEQ</string>
-    <!-- The risk notice under TEST EQ and ADD TO HEADPHONESSHAPE PEQ and on the DAC page of an added DAC (owner 03.12.2026): a whole sentence, not a label -->
+    <!-- The risk notice under TEST EQ and ADD TO HEADPHONESSHAPE PEQ and on the DAC page of an added DAC (maintainer 03.12.2026): a whole sentence, not a label -->
     <string name="add_own_risk">The developer has not tested this DAC. It may stop working or play too loud, so start with low volume. You use it at your own risk and, as far as the law allows, the developer is not liable for any damage.</string>
     <string name="add_restore">RESTORE EQ</string>
     <string name="add_details">DETAILS</string>
@@ -204,13 +204,13 @@
     <string name="test_card_lost">EQ LOST AFTER UNPLUGGING</string>
     <string name="test_card_action">REPORT</string>
     <string name="test_card_not_opened">The report page did not open.</string>
-    <!-- The sheet of the same test (owner 07.12.2026): after a verified send on a DAC under test it asks for the unplug (title reset_step_replug, button reset_stop_waiting), then shows the result (title test_card_kept / test_card_lost, button test_card_action); whole sentences, not captions -->
+    <!-- The sheet of the same test (maintainer 07.12.2026): after a verified send on a DAC under test it asks for the unplug (title reset_step_replug, button reset_stop_waiting), then shows the result (title test_card_kept / test_card_lost, button test_card_action); whole sentences, not captions -->
     <string name="test_guide_unplug">The EQ is on the DAC. Unplug it now and plug it back in, and allow USB access if Android asks. HeadphonesShape PEQ reads it again and shows whether the EQ stayed.</string>
     <string name="test_guide_report_kept">Tap REPORT and send the report on the page that opens, so this DAC can join the supported list.</string>
     <string name="test_guide_report_lost">Tap REPORT and send the report on the page that opens, so the developer can see what the DAC did.</string>
     <!-- The DAC page of an added (TEST) DAC: SEND REPORT and this one, held; it forgets the added DAC and touches nothing on it -->
     <string name="test_dac_remove">REMOVE FROM HEADPHONESSHAPE PEQ</string>
-    <!-- The tester's answers for the report (owner 09.12.2026): two optional fields on every screen that sends a report (the ADD sheet, REPORT THIS DAC, the sheet after unplugging, the TEST DAC page); they go into the public report -->
+    <!-- The tester's answers for the report (maintainer 09.12.2026): two optional fields on every screen that sends a report (the ADD sheet, REPORT THIS DAC, the sheet after unplugging, the TEST DAC page); they go into the public report -->
     <string name="answer_model_label">MODEL (as on the box)</string>
     <string name="answer_maker_label">MAKER APP WITH EQ</string>
     <string name="answer_maker_placeholder">App name or website</string>

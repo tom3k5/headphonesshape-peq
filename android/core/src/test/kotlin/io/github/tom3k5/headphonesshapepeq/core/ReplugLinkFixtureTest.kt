@@ -116,7 +116,7 @@ class ReplugLinkFixtureTest {
             case("known-under-test-kept", octave, 0x3302, 0x39C3, watch(sentEq, true, sentEq.copy(slot = 0))),
             case("largest", big, 0x3302, 0x43EF, watch(wide, true, wide)),
             case("largest-shrunk", full, 0x3302, 0x43EF, watch(wide, false, flatEq)),
-            // the tester's answers (owner 09.12.2026): the tone check, a short model and the maker's app
+            // the tester's answers (maintainer 09.12.2026): the tone check, a short model and the maker's app
             case("answers-tone", lc01, 0x3302, 0x43EF, watch(sentEq, true, sentEq.copy(slot = 2)), TesterAnswers("JCally JM6 Pro", "FiiO Control", "1000"),
                 buildJsonObject { put("model", "JCally JM6 Pro"); put("makerApp", "FiiO Control"); put("tone", "1000") }),
             // the largest report with the longest answers, in letters that are 2 and 3 bytes in UTF-8: the link still fits, only the kept report gives way

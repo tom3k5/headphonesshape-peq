@@ -184,7 +184,7 @@ object UnknownReport {
         })
         put("probe", probe(chip, rung.frameBytes, rung.frames, testNotes(test) + listOfNotNull(rateNote) + shelfNotes(usb, chip, test), watchNote))
         verify(test)?.let { put("verify", it) }
-        // the tester's answers (owner 09.12.2026) stand right before `env`, as the page orders them; no rung drops them
+        // the tester's answers (maintainer 09.12.2026) stand right before `env`, as the page orders them; no rung drops them
         answers?.let { put("answers", it) }
         put("env", buildJsonObject {
             put("phone", clean(env.phone, PHONE_MAX))

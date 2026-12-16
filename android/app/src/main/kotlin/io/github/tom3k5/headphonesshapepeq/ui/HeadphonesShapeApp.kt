@@ -244,7 +244,7 @@ fun HeadphonesShapeApp(
         var licences by remember { mutableStateOf(false) }
         var confirmSync by remember { mutableStateOf(false) }
         var archiveOpen by remember { mutableStateOf(prefs.getBoolean("archiveOpen", false)) }
-        // REORDER PROFILES (owner 16.11.2026): the library's cards come apart, the page bar becomes DONE, the pager stands still
+        // REORDER PROFILES (maintainer 16.11.2026): the library's cards come apart, the page bar becomes DONE, the pager stands still
         var reorder by remember { mutableStateOf(false) }
         val snackbar = remember { SnackbarHostState() }
         val top = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
@@ -274,7 +274,7 @@ fun HeadphonesShapeApp(
                 sender.leaveAb { scope.launch { pagesNow.value.indexOf(p).takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } } }
             }
         }
-        // Page swipes (owner 14.11.2026, haptics round 5): while a finger drags, the start TICK when the page the pager would settle on moves away from the
+        // Page swipes (maintainer 14.11.2026, haptics round 5): while a finger drags, the start TICK when the page the pager would settle on moves away from the
         // settled one and a soft one when it comes back; when the pager settles after a drag or a tap on the bottom bar, the end CLICK of the pair (the same
         // for every control). By logical page: a DAC page appearing shifts the positions, not the page.
         LaunchedEffect(pager) {
@@ -291,7 +291,7 @@ fun HeadphonesShapeApp(
             launch {
                 snapshotFlow { logicalPage(pager.targetPage) != logicalPage(pager.settledPage) }.drop(1).collect { away -> if (dragging) { if (away) haptics.segStart() else haptics.threshold(false) } }
             }
-            // The end plays when the page visually arrives (owner 14.11.2026: the end at the spring's full stop, ~400 ms after the press, was late): the first
+            // The end plays when the page visually arrives (maintainer 14.11.2026: the end at the spring's full stop, ~400 ms after the press, was late): the first
             // frame in which the pager shows its target page within 3 % of a page of rest, or when it settles, whichever comes first (segEnd disarms, so once).
             // Only a page a drag or a tab press started is felt; a page the model asks for (a tapped row, a new profile) settles in silence.
             launch {
@@ -549,7 +549,7 @@ fun HeadphonesShapeApp(
                 }.then(if (reorder) Modifier.clearAndSetSemantics {} else Modifier),
             )
             // Every snackbar sits at the top, right under the header row of the page (all three headers are Grid.ROW tall, from the status bar down), over the top edge of the
-            // content and never over the header controls (owner 25.10.2026: at the bottom it covered HOLD TO SEND).
+            // content and never over the header controls (maintainer 25.10.2026: at the bottom it covered HOLD TO SEND).
             SnackbarHost(
                 snackbar,
                 modifier = Modifier.align(Alignment.TopCenter).padding(top = top + Grid.ROW),

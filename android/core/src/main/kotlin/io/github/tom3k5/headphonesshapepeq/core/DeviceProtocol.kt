@@ -158,7 +158,7 @@ enum class DeviceProtocol private constructor(internal val data: WalkPlayData, v
     fun flatPlan(): DevicePlan.Ready = if (this == MICRO) ProtocolMicro.flatPlan()
         else DevicePlan.Ready(List(caps.bands) { flatBand(it) }, 0)
 
-    /** MAX VOLUME, the fixed cut under every profile ([ProtocolMicro.trimmedRegister]): the Protocol Micro only (owner 25.11.2026, Micro first). */
+    /** MAX VOLUME, the fixed cut under every profile ([ProtocolMicro.trimmedRegister]): the Protocol Micro only (maintainer 25.11.2026, Micro first). */
     val takesVolumeTrim: Boolean get() = this == MICRO
 
     /** [trimDb]: the DAC's MAX VOLUME, 0 on every DAC but the Micro ([takesVolumeTrim]). */

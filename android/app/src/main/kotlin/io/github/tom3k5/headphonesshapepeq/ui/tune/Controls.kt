@@ -101,7 +101,7 @@ internal fun speedRamp(speedDp: Float): Float {
 internal fun ratioLerp(a: Float, b: Float, s: Float): Float = a * (b / a).pow(s)
 
 /**
- * FREQ / GAIN / Q drag, ported from EQ Sweep's Bands table (owner 03.10: refined further there). The value moves
+ * FREQ / GAIN / Q drag, ported from EQ Sweep's Bands table (maintainer 03.10: refined further there). The value moves
  * a fixed amount per dp of finger travel, whatever the slider's width - an octave per 60 dp (FREQ), 1 dB per
  * 10 dp (GAIN), a factor of 2 per 80 dp (Q) - times a multiplier by smoothed finger speed: a slow finger (at or
  * below 0.25 dp/ms) gets 0.1 (0.1 dB per 10 dp; FREQ at most [Scale.fineMax] Hz a dp, so the top octave stays
@@ -112,7 +112,7 @@ internal class BandDrag(private val param: Param, initial: Double, private val s
     private var raw = initial
     private var speed = 0f
 
-    /** The smoothed finger speed in dp per ms; [io.github.tom3k5.headphonesshapepeq.ui.kit.GainFeel] takes it (owner 14.11.2026). */
+    /** The smoothed finger speed in dp per ms; [io.github.tom3k5.headphonesshapepeq.ui.kit.GainFeel] takes it (maintainer 14.11.2026). */
     val speedDp: Float get() = speed
 
     /** The last [move] pushed past an end of the scale. */
@@ -155,7 +155,7 @@ internal class BandDrag(private val param: Param, initial: Double, private val s
 /**
  * A tall horizontal slider with RELATIVE drag: touch-down never moves the value, the drag moves it by the
  * distance moved, scaled by finger speed ([BandDrag]). The value is the light fill in a pressed-in track;
- * at the minimum the fill is a square nub. Quantized; haptics: GAIN by [GainFeel], FREQ by [FreqFeel], Q by [QFeel] (owner 14.11.2026, haptics design).
+ * at the minimum the fill is a square nub. Quantized; haptics: GAIN by [GainFeel], FREQ by [FreqFeel], Q by [QFeel] (maintainer 14.11.2026, haptics design).
  * Lifting the finger off a value keeps that value ([LiftGuard]). Horizontal drags inside it never reach the pager.
  *
  * [scale] is the connected DAC's range: the drag stops at its ends and ticks at its marks (1.6.5 dragged on the default scale whatever the DAC, so GAIN
@@ -289,7 +289,7 @@ private const val TRANSFER_RAMP_TO = 0.85f
 /**
  * HOLD TO SEND: hold 700 ms, a shade fills left to right while the haptics draw a bow (one composition built at the touch-down,
  * [io.github.tom3k5.headphonesshapepeq.ui.kit.Haptics.holdStart]) and the button sinks towards the page, a click and a fall at full (the shot), then send and verify, a thud when the
- * DAC confirms it (owner 14.11.2026). The only place in the app (besides the service
+ * DAC confirms it (maintainer 14.11.2026). The only place in the app (besides the service
  * screen) that writes to the DAC. White while it can send (orange fills it as it is held) and while it saves (the orange fill
  * follows the real write progress), orange once the profile is on the DAC; grey for FAILED / TAP TO CONNECT;
  * flat grey (no shadow) for NO DAC.
@@ -323,7 +323,7 @@ fun HoldToSend(model: AppModel, p: Profile, device: DeviceController, sender: Se
     val shown = remember { Animatable(0f) }
     val sending = sender.sendingId == p.id
     LaunchedEffect(saving) { if (!saving) shown.snapTo(0f) }
-    // The end of a send this button started (owner 14.11.2026): the thud when the DAC confirmed it, the failure pattern when it did not - once per send.
+    // The end of a send this button started (maintainer 14.11.2026): the thud when the DAC confirmed it, the failure pattern when it did not - once per send.
     var sendAwaited by remember(p.id) { mutableStateOf(false) }
     LaunchedEffect(p.id, sending, sendAwaited) {
         if (sendAwaited && !sending) {
@@ -393,7 +393,7 @@ fun HoldToSend(model: AppModel, p: Profile, device: DeviceController, sender: Se
                         else -> Unit
                     }
                     val failed = kindNow.value == HoldKind.FAILED
-                    // The whole build-up is ONE composition built now (owner 14.11.2026): a later vibrate() would cut it, so nothing ticks per frame.
+                    // The whole build-up is ONE composition built now (maintainer 14.11.2026): a later vibrate() would cut it, so nothing ticks per frame.
                     haptics.holdStart(HOLD_MS)
                     val job: Job = scope.launch {
                         fill.snapTo(0f)

@@ -189,7 +189,7 @@ internal class QuietMusic(private val context: Context) {
         /**
          * [whileClosed]: how long nothing may play before the write, how long the players get to pause, and how long the focus is held after the write. Android shuts an output after 3 s of
          * nothing, but FiiO Music plays to the DAC on its own path, which Android does not see, and once kept playing about 4 s after the pause was asked (dac-lab run
-         * 2026-12-09-aful-ember-01-jm21-quiet, g1): 8 s covers that and 4 s of silence after it (owner 09.12.2026: "Tak, 8 s").
+         * 2026-12-09-aful-ember-01-jm21-quiet, g1): 8 s covers that and 4 s of silence after it (maintainer 09.12.2026: "Tak, 8 s").
          */
         const val CLOSED_MS = 8000L
         const val PAUSE_MS = 3000L

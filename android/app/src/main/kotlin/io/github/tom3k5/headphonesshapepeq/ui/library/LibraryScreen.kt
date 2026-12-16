@@ -190,7 +190,7 @@ interface LibraryActions {
     fun notice(text: UiText)
 }
 
-/** A row of the index: one quiet block of 64 dp rows, the lines between them across its full width (owner 25.11.2026). */
+/** A row of the index: one quiet block of 64 dp rows, the lines between them across its full width (maintainer 25.11.2026). */
 private val ROW_H = Reorder.ROW_DP.dp
 private val ACTION_WIDTH = 82.dp
 private val ACTION_WIDTH_COMPACT = 82.dp
@@ -844,7 +844,7 @@ private fun rowShape(first: Boolean, last: Boolean): Shape = RoundedCornerShape(
 
 @Composable
 private fun FootHairline() {
-    // edge to edge (owner 25.11.2026: a line that starts after the icon column and ends at the edge looks lopsided)
+    // edge to edge (maintainer 25.11.2026: a line that starts after the icon column and ends at the edge looks lopsided)
     Box(Modifier.fillMaxWidth().height(1.dp).background(pal.grid))
 }
 
@@ -902,7 +902,7 @@ private fun LibraryHeader(model: AppModel, device: DeviceController, onDac: Set<
 }
 
 /**
- * The card of a USB audio device that looks like a DAC with an EQ channel and that HeadphonesShape PEQ does not support (owner 29.11.2026): above the profiles, raised, the accent edge of a selected
+ * The card of a USB audio device that looks like a DAC with an EQ channel and that HeadphonesShape PEQ does not support (maintainer 29.11.2026): above the profiles, raised, the accent edge of a selected
  * profile on its left, a dongle icon, the USB name of the device in capitals, NOT SUPPORTED BY CONTOUR YET, and ADD in the accent colour on the right; TEST DID NOT FINISH and RESTORE EQ when a test left its band on the DAC. A tap opens the ADD sheet.
  */
 @Composable
@@ -944,7 +944,7 @@ private fun ReportCard(d: UnknownDac, owed: Boolean, onClick: () -> Unit) {
 
 /**
  * The card of an added (TEST) DAC after the unplug test: the DAC's name, EQ STAYED AFTER UNPLUGGING or EQ LOST AFTER UNPLUGGING, and REPORT in the accent colour. It looks like [ReportCard]. A tap on REPORT opens the sheet of the verdict (the tester's answers, then REPORT, which opens the report page with the result in the link:
- * `verify.replugTested`, `persistedAfterReplug`) and the card goes with that REPORT. Only REPORT and the X (an icon, no caption) act: a tap beside them and a swipe leave the card where it is, so it is not closed by a slip (owner 06.12.2026).
+ * `verify.replugTested`, `persistedAfterReplug`) and the card goes with that REPORT. Only REPORT and the X (an icon, no caption) act: a tap beside them and a swipe leave the card where it is, so it is not closed by a slip (maintainer 06.12.2026).
  */
 @Composable
 private fun TestCard(card: io.github.tom3k5.headphonesshapepeq.usb.TestWatch.Card, onNotice: (UiText) -> Unit) {
@@ -954,7 +954,7 @@ private fun TestCard(card: io.github.tom3k5.headphonesshapepeq.usb.TestWatch.Car
     val edge = with(LocalDensity.current) { 4.dp.toPx() }
     val rtl = layoutSign() < 0f
     fun dismiss() = io.github.tom3k5.headphonesshapepeq.usb.TestWatch.dismiss(context.applicationContext, card)
-    // REPORT opens the sheet of the verdict (owner 09.12.2026: the questions of the report are asked on this path too); the sheet's REPORT opens the page, and the card and the sheet go with it
+    // REPORT opens the sheet of the verdict (maintainer 09.12.2026: the questions of the report are asked on this path too); the sheet's REPORT opens the page, and the card and the sheet go with it
     fun send() { if (!io.github.tom3k5.headphonesshapepeq.usb.TestWatch.showGuide(card)) onNotice(UiText.res(R.string.test_card_not_opened)) }
     Row(
         Modifier
@@ -1067,7 +1067,7 @@ private fun SwipeRow(
     val revealLeftNow = rememberUpdatedState(revealLeft)
     val fullMargin = with(density) { FULL_MARGIN.toPx() }
 
-    // the full-action point of a strip (owner 13.10.2026: 55 % alone fired too easily): 55 % of the row, but always past
+    // the full-action point of a strip (maintainer 13.10.2026: 55 % alone fired too easily): 55 % of the row, but always past
     // the settled-open strip by a margin, so on a narrow phone an open strip is never armed and a small drag cannot fire it
     fun fullAt(strip: Float) = maxOf(0.55f * width, strip + fullMargin)
 
@@ -1085,7 +1085,7 @@ private fun SwipeRow(
         if (offset != resting.value || anim?.isActive == true) animateTo(resting.value)
     }
 
-    // Arming the full swipe is a threshold the finger crosses (owner 14.11.2026): the snap of the bowstring when it arms ([SwipeFeel] draws the tension on
+    // Arming the full swipe is a threshold the finger crosses (maintainer 14.11.2026): the snap of the bowstring when it arms ([SwipeFeel] draws the tension on
     // the way), a soft tick when the finger takes it back while still dragging (not when the drag ends, which also disarms).
     LaunchedEffect(fullMargin) {
         var was = false
@@ -1356,7 +1356,7 @@ private fun SwipeRow(
             Modifier
                 .offset { IntOffset(offset.roundToInt(), 0) }
                 .fillMaxSize()
-                // the row's surface (the dragged card a step lighter) and the hairline under it, across the block's full width (owner 25.11.2026);
+                // the row's surface (the dragged card a step lighter) and the hairline under it, across the block's full width (maintainer 25.11.2026);
                 // the hairline slides with the row and fades as the cards part
                 .drawBehind {
                     drawRect(if (fx == null) surface else lerp(surface, liftedColor, fx.lifted))

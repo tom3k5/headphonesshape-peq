@@ -1,4 +1,4 @@
-# release, beta and cn: shrinking, optimisation and renaming (owner 28.11.2026, Google Play R8 recommendation "Obfuscation isn't
+# release, beta and cn: shrinking, optimisation and renaming (maintainer 28.11.2026, Google Play R8 recommendation "Obfuscation isn't
 # enabled": classes.dex 3.63 -> 3.22 MB, APK -393 KB). Google Play retraces with the mapping.txt inside the AAB; for a trace pasted from a
 # GitHub or cn APK keep app/outputs/mapping/<variant>/mapping.txt of every release (retrace). The perf build stays unrenamed
 # (proguard-perf.pro) for Perfetto and simpleperf. Line numbers stay in the traces; exception names stay readable in the USB log.

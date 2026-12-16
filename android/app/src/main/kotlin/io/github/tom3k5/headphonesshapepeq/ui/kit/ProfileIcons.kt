@@ -5,7 +5,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.tom3k5.headphonesshapepeq.R
 
 /**
- * Profile icons: the two-tone Bryla set (owner 16.11.2026, [BrylaIcons]: 40 icons in four groups; two tones only for the icons of profiles).
+ * Profile icons: the two-tone Bryla set (maintainer 16.11.2026, [BrylaIcons]: 40 icons in four groups; two tones only for the icons of profiles).
  * A profile keeps the id it was saved with: an id from the old 20-icon set that is no longer in the picker shows its alias (spiral and circle a
  * vinyl, triangle a bolt, eye a film), an empty or unknown id the headphones. Nothing is rewritten in the profile files.
  */

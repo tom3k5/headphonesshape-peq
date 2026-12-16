@@ -217,7 +217,7 @@ private fun nodeNumber(i: Int): String = NODE_NUMBERS.getOrNull(i) ?: "${i + 1}"
  * The response graph of the current profile. Every gesture that starts inside it belongs to it (the pager
  * never gets it): drag a node = frequency / gain, tap = select, double-tap = 0 dB, long-press on an empty
  * spot = new PEAK band, pinch = Q of the selected band. Lifting the finger off a node or out of a pinch keeps
- * the value it rested on ([LiftGuard]). Haptics (owner 14.11.2026, haptics design): the node drag feels [NodeFeel] (round 2), the pinch [QFeel]
+ * the value it rested on ([LiftGuard]). Haptics (maintainer 14.11.2026, haptics design): the node drag feels [NodeFeel] (round 2), the pinch [QFeel]
  * (round 4), without a grab click; the double tap to 0 dB is a click, like GAIN's zero.
  */
 internal fun targetCurveColor(dark: Boolean): Color =

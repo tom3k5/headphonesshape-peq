@@ -108,7 +108,7 @@ fun AddSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit, onA
     LaunchedEffect(check) { DacChecks.attach(context.applicationContext, dac); attached = true }
     val state = if (attached) check.state else DacCheck.State.Idle
     var detailsOpen by remember(DacChecks.idOf(dac)) { mutableStateOf(false) }
-    // the tester's two answers (owner 09.12.2026): kept in the sheet for this DAC, sent with SEND REPORT; ADD TO HEADPHONESSHAPE PEQ carries nothing (the answers are asked again where the report goes, and kept in TestWatch)
+    // the tester's two answers (maintainer 09.12.2026): kept in the sheet for this DAC, sent with SEND REPORT; ADD TO HEADPHONESSHAPE PEQ carries nothing (the answers are asked again where the report goes, and kept in TestWatch)
     var model by remember(DacChecks.idOf(dac)) { mutableStateOf("") }
     var makerApp by remember(DacChecks.idOf(dac)) { mutableStateOf("") }
     val baseUrl = stringResource(R.string.report_url)
@@ -193,7 +193,7 @@ fun AddSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit, onA
                 else -> LightActionButton(stringResource(R.string.report_send), { sendReport() }, Modifier.fillMaxWidth().testTag("add_send"))
             }
         }
-        // the risk notice stands under the two buttons that lead to a write on a DAC nobody has tested (owner 03.12.2026), so it is read before the tap; it stays while the test runs, so the sheet does not jump
+        // the risk notice stands under the two buttons that lead to a write on a DAC nobody has tested (maintainer 03.12.2026), so it is read before the tap; it stays while the test runs, so the sheet does not jump
         val offersTest = state is DacCheck.State.Read && !state.restoreOwed && UnknownTest.offer(state.outcome.read, state.outcome.plan, dac.name, dac.pid) == null
         if (offersTest || state is DacCheck.State.Testing || (finished != null && !finished.test.backupKept && template != null)) OwnRiskNotice()
         // DETAILS: the technical rows of the old sheet and COPY, collapsed

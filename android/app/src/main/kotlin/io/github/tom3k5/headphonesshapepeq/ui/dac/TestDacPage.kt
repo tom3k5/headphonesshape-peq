@@ -62,7 +62,7 @@ import kotlinx.coroutines.launch
 private const val REMOVE_HOLD_MS = 700
 
 /**
- * The DAC page of a DAC the person added after a passed TEST EQ (marked TEST): the DAC has no settings of its own here, so the page is its name with TEST and the risk notice, the five steps that are left (owner 09.12.2026: READ THE EQ,
+ * The DAC page of a DAC the person added after a passed TEST EQ (marked TEST): the DAC has no settings of its own here, so the page is its name with TEST and the risk notice, the five steps that are left (maintainer 09.12.2026: READ THE EQ,
  * TEST EQ, SEND A PROFILE WITH HOLD TO SEND, UNPLUG AND PLUG BACK IN, SEND THE REPORT; the current one in the accent ring, [TestWatch.pages] says which are done), the two answers of the report (MODEL, MAKER APP WITH EQ, kept in the record as
  * they are typed), SEND REPORT (the report of the card, built now: [TestWatch.open]) and REMOVE FROM HEADPHONESSHAPE PEQ, which is held like HOLD TO SEND. Removing forgets the added DAC ([onRemove]) and sends nothing to it.
  */

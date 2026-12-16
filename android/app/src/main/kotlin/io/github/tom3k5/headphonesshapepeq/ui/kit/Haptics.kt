@@ -25,7 +25,7 @@ import androidx.core.content.edit
 import kotlin.math.pow
 
 /**
- * HeadphonesShape PEQ's haptics engine (owner 14.11.2026: the old ticks were "not refined and designed - just bland"). The owner tunes on a Pixel 9 Pro,
+ * HeadphonesShape PEQ's haptics engine (maintainer 14.11.2026: the old ticks were "not refined and designed - just bland"). The owner tunes on a Pixel 9 Pro,
  * whose vibrator has composition primitives and amplitude control but no frequency control and no envelope effects, so every feeling is built
  * from primitives, their scales and the pauses between them
  * (round 1: this engine and [GainFeel]).
@@ -394,7 +394,7 @@ class Haptics(context: Context, private val view: View) {
         }
     }
 
-    // The pair of every segmented control, tab and page (owner 14.11.2026: "starts and ends on a haptic"): a start TICK at the press, the same end
+    // The pair of every segmented control, tab and page (maintainer 14.11.2026: "starts and ends on a haptic"): a start TICK at the press, the same end
     // CLICK when the indicator or the page arrives, for every control and every direction.
 
     private val playEnd = Runnable {
@@ -667,7 +667,7 @@ class Haptics(context: Context, private val view: View) {
     }
 
     companion object {
-        // Every constant of the engine in one block (owner 14.11.2026, design: see the class comment).
+        // Every constant of the engine in one block (maintainer 14.11.2026, design: see the class comment).
         const val CENTRE_SCALE = 0.70f         // CLICK of the double tap to 0 dB: GAIN's zero click at rest ([GainFeel.zeroScale] at v = 0)
         const val THRESHOLD_ON = 0.70f         // TICK when a library swipe crosses its threshold (= SEG_START, the page drag's start)
         const val THRESHOLD_OFF = 0.40f        // LOW_TICK when a swipe or a page drag goes back across it

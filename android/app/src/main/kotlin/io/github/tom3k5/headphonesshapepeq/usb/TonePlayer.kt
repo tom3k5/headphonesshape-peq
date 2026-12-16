@@ -11,7 +11,7 @@ import kotlin.math.PI
 import kotlin.math.sin
 
 /**
- * The three tones of the tone check (owner 09.12.2026): a sine of 500, 1000 or 2000 Hz, about 1.5 s, the same low level for all three (peak about -20 dBFS, 20 ms fade in and out), 48 000 Hz 16-bit mono, sent to the USB DAC.
+ * The three tones of the tone check (maintainer 09.12.2026): a sine of 500, 1000 or 2000 Hz, about 1.5 s, the same low level for all three (peak about -20 dBFS, 20 ms fade in and out), 48 000 Hz 16-bit mono, sent to the USB DAC.
  * The tester taps each tone and says which one got clearly quieter: the filter sent to the DAC is a -12 dB dip at 1000 Hz, so a tone that does not come out of the DAC would give a false answer. Hence the player plays only when a USB
  * output is there (a phone speaker or headphone jack would play all three at the same level and the tester would answer "no difference"); [hasUsbOutput] decides whether the tone section is shown at all.
  * One tone at a time: a tap stops the one that plays. [release] frees the track (the sheet closing, the composable leaving). No permission: the track is media output, nothing is recorded.

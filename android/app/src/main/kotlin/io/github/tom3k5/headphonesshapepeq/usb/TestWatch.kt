@@ -515,7 +515,7 @@ object TestWatch {
     }
 
     /**
-     * The Library card's REPORT (owner 09.12.2026): the card opens the sheet of its verdict, so the questions are asked on this path too; the sheet's REPORT is [report]. False when the record has no verdict (nothing opened).
+     * The Library card's REPORT (maintainer 09.12.2026): the card opens the sheet of its verdict, so the questions are asked on this path too; the sheet's REPORT is [report]. False when the record has no verdict (nothing opened).
      */
     @Synchronized
     fun showGuide(c: Card): Boolean {

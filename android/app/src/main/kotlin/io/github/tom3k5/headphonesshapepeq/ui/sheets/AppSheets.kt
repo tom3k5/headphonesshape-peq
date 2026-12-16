@@ -137,7 +137,7 @@ sealed interface Sheet {
 fun SheetFrame(onDismiss: () -> Unit, dismissible: Boolean = true, doneHandle: Boolean = false, content: @Composable () -> Unit) {
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { dismissible || it != SheetValue.Hidden })
     val scope = rememberCoroutineScope()
-    // [doneHandle]: the grab handle is a wider pressed-in pill with an orange DONE in it (owner 16.11.2026): tap it or pull the sheet down.
+    // [doneHandle]: the grab handle is a wider pressed-in pill with an orange DONE in it (maintainer 16.11.2026): tap it or pull the sheet down.
     // It is the sheet's first row, not Material's dragHandle: in that slot Material wraps it in a clickable of its own, two clickables on one spot
     // (Google Play pre-launch report 1.8.3: "Multiple clickable items share this location").
     ModalBottomSheet(
@@ -167,7 +167,7 @@ internal fun SheetTitle(text: String) {
 
 /**
  * NAME, HEADPHONES, the ICON card (opens the icon board), SHARE, SAVE .TXT, DUPLICATE, CLEAR EQ. Every change is saved as you type. DONE is the
- * grab handle (owner 16.11.2026: no DONE or REORDER PROFILES buttons; the icons get the room).
+ * grab handle (maintainer 16.11.2026: no DONE or REORDER PROFILES buttons; the icons get the room).
  */
 @Composable
 fun EditSheet(
@@ -724,7 +724,7 @@ fun SendFailureSheet(reason: UiText?, onDone: () -> Unit) {
 
 /**
  * The sheet of the replug test of a DAC under test ([TestWatch.guide], owner 07.12.2026), the frame and the look of the reset sheet's REPLUG step: after a verified send it asks to unplug the DAC and plug it back in (STOP WAITING closes it, the
- * watch goes on); when the app has seen the unplug and compared the read, the same sheet says whether the EQ stayed and asks what the report needs (owner 09.12.2026: the tone check when the band sent was the tone-check band and the DAC
+ * watch goes on); when the app has seen the unplug and compared the read, the same sheet says whether the EQ stayed and asks what the report needs (maintainer 09.12.2026: the tone check when the band sent was the tone-check band and the DAC
  * is a USB output, then MODEL and MAKER APP WITH EQ), and REPORT opens the page (the Library card's REPORT opens this sheet). Closing it without REPORT leaves the card in the Library.
  */
 @Composable
@@ -732,7 +732,7 @@ fun ReplugSheet(guide: TestWatch.Guide, onToast: (UiText) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val base = stringResource(R.string.report_url)
     val kept = guide.kept
-    // the tester's answers of this DAC (owner 09.12.2026): shown again from the record, kept in it as they are typed or tapped
+    // the tester's answers of this DAC (maintainer 09.12.2026): shown again from the record, kept in it as they are typed or tapped
     val opened = remember(guide.vid, guide.pid, guide.name) { TestWatch.answersOf(guide.vid, guide.pid, guide.name) }
     var model by remember(guide.vid, guide.pid, guide.name) { mutableStateOf(opened.model.orEmpty()) }
     var makerApp by remember(guide.vid, guide.pid, guide.name) { mutableStateOf(opened.makerApp.orEmpty()) }

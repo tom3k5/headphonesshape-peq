@@ -10,7 +10,7 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 /**
- * What the tester tells in the report (owner 09.12.2026, "W aplikacji"): the [model] as on the box, the [makerApp] with an EQ, and which of the three tones got quieter in the tone check ([tone]: "500", "1000", "2000" or "none" =
+ * What the tester tells in the report (maintainer 09.12.2026, "W aplikacji"): the [model] as on the box, the [makerApp] with an EQ, and which of the three tones got quieter in the tone check ([tone]: "500", "1000", "2000" or "none" =
  * no difference). The key `answers` of the report (format v2, before `env`), live on the page contoureq.app/add/ and its API since 09.12.2026: they clean it again, a bad answer never rejects a report. The link goes through the browser before
  * the site sees it, so the app cleans every text with the rules of the site first ([cleanAnswer], the twin of `cleanAnswer` in `docs/shared/webhid-probe.js` and of `validateAnswers` in `docs/api/device-report.js`).
  * A null field is no answer.
@@ -76,7 +76,7 @@ data class TesterAnswers(val model: String? = null, val makerApp: String? = null
 }
 
 /**
- * The tone check (owner 09.12.2026): the band the tester sent is 1000 Hz, -12 dB, Q 3 (PEAK), alone on the DAC; the three tones 500, 1000 and 2000 Hz are played through the DAC and the one that got clearly quieter shows the filter is
+ * The tone check (maintainer 09.12.2026): the band the tester sent is 1000 Hz, -12 dB, Q 3 (PEAK), alone on the DAC; the three tones 500, 1000 and 2000 Hz are played through the DAC and the one that got clearly quieter shows the filter is
  * really there. The question only makes sense when that band is what the DAC held after the send, so it is asked only then: read on the read-back TestWatch keeps ([ReplugWatch.reference], a [Profile] as JSON).
  */
 object ToneCheck {
@@ -122,7 +122,7 @@ object ToneCheck {
 }
 
 /**
- * The five steps the TEST DAC page lists after ADD TO HEADPHONESSHAPE PEQ (owner 09.12.2026): READ THE EQ, TEST EQ, SEND A PROFILE WITH HOLD TO SEND, UNPLUG AND PLUG BACK IN, SEND THE REPORT. [done] is one flag per step, [current] the first step
+ * The five steps the TEST DAC page lists after ADD TO HEADPHONESSHAPE PEQ (maintainer 09.12.2026): READ THE EQ, TEST EQ, SEND A PROFILE WITH HOLD TO SEND, UNPLUG AND PLUG BACK IN, SEND THE REPORT. [done] is one flag per step, [current] the first step
  * that is not done (null = all done).
  */
 class TestSteps(val done: List<Boolean>) {

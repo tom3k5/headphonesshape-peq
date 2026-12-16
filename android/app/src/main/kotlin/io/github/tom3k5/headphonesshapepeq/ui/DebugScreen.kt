@@ -164,7 +164,7 @@ fun DebugScreen(device: DeviceController, onClose: () -> Unit) {
 }
 
 /**
- * The haptics lab (owner 14.11.2026, perf build's service screen): the tier, what the vibrator can do, and one button per token
+ * The haptics lab (maintainer 14.11.2026, perf build's service screen): the tier, what the vibrator can do, and one button per token
  * to feel each alone.
  */
 @OptIn(ExperimentalLayoutApi::class)

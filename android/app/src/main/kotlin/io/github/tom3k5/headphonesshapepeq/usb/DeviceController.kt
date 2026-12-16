@@ -371,7 +371,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
 
     /**
      * Setting writes waiting for the one in progress, by setting id, oldest first. A tap made while a write ran used to be refused without a word,
-     * so the control sprang back and the DAC ended on an earlier choice (owner 16.11.2026, SPACE II; the DAC itself answered writes 100 ms apart, every
+     * so the control sprang back and the DAC ended on an earlier choice (maintainer 16.11.2026, SPACE II; the DAC itself answered writes 100 ms apart, every
      * one VERIFIED). A newer value for a row replaces the one waiting for it, which is never sent and never answered: only the last choice counts.
      */
     private val settingQueue = LinkedHashMap<String, QueuedSetting>()

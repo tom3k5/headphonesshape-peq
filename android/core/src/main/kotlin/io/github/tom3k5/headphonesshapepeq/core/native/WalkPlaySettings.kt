@@ -29,7 +29,7 @@ import kotlin.math.floor
  * FILTER and BALANCE from the app and read them back (run 22): both were kept after an unplug and are verified (`writeVerified = true`, in a release too). WORK MODE is writable and unverified until a phone
  * shows it kept after an unplug: [MAX_WORK_MODE_VERIFIED] is the one line that releases it (a review build shows and writes it until then).
  * GAIN is not a row of the Max: the unit has a physical Eco / Boost switch that sets the gain mode and wins after every replug (run 22: LOW written and read back VERIFIED, HIGH again after the replug), and the
- * vendor's tool sends the same `01 19 01 m` with no save. So there is no GAIN row for the Max in any build and [WalkPlayGuard] refuses `01 19` there. The Max has a MIC GAIN row for vendor parity (owner 10.11.2026; the devicePEQ extras for its profile
+ * vendor's tool sends the same `01 19 01 m` with no save. So there is no GAIN row for the Max in any build and [WalkPlayGuard] refuses `01 19` there. The Max has a MIC GAIN row for vendor parity (maintainer 10.11.2026; the devicePEQ extras for its profile
  * list micGain): the unit exposes no audio input, so the setting has no audible path on this DAC. Its encoding is devicePEQ master's (`setMicGain` / `readMicGain`, whose header confirms the mic gain on SchemeNo11 and SchemeNo16, the Protocol Max):
  * a signed 16-bit little-endian value, write `01 02 02 lsb msb` with t = round(dB x 32767 / 15) clamped to +-0x7F00 (+15 is 0x7F00, -15 is 0x8100: devicePEQ's own 32767 / 32769 wrap on this unit), read `80 02 02 lsb msb` (value bytes buf[4], buf[5] of the full report) and dB = value x 15 / 32767
  * rounded to the nearest whole dB, range -15..+15 (the vendor's); the WalkPlay-capture encoding of the TRN (`01 02 02 80 e`, e as int8) stored wrong values on a Max (phone, perf f18f8fee: 10 read back, -1 read 0,
@@ -150,7 +150,7 @@ object WalkPlaySettings {
      * The mic gain as a read only row, in every build: no [DacSetting.writeCommand], so no build writes it. The TRN ignores the write (runs/2026-10-21-trn-black-pearl-01 and -02 T14). The Echo-A
      * and the Protocol Micro take it for some values only: Echo-A PC FAIL RUN-EA4 (runs/2026-10-22-moondrop-echo-a-01), phone 0 / +1 accepted, -1 ignored (runs/2026-10-22-moondrop-echo-a-01-phone/run.md
      * L96-106); Micro PC -1 ignored (runs/2026-10-22-crinear-protocol-micro-02, RUN-MIC2 L24), phone -3 accepted, -1 ignored (runs/2026-10-22-crinear-protocol-micro-01-phone/run.md L17).
-     * A write that the DAC takes only for some values is not offered (owner rule, 1.6 brief: mic Echo-A read only, as on the TRN).
+     * A write that the DAC takes only for some values is not offered (maintainer rule, 1.6 brief: mic Echo-A read only, as on the TRN).
      */
     private val readOnlyMic = mic.copy(writeCommand = null)
     /** -15..15 in the vendor's steps (no unit): negative = the sound moves to the left, the right channel (1) is quieter. */
@@ -252,7 +252,7 @@ object WalkPlaySettings {
      */
     const val EMBER_VERIFIED = true
     /**
-     * The EMBER-01's FILTER row alone (owner 04.12 and 05.12.2026: the DAC takes it, so it is offered, measurable or not). The register 0x11 takes 1-6, reads them back and keeps them over an unplug; no difference of the output was
+     * The EMBER-01's FILTER row alone (maintainer 04.12 and 05.12.2026: the DAC takes it, so it is offered, measurable or not). The register 0x11 takes 1-6, reads them back and keeps them over an unplug; no difference of the output was
      * measured at 44.1, 48 and 96 kHz. The first sound after a change plays at FULL volume for 130-180 ms, whatever the USB volume or the keys are set to (44 of 44, +27 to +30 dB; run 2026-12-05-aful-ember-01-30-mac-controls; two
      * reviews on head-fi.org/showcase/aful-ember-01.29644 describe it), so the row is written with nothing but an inaudible noise on the DAC ([DacSetting.quietWrite]): 0 jumps in 40 changes on a Pixel 9 Pro with the DAC at -17.5 dB (20 under a tone, 20 after a pause) and in 6 more with the
      * phone at volume 5 of 25, +17.5 dB in 2 of 2 without it, all recorded at the output (run 2026-12-05-aful-ember-01-31-phone). With this false no build has the row, not even a review build.

@@ -170,7 +170,7 @@ internal fun DacScreen(
     val settings = device.dacSettings
     val name = target.caps.name
     val preview = device.dacIsPreview
-    // a review build names the gate ("not verified"); a release only says the setting is read only (owner 27.10.2026: no gating wording in stable)
+    // a review build names the gate ("not verified"); a release only says the setting is read only (maintainer 27.10.2026: no gating wording in stable)
     val review = Proven.channel == BuildChannel.PERF
     val blocked = { label: String -> if (review) UiText.Plain("Not sent - $label is not verified on $name yet") else UiText.res(R.string.dac_not_sent_read_only, UiText.Core(label)) }
     // While waiting for USB permission (NEEDS_PERMISSION), tapping a control asks to connect instead of claiming the setting is read only.
@@ -194,7 +194,7 @@ internal fun DacScreen(
     var choosing by remember(target) { mutableStateOf<String?>(null) }
     // A real DAC and a setting that is writeVerified: the value the user just set stays on the control until its write is answered
     // (the DAC's read-back then replaces it, or the control goes back to the value read). Taps made during a write wait their turn in the
-    // controller's queue, the last choice per row wins (owner 16.11.2026: they used to be dropped); a drag sends only on release.
+    // controller's queue, the last choice per row wins (maintainer 16.11.2026: they used to be dropped); a drag sends only on release.
     val pending = edits.pending
     fun valueOf(id: String): Int? = if (preview) local[id] else pending[id] ?: device.settingValues[id]?.value
     // The newest write asked for each row that has no answer yet: its number and value. An answer settles the control only when it is the answer of that

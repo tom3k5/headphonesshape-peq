@@ -356,7 +356,7 @@ object Dsp {
 /** Auto preamp: whole dB, never positive. */
 object Preamp {
     /**
-     * The lowest preamp HeadphonesShape PEQ offers on any DAC, whatever its register takes (owner 11.11.2026: "nikt realnie nie potrzebuje -128 dB of preamp").
+     * The lowest preamp HeadphonesShape PEQ offers on any DAC, whatever its register takes (maintainer 11.11.2026: "nikt realnie nie potrzebuje -128 dB of preamp").
      * The Moondrop Dawn Pro 2's PRE-GAIN register runs -128..0 dB; the WalkPlay DACs already stop at -30. It limits what the editor, the
      * slider, the DAC page and a send take; a read keeps what the DAC holds, so a lower value set by another tool loads and blocks the send.
      */

@@ -8,7 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * MAX VOLUME on the Protocol Micro (owner 25.11.2026): one fixed cut kept for the DAC and added under the preamp register of every profile at send time, so a change of
+ * MAX VOLUME on the Protocol Micro (maintainer 25.11.2026): one fixed cut kept for the DAC and added under the preamp register of every profile at send time, so a change of
  * profile keeps the level. It moves the preamp register only, never below -30 dB, never louder than the profile alone, and a read sent back is not cut twice.
  */
 class VolumeTrimTest {

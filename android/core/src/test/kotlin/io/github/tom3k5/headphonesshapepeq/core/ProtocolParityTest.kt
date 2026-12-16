@@ -7,6 +7,8 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import io.github.tom3k5.headphonesshapepeq.core.native.MoondropCatalog
+import io.github.tom3k5.headphonesshapepeq.core.native.MoondropCodec
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
@@ -15,13 +17,11 @@ import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
-import org.junit.jupiter.api.Assumptions.assumeTrue
 
 /**
- * The project's only automated check: the device protocol and the text codecs against real captures.
- * Inputs (read-only): research/protocol/ (device read 25.09.2026, walkplay.py dry runs) and the
- * maintainer's profiles in a sibling eq-library folder. That folder is not part of the repo: without it
- * tests 4-6 are skipped and 1-3 still check the protocol.
+ * Automated parity check: DAC protocols (TRN Black Pearl, MOONDROP Position, Protocol Micro)
+ * and text codecs against real hardware captures and bundled parity profiles under
+ * `android/core/src/test/resources/parity/`.
  */
 class ProtocolParityTest {
     @Test
@@ -137,13 +137,10 @@ class ProtocolParityTest {
 
     private val repo = File(System.getProperty("hspeq.repoRoot") ?: error("hspeq.repoRoot not set"))
     private val protocol = File(repo, "research/protocol")
-    private val library = File(repo.parentFile, "eq-library")
+    private val parityDir = File(repo, "android/core/src/test/resources/parity")
 
-    /** Tests 4-6 need the maintainer's eq-library next to the repo; elsewhere they are skipped. */
-    private fun needLibrary() = assumeTrue(
-        library.isDirectory,
-        "skipped: needs the maintainer's unpublished eq-library (CrinEar Nightfall, HiSenior Mega5EST and at least 5 seeded profiles) at $library",
-    )
+    private fun parityFiles(): List<File> =
+        parityDir.listFiles().orEmpty().filter { it.name.endsWith(".txt") }.sortedBy { it.name }
 
     private fun hex(s: String): ByteArray = s.trim().split(Regex("\\s+")).map { it.toInt(16).toByte() }.toByteArray()
     private fun hex(b: ByteArray): String = b.joinToString(" ") { "%02x".format(it.toInt() and 0xFF) }
@@ -309,33 +306,35 @@ class ProtocolParityTest {
     }
 
     @Test
-    fun `4 - APO text round trip is lossless and Nightfall's auto preamp is -3 dB`() {
-        needLibrary()
-        val files = library.listFiles().orEmpty().filter { it.isDirectory }
-            .flatMap { dir -> dir.listFiles().orEmpty().filter { it.name.endsWith(".txt") } }
-            .sortedBy { it.path }
-        assertTrue(files.isNotEmpty(), "no profiles in $library")
+    fun `4 - APO text round trip is lossless and EW300 auto preamp matches TRN and Position`() {
+        val files = parityFiles()
+        assertTrue(files.size >= 5, "expected at least 5 parity profiles in $parityDir")
         var ok = 0
         for (f in files) {
             val first = ApoText.parse(f.readText())
             assertTrue(first.bands.isNotEmpty(), "${f.name}: no bands")
             val text = ApoText.format(first.bands, first.preampDb ?: 0.0)
             val second = ApoText.parse(text)
-            assertEquals(first, second, "${f.parentFile.name}/${f.name}")
-            println("  ${f.parentFile.name}/${f.name}: ${first.bands.size} bands, preamp ${first.preampDb}, auto ${Preamp.auto(first.bands, ShelfForm.SLOPE)}")
+            assertEquals(first, second, f.name)
             ok++
         }
-        println("PARITY 4 APO parse -> format -> parse lossless: $ok/${files.size}")
         assertEquals(files.size, ok)
 
-        val nightfallDir = File(library, "crinear-nightfall")
-        val txt = ApoText.parse(nightfallDir.listFiles()!!.first { it.name.endsWith(".txt") }.readText())
-        val json = EqByEarJson.parse(nightfallDir.listFiles()!!.first { it.name.endsWith(".json") }.readText())
-        assertNull(json.preampDb, "preampAuto: true must read as auto")
-        assertEquals(txt.bands, json.bands)
-        val auto = Preamp.auto(json.bands, ShelfForm.SLOPE)
-        println("PARITY 4 Nightfall auto preamp: $auto dB")
-        assertEquals(-3, auto)
+        // TRN Black Pearl 10-band Simgot EW300 (Harman IE 2019) parity: -7 dB preamp + sqrt(2) shelf Q scale
+        val ewTxt = ApoText.parse(File(parityDir, "ew300-harman-ie19.txt").readText())
+        val ewJson = EqByEarJson.parse(File(parityDir, "ew300-harman-ie19.json").readText())
+        assertNull(ewJson.preampDb, "preampAuto: true must read as auto")
+        assertEquals(ewTxt.bands, ewJson.bands)
+        val trnPlan = DeviceProtocol.TRN.plan(ewJson.bands, preampDb = null) as DevicePlan.Ready
+        assertEquals(-7, trnPlan.preampDb)
+        assertEquals(405, trnPlan.bands[0].qRegister) // LS 1.12 * sqrt(2) * 256 -> 405
+        assertEquals(279, trnPlan.bands[5].qRegister) // HS 0.77 * sqrt(2) * 256 -> 279
+
+        // MOONDROP Position 8-band parity (ShelfForm.Q, shelfQScale = sqrt(2))
+        val posTxt = ApoText.parse(File(parityDir, "position-zsn-to-ew300.txt").readText())
+        val posPlanned = MoondropCodec.planFor(MoondropCatalog.position, posTxt.bands, posTxt.preampDb)
+        assertTrue(posPlanned.issues.isEmpty(), "Position plan issues: ${posPlanned.issues}")
+        assertEquals(-4.0, posPlanned.preGainDb)
     }
 
     // ---- 5: HIGH SHELF emulation on the Protocol Micro -------------------------------------------------
@@ -377,24 +376,29 @@ class ProtocolParityTest {
     }
 
     @Test
-    fun `5 - HIGH SHELF emulation keeps the curve shape exactly`() {
-        needLibrary()
-        val mega = ApoText.parse(File(library, "hisenior-mega5est").listFiles()!!.first { it.name.endsWith(".txt") }.readText())
-        assertTrue(mega.bands.any { it.type == FilterType.HIGH_SHELF }, "Mega5EST has no HS band")
+    fun `5 - HIGH SHELF emulation and Position plus TRN shelf conventions keep exact curve shape`() {
+        val posProfile = ApoText.parse(File(parityDir, "position-zsn-to-ew300.txt").readText())
+        assertTrue(posProfile.bands.any { it.type == FilterType.HIGH_SHELF }, "Position fixture needs HS band")
         val synthetic = listOf(
             Band("s1", FilterType.HIGH_SHELF, 8000.0, 4.0, 0.7),
             Band("s2", FilterType.PEAK, 3000.0, -3.0, 2.0),
             Band("s3", FilterType.LOW_SHELF, 100.0, 2.0, 0.7),
         )
-        val dMega = hsDeviation(mega.bands, null)
+        val dPos = hsDeviation(posProfile.bands, null)
         val dSyn = hsDeviation(synthetic, null)
         val dSynManual = hsDeviation(synthetic, -6.0)
-        println("PARITY 5 HS emulation max deviation: Mega5EST %.2e dB, synthetic %.2e dB (manual preamp %.2e dB)".format(dMega, dSyn, dSynManual))
-        // the preamp rules: AUTO over the device-domain curve, manual floor(preamp + sum HS)
         val synPlan = ProtocolMicro.plan(synthetic, -6.0) as DevicePlan.Ready
         assertEquals(-2, synPlan.preampDb, "manual -6 dB + HS +4 dB")
-        println("  preamp: Mega5EST AUTO ${(ProtocolMicro.plan(mega.bands, null) as DevicePlan.Ready).preampDb} dB, synthetic AUTO ${(ProtocolMicro.plan(synthetic, null) as DevicePlan.Ready).preampDb} dB, synthetic manual -6 -> ${synPlan.preampDb} dB")
-        assertTrue(dMega < 0.01 && dSyn < 0.01 && dSynManual < 0.01)
+        assertTrue(dPos < 0.01 && dSyn < 0.01 && dSynManual < 0.01)
+
+        // TRN Black Pearl stores native shelves with intended Q * sqrt(2) and Slope biquad math (`WalkPlay.computeIir`)
+        val ewProfile = ApoText.parse(File(parityDir, "ew300-harman-ie19.txt").readText())
+        val trnPlan = DeviceProtocol.TRN.plan(ewProfile.bands, ewProfile.preampDb) as DevicePlan.Ready
+        val freqs = Dsp.logFreqs(512)
+        val rawResponse = Dsp.responseDb(ewProfile.bands, ShelfForm.SLOPE, Dsp.FreqGrid(freqs))
+        val trnCurve = deviceCurve(trnPlan.bands, trnPlan.preampDb.toDouble(), freqs)
+        val maxTrnDiff = freqs.indices.maxOf { i -> kotlin.math.abs(trnCurve[i] - (rawResponse[i] + trnPlan.preampDb)) }
+        assertTrue(maxTrnDiff < 0.02, "TRN EW300 curve deviation too high: $maxTrnDiff dB")
     }
 
     @Test
@@ -750,29 +754,47 @@ class ProtocolParityTest {
     private fun readBack(plan: DevicePlan.Ready): List<WalkPlay.Registers> =
         plan.bands.map { WalkPlay.parseBand(WalkPlay.bandWriteReport(it, slot = 0)).registers }
 
+    private fun readBackTrn(plan: DevicePlan.Ready): List<WalkPlay.Registers> =
+        plan.bands.map { WalkPlay.parseBand(WalkPlay.bandWriteReport(it, slot = 0, lenByte = WalkPlay.TRN_BAND_LEN)).registers }
+
     @Test
-    fun `6 - matching the DAC's registers to a profile`() {
-        needLibrary()
-        val nightfall = profileOf("nightfall", ApoText.parse(File(library, "crinear-nightfall").listFiles()!!.first { it.name.endsWith(".txt") }.readText()))
-        val plan = ProtocolMicro.plan(nightfall) as DevicePlan.Ready
-        var ok = 0
-        if (ProtocolMicro.matches(nightfall, readBack(plan), plan.preampDb)) ok++ else println("  Nightfall does not match its own read-back")
-        val nudged = nightfall.copy(bands = nightfall.bands.mapIndexed { i, b -> if (i == 1) b.copy(gainDb = b.gainDb + 0.1) else b })
-        if (!ProtocolMicro.matches(nudged, readBack(plan), plan.preampDb)) ok++ else println("  Nightfall +0.1 dB still matches")
+    fun `6 - matching TRN Black Pearl and Position profiles to DAC registers`() {
+        val ew300 = profileOf("ew300", ApoText.parse(File(parityDir, "ew300-harman-ie19.txt").readText()))
+        val trnPlan = DeviceProtocol.TRN.plan(ew300) as DevicePlan.Ready
+        assertTrue(DeviceProtocol.TRN.matches(ew300, readBackTrn(trnPlan), trnPlan.preampDb))
+        val trnNudged = ew300.copy(bands = ew300.bands.mapIndexed { i, b -> if (i == 1) b.copy(gainDb = b.gainDb + 0.1) else b })
+        assertTrue(!DeviceProtocol.TRN.matches(trnNudged, readBackTrn(trnPlan), trnPlan.preampDb))
+
+        val aria2 = profileOf("aria2", ApoText.parse(File(parityDir, "aria2-harman.txt").readText()))
+        val microPlan = ProtocolMicro.plan(aria2) as DevicePlan.Ready
+        assertTrue(ProtocolMicro.matches(aria2, readBack(microPlan), microPlan.preampDb))
+
         val flatRegs = bandReplies().map { WalkPlay.parseBand(it).registers }
         val flatPreamp = backup["preamp_db"]!!.jsonPrimitive.int
-        val seeded = library.listFiles().orEmpty().filter { it.isDirectory }.mapNotNull { dir ->
-            dir.listFiles().orEmpty().filter { it.name.endsWith(".txt") }.maxByOrNull { it.name }?.let { profileOf(dir.name, ApoText.parse(it.readText())) }
-        }
-        assertTrue(
-            seeded.size >= 5,
-            "found ${seeded.size} seeded profiles (need 5) in ${library.absolutePath}: " +
-                library.listFiles().orEmpty().joinToString { it.name + if (it.isDirectory) "/" else "" },
-        )
+        val seeded = parityFiles().map { profileOf(it.nameWithoutExtension, ApoText.parse(it.readText())) }
+        assertTrue(seeded.size >= 5, "expected at least 5 parity profiles")
         assertTrue(ProtocolMicro.isFlat(flatRegs, flatPreamp), "the factory read is not FLAT")
-        if (seeded.none { ProtocolMicro.matches(it, flatRegs, flatPreamp) }) ok++ else println("  the factory flat read matches a seeded profile")
-        println("PARITY 6 matching: $ok/3 (flat read = FLAT, ${seeded.size} seeded profiles checked)")
-        assertEquals(3, ok)
+        assertTrue(seeded.none { ProtocolMicro.matches(it, flatRegs, flatPreamp) }, "factory flat matched a seeded profile")
+
+        // MOONDROP Position read-back exact match on Position ZSN -> EW300 fixture
+        val zsnPos = ApoText.parse(File(parityDir, "position-zsn-to-ew300.txt").readText())
+        val posPlanned = MoondropCodec.planFor(MoondropCatalog.position, zsnPos.bands, zsnPos.preampDb)
+        val posReadBack = posPlanned.bands.mapIndexed { idx, bw ->
+            val p = MoondropCodec.bandPayload(bw, bank = 7).copyOf(63).also {
+                it[0] = 0x80.toByte()
+                it[2] = 0x18
+                it[35] = 7.toByte()
+            }
+            MoondropCodec.parseBand(
+                MoondropCodec.Reply("position-test", MoondropCodec.REPORT_ID, p),
+                "position-test",
+                MoondropCatalog.position,
+                idx,
+                expectedBank = 7,
+                inputPayloadBytes = p.size,
+            )
+        }
+        assertTrue(MoondropCodec.matches(posPlanned.bands, 7, posReadBack).isEmpty())
     }
 }
 

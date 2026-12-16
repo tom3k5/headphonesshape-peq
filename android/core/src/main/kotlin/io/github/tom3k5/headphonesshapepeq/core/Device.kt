@@ -71,7 +71,7 @@ data class DeviceCapabilities(
 
     /**
      * Whether a band of [type] with [q] can be sent: [q] inside [qRange], or a shelf within [FIXED_SHELF_Q_SLACK] of a [fixedShelfQ] - the 0.70 the built-in and most imported
-     * profiles give a Butterworth shelf is the DS3's 0.71, sent as that Q (owner 12.12.2026: "niech HeadphonesShape PEQ sam przestawia Q 0,70 na 0,71"). A shelf further off is still refused.
+     * profiles give a Butterworth shelf is the DS3's 0.71, sent as that Q (maintainer 12.12.2026: "let HeadphonesShape PEQ automatically adjust Q 0.70 to 0.71"). A shelf further off is still refused.
      * Moondrop gen 1 also accepts its minimum Q exactly as the cable stores it (51/256).
      */
     fun acceptsQ(type: FilterType, q: Double): Boolean =
@@ -326,7 +326,7 @@ object ProtocolMicro {
     }
 
     /**
-     * MAX VOLUME (owner 25.11.2026, Reddit: the Micro has no volume rocker and plays at full scale, so 20 % of the phone's volume was already very loud): one fixed cut kept
+     * MAX VOLUME (maintainer 25.11.2026, Reddit: the Micro has no volume rocker and plays at full scale, so 20 % of the phone's volume was already very loud): one fixed cut kept
      * for the attached Micro and added under the device preamp of every profile at send time, AUTO or MANUAL alike, so a change of profile never changes the level. Whole dB,
      * [TRIM_MIN_DB]..0; it goes out in the preamp frame of the proven write sequence, so the DAC keeps it in flash with the EQ.
      */

@@ -791,7 +791,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     fun setArchived(id: String, archived: Boolean) = update(id) { it.copy(archived = archived) }
 
     /**
-     * REORDER PROFILES (owner 16.11.2026): the active profile [id] moves to place [to] among the active profiles. Archived profiles keep their
+     * REORDER PROFILES (maintainer 16.11.2026): the active profile [id] moves to place [to] among the active profiles. Archived profiles keep their
      * places in [profiles], so a profile unarchived later comes back where it was. The order is saved with the state (state.order).
      */
     fun moveActive(id: String, to: Int) {
