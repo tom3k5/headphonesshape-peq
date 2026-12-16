@@ -279,9 +279,13 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
 
     // ---- selection ------------------------------------------------------------------------------------
 
-    /** Library tap: [id] becomes current and, with [open], the app slides to Tune (a DAC read on plug-in does not move the page). */
-    fun choose(id: String, open: Boolean = true) {
-        if (currentId != id) {
+    /**
+     * Library tap: [id] becomes current and, with [open], the app slides to Tune (a DAC read on plug-in does not move the page).
+     * When [reloadSaved] is true (choosing a profile in Library), any unsaved EQ edits on [id] are discarded back to its SAVED version.
+     */
+    fun choose(id: String, open: Boolean = true, reloadSaved: Boolean = false) {
+        val reloaded = reloadSaved && restoreSent(id) is SentChange.Changed
+        if (currentId != id || reloaded) {
             currentId = id
             selectedBand = 0
             clampSelection()

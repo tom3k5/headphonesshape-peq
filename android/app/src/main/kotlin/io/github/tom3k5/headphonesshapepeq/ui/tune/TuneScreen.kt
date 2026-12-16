@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -174,7 +175,8 @@ private val GAP = Grid.GAP
 private val ROW_H = Grid.ROW
 private val COMPACT_H = ROW_H - Grid.INSET * 2
 private val ROW_SHAPE = RoundedCornerShape(Radii.L)
-private val GRAPH_MIN = 150.dp
+private val GRAPH_MIN = 134.dp
+private val GRAPH_MIN_PEQ = 114.dp
 private val BAND_PARAMS = listOf(Param.FREQ, Param.GAIN, Param.Q)
 private enum class EqEditMode { MIXER, PEQ }
 private const val BAND_HOLD_MS = 450L
@@ -309,6 +311,7 @@ fun TuneScreen(
     val bandsEnabled = !abBypassed && !sender.abBusy
     val targetDisplayName = simulatedModel?.name ?: if (showTarget) selectedTargetSpec.shortLabel else null
     val slots = device.slotPicker && device.link == Link.CONNECTED
+    val graphMin = if (eqMode == EqEditMode.PEQ) GRAPH_MIN_PEQ else GRAPH_MIN
     // The block message and the button share one preflight. The controller checks again at send time.
     val issues = if (device.link == Link.CONNECTED && (!slots || device.destinationSlot() != null || device.protocol.eqReadOnly)) {
         remember(p, device.protocol, device.snapshot, device.destinationSlot()) { device.sendIssues(p) }
@@ -322,7 +325,7 @@ fun TuneScreen(
                     // A caption can still leave too little room after the footer gaps have closed. Divide the
                     // remaining pixels evenly, rounding down so the last card fits even at fractional densities.
                     val spacing = if (!slots) GAP else with(LocalDensity.current) {
-                        val room = viewport - top.roundToPx() - GRAPH_MIN.roundToPx() - rows * ROW_H.roundToPx()
+                        val room = viewport - top.roundToPx() - graphMin.roundToPx() - rows * ROW_H.roundToPx()
                         (room / rows).toDp().coerceIn(Grid.INSET, GAP)
                     }
                     Layout(
@@ -504,7 +507,7 @@ fun TuneScreen(
                         val h = header.first().measure(loose)
                         val r = controls.first().measure(loose)
                         val free = viewport - top.roundToPx() - h.height - r.height - gap * 2
-                        val gh = maxOf(GRAPH_MIN.roundToPx(), free)
+                        val gh = maxOf(graphMin.roundToPx(), free)
                         val g = graph.first().measure(Constraints.fixed(cs.maxWidth, gh))
                         layout(cs.maxWidth, h.height + gap + gh + gap + r.height) {
                             h.place(0, 0)
@@ -544,10 +547,10 @@ fun TuneScreen(
         val available = cs.maxHeight - f.height
         val extra = (Grid.GROUP - GAP).roundToPx()
         val margin = if (!slots) extra else {
-            val needed = top.roundToPx() + GRAPH_MIN.roundToPx() + rows * (ROW_H.roundToPx() + GAP.roundToPx())
+            val needed = top.roundToPx() + graphMin.roundToPx() + rows * (ROW_H.roundToPx() + GAP.roundToPx())
             ((available - needed) / 2).coerceIn(0, extra)
         }
-        val sc = scrolling.first().measure(Constraints.fixed(cs.maxWidth, (available - 2 * margin).coerceAtLeast(0)))
+        val sc = scrolling.first().measure(Constraints.fixed(cs.maxWidth, (available - margin).coerceAtLeast(0)))
         layout(cs.maxWidth, cs.maxHeight) {
             sc.place(0, 0)
             f.place(0, available - margin)
@@ -1371,13 +1374,13 @@ private fun AssistBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(40.dp)
+            .height(48.dp)
             .clip(shape)
             .background(c.surface)
             .padding(start = 10.dp, end = 6.dp)
             .testTag("assist_bar"),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(strengthLabel, style = Type.small, color = c.textDim, maxLines = 1)
         ParamStepButton(
@@ -1385,8 +1388,8 @@ private fun AssistBar(
             description = stringResource(R.string.tune_step_decrease, strengthLabel),
             enabled = enabled && morphPct > 0,
             tag = "morph_step_minus",
-            width = 26.dp,
-            verticalPad = 5.dp,
+            width = 32.dp,
+            verticalPad = 7.dp,
             iconSize = 14.dp,
             onClick = {
                 val next = (morphPct - 1).coerceIn(0, 100)
@@ -1410,8 +1413,8 @@ private fun AssistBar(
             description = stringResource(R.string.tune_step_increase, strengthLabel),
             enabled = enabled && morphPct < 100,
             tag = "morph_step_plus",
-            width = 26.dp,
-            verticalPad = 5.dp,
+            width = 32.dp,
+            verticalPad = 7.dp,
             iconSize = 14.dp,
             onClick = {
                 val next = (morphPct + 1).coerceIn(0, 100)
@@ -1421,29 +1424,35 @@ private fun AssistBar(
         Text("${morphPct}%", style = Type.small, color = c.text, maxLines = 1, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
         Box(
             Modifier
-                .clip(RoundedCornerShape(Radii.S))
-                .background(if (showToneTilt || toneActive) c.accent.copy(alpha = 0.2f) else c.surface2)
-                .border(1.dp, if (showToneTilt || toneActive) c.accent else c.grid, RoundedCornerShape(Radii.S))
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .fillMaxHeight()
                 .clickable(enabled = p.bands.isNotEmpty()) {
                     haptics.segTap()
                     onToggleToneTilt()
                 }
-                .padding(horizontal = 7.dp, vertical = 5.dp)
                 .testTag("tone_tilt_toggle"),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                stringResource(R.string.tune_tone_chip),
-                style = Type.small,
-                color = if (showToneTilt || toneActive) c.accent else c.textDim,
-                maxLines = 1,
-                softWrap = false,
-            )
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(Radii.S))
+                    .background(if (showToneTilt || toneActive) c.accent.copy(alpha = 0.2f) else c.surface2)
+                    .border(1.dp, if (showToneTilt || toneActive) c.accent else c.grid, RoundedCornerShape(Radii.S))
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    stringResource(R.string.tune_tone_chip),
+                    style = Type.small,
+                    color = if (showToneTilt || toneActive) c.accent else c.textDim,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
         Box(
             Modifier
-                .clip(RoundedCornerShape(Radii.S))
-                .background(if (isClipping) c.accent.copy(alpha = 0.22f) else c.surface2)
-                .border(1.dp, if (isClipping) c.accent else c.grid, RoundedCornerShape(Radii.S))
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                .fillMaxHeight()
                 .clickable(enabled = enabled && (autoDb != null || isClipping)) {
                     haptics.segTap()
                     sender.leaveAb {
@@ -1451,16 +1460,24 @@ private fun AssistBar(
                         else model.setPreampAuto(!auto)
                     }
                 }
-                .padding(horizontal = 7.dp, vertical = 5.dp)
                 .testTag("assist_preamp_chip"),
+            contentAlignment = Alignment.Center,
         ) {
-            Text(
-                chipText,
-                style = Type.small,
-                color = if (isClipping) c.accent else if (auto) c.accent else c.text,
-                maxLines = 1,
-                softWrap = false,
-            )
+            Box(
+                Modifier
+                    .clip(RoundedCornerShape(Radii.S))
+                    .background(if (isClipping) c.accent.copy(alpha = 0.22f) else c.surface2)
+                    .border(1.dp, if (isClipping) c.accent else c.grid, RoundedCornerShape(Radii.S))
+                    .padding(horizontal = 7.dp, vertical = 5.dp),
+            ) {
+                Text(
+                    chipText,
+                    style = Type.small,
+                    color = if (isClipping) c.accent else if (auto) c.accent else c.text,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
         }
     }
 }
@@ -1714,9 +1731,9 @@ private fun BipolarVerticalMixer(
             .lift(shape)
             .clip(shape)
             .background(c.surface)
-            .padding(horizontal = 8.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("bipolar_mixer"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
             if (selBand != null) {
@@ -1732,7 +1749,7 @@ private fun BipolarVerticalMixer(
             Text(stringResource(R.string.tune_mixer_double_tap), style = Type.small, color = c.textDim, maxLines = 1)
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(132.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(128.dp)) {
                 val fitsAll = sorted.size <= 10
                 val colW = if (fitsAll) maxWidth / sorted.size.coerceAtLeast(1) else 34.dp
                 Row(
@@ -1763,7 +1780,7 @@ private fun BipolarVerticalMixer(
                         ) {
                             Text(
                                 text = if (!band.enabled) "--" else if (abs(band.gainDb) < 0.05) "0" else String.format(java.util.Locale.US, "%+.1f", band.gainDb),
-                                style = Type.small.copy(fontSize = 9.sp, lineHeight = 11.sp),
+                                style = Type.small.copy(fontSize = 9.sp, lineHeight = 12.sp),
                                 color = if (!band.enabled) c.textMute else if (isSel) c.accent else if (band.gainDb > 0.05) c.accent.copy(alpha = 0.9f) else if (band.gainDb < -0.05) negColor else c.textDim,
                                 maxLines = 1,
                                 softWrap = false,
@@ -1833,7 +1850,7 @@ private fun BipolarVerticalMixer(
                                 Canvas(Modifier.fillMaxSize()) {
                                     val w = size.width
                                     val h = size.height
-                                    val padV = 7.dp.toPx()
+                                    val padV = 5.dp.toPx()
                                     val trackTop = padV
                                     val trackBot = (h - padV).coerceAtLeast(trackTop + 8f)
                                     val trackH = trackBot - trackTop
@@ -1881,14 +1898,14 @@ private fun BipolarVerticalMixer(
                             }
                             Text(
                                 text = compactFreqLabel(band.freqHz),
-                                style = Type.small.copy(fontSize = 9.sp, lineHeight = 11.sp),
+                                style = Type.small.copy(fontSize = 9.sp, lineHeight = 12.sp),
                                 color = if (isSel) c.text else c.textDim,
                                 maxLines = 1,
                                 softWrap = false,
                             )
                             Text(
                                 text = filterShortTag(band.type),
-                                style = Type.small.copy(fontSize = 8.sp, lineHeight = 10.sp),
+                                style = Type.small.copy(fontSize = 8.5.sp, lineHeight = 12.sp),
                                 color = if (isSel) c.accent else c.textMute,
                                 maxLines = 1,
                             )
@@ -1943,15 +1960,17 @@ private fun PrecisionPeqPanel(
             .lift(shape)
             .clip(shape)
             .background(c.surface)
-            .padding(8.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("precision_peq_panel"),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // 1. Flanked band selector: Hold − on left, numbers 1..N in middle (2x5 if >8), Hold + on right
+        // 1. Flanked band selector: Hold − on left, 48x48 dp band pills (scrolls when >4) in middle, Hold + on right
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            val stripScroll = rememberScrollState()
+            val density = LocalDensity.current
             Row(
                 Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 HoldBandActionButton(
@@ -1965,23 +1984,57 @@ private fun PrecisionPeqPanel(
                         sender.leaveAb { model.deleteBand(selIdx) }
                     },
                 )
-                Column(
-                    Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    val rows = remember(bands.size) {
-                        val indices = bands.indices.toList()
-                        if (bands.size <= 8) listOf(indices) else indices.chunked(5)
+                BoxWithConstraints(Modifier.weight(1f).height(48.dp)) {
+                    val count = bands.size.coerceAtLeast(1)
+                    val spacing = 4.dp
+                    val view = maxWidth
+                    val cellW = maxOf((view - spacing * (count - 1)) / count, 48.dp)
+                    val needScroll = cellW * count + spacing * (count - 1) > view + 0.5.dp
+                    LaunchedEffect(selIdx, cellW, view, density) {
+                        if (!needScroll) return@LaunchedEffect
+                        val step = cellW + spacing
+                        val start = with(density) { (step * selIdx).roundToPx() }
+                        val end = with(density) { (step * (selIdx + 1) - spacing - view).roundToPx() }
+                        if (start < stripScroll.value) stripScroll.animateScrollTo(start)
+                        else if (end > stripScroll.value) stripScroll.animateScrollTo(end)
                     }
-                    rows.forEach { rowIndices ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            rowIndices.forEach { idx ->
-                                val b = bands[idx]
-                                val sel = idx == selIdx
+                    Row(
+                        Modifier
+                            .then(if (needScroll) Modifier.horizontalScroll(stripScroll) else Modifier.fillMaxWidth())
+                            .fillMaxHeight(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        bands.forEachIndexed { idx, b ->
+                            val sel = idx == selIdx
+                            Box(
+                                Modifier
+                                    .then(if (needScroll) Modifier.width(cellW) else Modifier.weight(1f).widthIn(min = 48.dp))
+                                    .fillMaxHeight()
+                                    .combinedClickable(
+                                        enabled = enabled,
+                                        onClick = {
+                                            haptics.tap()
+                                            model.selectBand(idx)
+                                        },
+                                        onDoubleClick = {
+                                            haptics.segTap()
+                                            onManualEdit()
+                                            sender.leaveAb { model.toggleBypass(idx) }
+                                        },
+                                        onLongClick = {
+                                            haptics.longPress()
+                                            model.selectBand(idx)
+                                            actions.band(idx)
+                                        },
+                                    )
+                                    .testTag("chip_${idx + 1}"),
+                                contentAlignment = Alignment.Center,
+                            ) {
                                 Box(
                                     Modifier
-                                        .weight(1f)
-                                        .height(36.dp)
+                                        .fillMaxSize()
+                                        .padding(vertical = 4.dp)
                                         .clip(pill)
                                         .then(
                                             when {
@@ -1989,25 +2042,7 @@ private fun PrecisionPeqPanel(
                                                 !b.enabled -> Modifier.background(c.track, pill).border(1.5.dp, if (sel) c.accent else c.textMute, pill)
                                                 else -> Modifier.background(c.track, pill)
                                             },
-                                        )
-                                        .combinedClickable(
-                                            enabled = enabled,
-                                            onClick = {
-                                                haptics.tap()
-                                                model.selectBand(idx)
-                                            },
-                                            onDoubleClick = {
-                                                haptics.segTap()
-                                                onManualEdit()
-                                                sender.leaveAb { model.toggleBypass(idx) }
-                                            },
-                                            onLongClick = {
-                                                haptics.longPress()
-                                                model.selectBand(idx)
-                                                actions.band(idx)
-                                            },
-                                        )
-                                        .testTag("chip_${idx + 1}"),
+                                        ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
@@ -2022,9 +2057,6 @@ private fun PrecisionPeqPanel(
                                         maxLines = 1,
                                     )
                                 }
-                            }
-                            if (rows.size > 1 && rowIndices.size < 5) {
-                                repeat(5 - rowIndices.size) { Spacer(Modifier.weight(1f)) }
                             }
                         }
                     }
@@ -2043,24 +2075,20 @@ private fun PrecisionPeqPanel(
             }
         }
 
-        Text(
-            text = holdHint ?: stringResource(R.string.tune_hold_bands_hint),
-            style = Type.small,
-            color = if (holdHint != null) c.accent else c.textDim,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-
-        // 2. Band info + Mute toggle + Filter type strip
+        // 2. Band info (or temporary Hold −/+ feedback) + Mute toggle + Filter type strip
         Row(
             Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Text(
-                text = "#${selIdx + 1} · ${filterShortTag(band.type)} · ${Fmt.freq(band.freqHz)} Hz · ${Fmt.gain(band.gainDb)} dB · Q ${Fmt.q(band.q)}",
+                text = holdHint ?: "#${selIdx + 1} · ${filterShortTag(band.type)} · ${Fmt.freq(band.freqHz)} Hz · ${Fmt.gain(band.gainDb)} dB · Q ${Fmt.q(band.q)}",
                 style = Type.small,
-                color = if (band.enabled) c.text else c.textMute,
+                color = when {
+                    holdHint != null -> c.accent
+                    band.enabled -> c.text
+                    else -> c.textMute
+                },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f),
@@ -2094,11 +2122,11 @@ private fun PrecisionPeqPanel(
         Row(
             Modifier
                 .fillMaxWidth()
-                .height(34.dp)
+                .height(50.dp)
                 .clip(pill)
                 .background(c.track)
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .padding(1.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             params.forEach { param ->
                 val sel = param == activeParam
@@ -2331,6 +2359,7 @@ private fun AxisLockChip(
         modifier
             .alpha(if (enabled) 1f else 0.42f)
             .semantics { contentDescription = desc }
+            .widthIn(min = 48.dp)
             .clip(shape)
             .background(bg)
             .border(1.dp, if (active && enabled) c.accent else c.grid, shape)
@@ -2363,18 +2392,24 @@ internal fun ParamStepButton(
     val shape = RoundedCornerShape(Radii.S)
     Box(
         Modifier
-            .minimumInteractiveComponentSize()
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(vertical = verticalPad)
-            .width(width)
+            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
             .fillMaxHeight()
-            .clip(shape)
-            .background(c.track)
-            .border(1.dp, if (enabled) c.grid else c.grid.copy(alpha = 0.35f), shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(iconSize))
+        Box(
+            Modifier
+                .padding(vertical = verticalPad)
+                .width(width)
+                .fillMaxHeight()
+                .clip(shape)
+                .background(c.track)
+                .border(1.dp, if (enabled) c.grid else c.grid.copy(alpha = 0.35f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(iconSize))
+        }
     }
 }
 
@@ -2399,10 +2434,7 @@ private fun HoldBandActionButton(
 
     Box(
         Modifier
-            .size(38.dp)
-            .clip(shape)
-            .background(c.track)
-            .border(1.dp, if (enabled) c.grid else c.grid.copy(alpha = 0.4f), shape)
+            .size(48.dp)
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -2462,12 +2494,22 @@ private fun HoldBandActionButton(
     ) {
         Box(
             Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .fillMaxHeight(fill.value)
-                .background(c.accent.copy(alpha = 0.7f)),
-        )
-        Icon(icon, contentDescription, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(20.dp))
+                .fillMaxSize()
+                .padding(3.dp)
+                .clip(shape)
+                .background(c.track)
+                .border(1.dp, if (enabled) c.grid else c.grid.copy(alpha = 0.4f), shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .fillMaxHeight(fill.value)
+                    .background(c.accent.copy(alpha = 0.7f)),
+            )
+            Icon(icon, contentDescription, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
@@ -2490,11 +2532,11 @@ private fun CompactFilterRow(model: AppModel, type: FilterType, enabled: Boolean
     Row(
         Modifier
             .fillMaxWidth()
-            .height(34.dp)
+            .height(50.dp)
             .clip(well)
             .background(c.track)
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(1.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         types.forEach { (t, labelRes) ->
             val sel = t == type
@@ -2577,11 +2619,11 @@ private fun PassTypeRow(model: AppModel, type: FilterType, enabled: Boolean) {
     BoxWithConstraints(
         Modifier
             .fillMaxWidth()
-            .height(ROW_H)
+            .height(52.dp)
             .clip(well)
             .background(c.track)
             .sink(well)
-            .padding(Grid.INSET),
+            .padding(2.dp),
     ) {
         val view = maxWidth
         val name = if (offered) stringResource(cells[idx].second) else ""

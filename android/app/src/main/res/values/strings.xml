@@ -967,7 +967,6 @@
     <string name="tune_band_active">On</string>
     <string name="tune_hold_minus_hint">Hold − to delete band</string>
     <string name="tune_hold_plus_hint">Hold + to add band</string>
-    <string name="tune_hold_bands_hint">Hold − / + to edit bands · 2× tap number to mute</string>
     <string name="tune_quick_save">Save profile</string>
     <string name="tune_dac_offline_pill">Offline</string>
     <string name="dac_offline_header">HARDWARE &amp; HEADPHONES</string>

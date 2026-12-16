@@ -859,7 +859,6 @@
     <string name="tune_band_active">Aktywne</string>
     <string name="tune_hold_minus_hint">Przytrzymaj − aby usunąć</string>
     <string name="tune_hold_plus_hint">Przytrzymaj + aby dodać</string>
-    <string name="tune_hold_bands_hint">Przytrzymaj − / + dla pasm · 2× dotknij numeru = wycisz</string>
     <string name="tune_quick_save">Zapisz profil</string>
     <string name="tune_dac_offline_pill">Offline</string>
     <string name="dac_offline_header">SPRZĘT I SŁUCHAWKI</string>

@@ -466,7 +466,7 @@ fun LibraryScreen(
                             val onMoveUp = remember(model, p.id, i) { if (i > 0) ({ model.moveActive(p.id, i - 1) }) else null }
                             val onMoveDown = remember(model, p.id, i, active.lastIndex) { if (i < active.lastIndex) ({ model.moveActive(p.id, i + 1) }) else null }
                             val onOpen = remember(p.id) { { side: Side -> if (side != Side.NONE) { openId = p.id; openSide = side } else if (openId == p.id) openId = null } }
-                            val onTap = remember<() -> Unit>(sender, model, p.id) { { sender.leaveAb { model.choose(p.id) } } }
+                            val onTap = remember<() -> Unit>(sender, model, p.id) { { sender.leaveAb { model.choose(p.id, reloadSaved = true) } } }
                             val fullAction = remember(actions, p.id, p.name) { { actions.archive(pNow.value) } }
                             val leftFull = remember(actions, p.id) { { actions.overwriteSent(pNow.value) } }
                             SwipeRow(
@@ -559,7 +559,7 @@ fun LibraryScreen(
                                         )
                                     }
                                     val onOpen = remember(p.id) { { side: Side -> if (side != Side.NONE) { openId = p.id; openSide = side } else if (openId == p.id) openId = null } }
-                                    val onTap = remember<() -> Unit>(sender, model, p.id) { { sender.leaveAb { model.choose(p.id) } } }
+                                    val onTap = remember<() -> Unit>(sender, model, p.id) { { sender.leaveAb { model.choose(p.id, reloadSaved = true) } } }
                                     val fullAction = remember(actions, p.id) { { actions.restore(pNow.value) } }
                                     SwipeRow(
                                         modifier = Modifier.layoutId(i),
