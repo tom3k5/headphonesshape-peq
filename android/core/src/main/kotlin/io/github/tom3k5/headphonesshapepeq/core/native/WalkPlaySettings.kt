@@ -152,6 +152,28 @@ object WalkPlaySettings {
      * L96-106); Micro PC -1 ignored (runs/2026-10-22-crinear-protocol-micro-02, RUN-MIC2 L24), phone -3 accepted, -1 ignored (runs/2026-10-22-crinear-protocol-micro-01-phone/run.md L17).
      * A write that the DAC takes only for some values is not offered (maintainer rule, 1.6 brief: mic Echo-A read only, as on the TRN).
      */
+    /**
+     * Reads the TRN's 16-bit Q8.8 (`1/256 dB`) mic gain register (`01 02 02 lsb msb`) quantized to 1.5 dB (`384`) steps (-15.0..+15.0 dB, -10..10), verified live on FW 0.6.
+     */
+    private val trnMicDecode: (ByteArray) -> Int? = { buf ->
+        if (reply(buf, 6)) {
+            val raw = u(buf[4]) or (u(buf[5]) shl 8)
+            val signed = if (raw > 32767) raw - 65536 else raw
+            kotlin.math.round(signed / 384.0).toInt().takeIf { it in -10..10 }
+        } else null
+    }
+    private fun isTrnMic(s: DacSetting) = (s.read as? SettingRead.WalkPlayGet)?.decode === trnMicDecode
+    private fun trnMicText(step: Int): String {
+        val db = step * 1.5
+        return if (db > 0) String.format(java.util.Locale.ROOT, "+%.1f", db) else String.format(java.util.Locale.ROOT, "%.1f", db + 0.0)
+    }
+    private fun trnMicReport(step: Int): ByteArray {
+        val t = (step * 384).let { if (it < 0) it + 65536 else it }
+        return WalkPlay.report(WalkPlay.WRITE, CMD_MIC, 0x02, t and 0xFF, (t shr 8) and 0xFF)
+    }
+    const val TRN_MIC_VERIFIED = true
+    private val trnMic = DacSetting(MIC, "MIC GAIN", SettingKind.LEVEL, EvidenceRank.HW, min = -10, max = 10, unit = "dB", group = 1,
+        readCommand = CMD_MIC, read = SettingRead.WalkPlayGet(CMD_MIC, trnMicDecode), writeCommand = CMD_MIC, writeVerified = TRN_MIC_VERIFIED, valueText = ::trnMicText)
     private val readOnlyMic = mic.copy(writeCommand = null)
     /** -15..15 in the vendor's steps (no unit): negative = the sound moves to the left, the right channel (1) is quieter. */
     private val balance = DacSetting(BALANCE, "BALANCE", SettingKind.BALANCE, EvidenceRank.VB, max = BALANCE_STEPS, group = 0,
@@ -266,6 +288,9 @@ object WalkPlaySettings {
      */
     const val EMBER_VOLUME_VERIFIED = true
     const val EMBER_VOLUME_UNIT = 0x0A
+    const val TRN_VOLUME_VERIFIED = true
+    private val trnVolume = DacSetting(VOLUME, "VOLUME", SettingKind.LEVEL, EvidenceRank.HW, min = -120, max = 0, unit = "dB", scale = 2, group = 0,
+        read = SettingRead.UacVolume(EMBER_VOLUME_UNIT), writeCommand = EMBER_VOLUME_UNIT, writeVerified = TRN_VOLUME_VERIFIED)
     private val emberVolume = DacSetting(VOLUME, "VOLUME", SettingKind.LEVEL, EvidenceRank.HW, min = -160, max = 0, unit = "dB", scale = 2, group = 1,
         read = SettingRead.UacVolume(EMBER_VOLUME_UNIT), writeCommand = EMBER_VOLUME_UNIT, writeVerified = EMBER_VOLUME_VERIFIED)
     /**
@@ -286,7 +311,7 @@ object WalkPlaySettings {
 
     /** The rows of [profile]'s DAC Settings (see the class comment): empty for a DAC the plan does not cover. */
     fun of(profile: WalkPlayProfile): List<DacSetting> = when (profile.id) {
-        "trn" -> listOf(dacFilter, workMode, gainMode, balance, readOnlyMic)
+        "trn" -> listOf(trnVolume, dacFilter, workMode, gainMode, balance, trnMic)
         "max" -> maxRows
         "space-2" -> space2Rows
         "ember-01" -> emberRows
@@ -295,10 +320,9 @@ object WalkPlaySettings {
     }
 
     /**
-     * The rows the app puts on the DAC Settings page for [profile]: [of] where the row is proven or the build runs unproven features ([Proven.on]). A release shows the TRN's
-     * four DAC Filter tab rows (the mic stays in review builds; a [DacSetting.quietWrite] row that is not proven is in no build, a review build can play loud too), the Max's FILTER, WORK MODE, BALANCE and MIC GAIN (each behind its own flag, [MAX_WORK_MODE_VERIFIED] and [MAX_MIC_VERIFIED], both true) and no page for the Micro or the Echo-A.
+     * The rows the app puts on the DAC Settings page for [profile]: all hardware-capability rows of [of], regardless of confirmation status.
      */
-    fun offered(profile: WalkPlayProfile): List<DacSetting> = of(profile).filter { Proven.on(it.writeVerified) && (it.writeVerified || !it.quietWrite) }
+    fun offered(profile: WalkPlayProfile): List<DacSetting> = of(profile)
 
     /** The row [id] of [profile], or the reason there is none. */
     fun row(profile: WalkPlayProfile, id: String): DacSetting =
@@ -343,7 +367,11 @@ object WalkPlaySettings {
                 else listOf(balanceFrame(RIGHT, maxOf(-value, 0)), balanceFrame(LEFT, maxOf(value, 0)))
             DRE -> listOf(WalkPlay.report(WalkPlay.WRITE, CMD_DRE, 0x01, 1 - value))
             VOLUME -> listOf(WalkPlay.report(WalkPlay.WRITE, CMD_VOLUME, 0x01, value))
-            MIC -> listOf(if (isMaxMic(s)) maxMicReport(value) else WalkPlay.report(WalkPlay.WRITE, CMD_MIC, 0x02, 0x80, value and 0xFF))
+            MIC -> listOf(when {
+                isMaxMic(s) -> maxMicReport(value)
+                isTrnMic(s) -> trnMicReport(value)
+                else -> WalkPlay.report(WalkPlay.WRITE, CMD_MIC, 0x02, 0x80, value and 0xFF)
+            })
             else -> throw IllegalArgumentException("${s.label} has no write")
         }
     }

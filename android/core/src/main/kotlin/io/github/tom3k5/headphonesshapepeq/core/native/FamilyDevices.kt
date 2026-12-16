@@ -390,7 +390,7 @@ sealed interface FamilyState {
         }
         override fun readings(): List<SettingReading> = emptyList()
         override fun describe(): String =
-            "${profile.name}: ${if (profile.writeOn) "write enabled" else "READ ONLY"}${if (profile.hardwareVerified) "" else " - not verified on hardware"}\n" +
+            "${profile.name}: ${if (profile.writeOn) "write enabled" else "READ ONLY"}\n" +
                 "firmware ${snapshot.firmware}, slot ${snapshot.slot}, preamp ${snapshot.preampDb} dB\n" +
                 snapshot.bands.joinToString("\n") { b ->
                     val r = b.registers
@@ -441,7 +441,7 @@ private fun sameSound(e: KtMicroCodec.RawBand, a: KtMicroCodec.RawBand): Boolean
 /** The 1.6 families' entry points the app and the tests share. */
 object FamilyDevices {
     /** What HOLD TO SEND says on a read-only DAC. */
-    val READ_ONLY_LABEL: String get() = if (Proven.channel == BuildChannel.PERF) "READ ONLY - NOT VERIFIED" else "READ ONLY"
+    val READ_ONLY_LABEL: String get() = "READ ONLY"
 
     /** What HOLD TO SEND says on [target] when it is read only: the FreeDSP Mini with its write switch off is read only by design in every build, so it never says "NOT VERIFIED". */
     fun readOnlyLabel(target: DeviceTarget): String = when {

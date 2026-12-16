@@ -31,6 +31,8 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
     private var balanceR0 = 0
     private var balanceR1 = 0
     private var resetSteps = 0
+    /** USB Audio volume of Feature Unit 0x0A, per channel (1 and 2), 1/256 dB (EMBER-01 and TRN Black Pearl). */
+    private val uacVolume = IntArray(3)
     private val lenByte = if (profile.protocol == DeviceProtocol.TRN) WalkPlay.TRN_BAND_LEN else WalkPlay.BAND_LEN
 
     init {
@@ -43,7 +45,10 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
             Band("d2", FilterType.PEAK, 1000.0, -3.0, 1.5),
             Band("d3", if (peakOnly) FilterType.PEAK else FilterType.HIGH_SHELF, 8000.0, 2.0, 0.7)), preampDb = -3.0, createdAt = 0, updatedAt = 0)
         runCatching { WalkPlaySession(profile, this).write(demo, explicitHold = true) }
-        if (profile.id == "trn") { filter = 1; work = 0; gain = 1 }
+        if (profile.id == "trn") {
+            filter = 1; work = 0; gain = 1
+            uacVolume[1] = -20 * 256; uacVolume[2] = -20 * 256
+        }
     }
 
     private fun report(hex: String): ByteArray = hex.trim().split(Regex("\\s+")).map { it.toInt(16).toByte() }.toByteArray().copyOf(WalkPlay.REPORT_SIZE)
@@ -76,7 +81,7 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
             WalkPlay.CMD_VERSION -> report("4b 80 0c 00").also { "0.6".toByteArray().copyInto(it, 4) }
             WalkPlay.CMD_GLOBAL_GAIN -> report("4b 80 03 02 00").also { it[5] = preamp.toByte() }
             WalkPlay.CMD_PEQ -> bandFrames[b[5].toInt() and 0xFF]?.copyOf()?.also { it[36] = slot.toByte() } ?: silent()
-            WalkPlaySettings.CMD_MIC -> report("4b 80 02 02 00").also { it[5] = mic.toByte(); if (ember) it[4] = micLow.toByte() }
+            WalkPlaySettings.CMD_MIC -> report("4b 80 02 02 00").also { it[5] = mic.toByte(); if (ember || profile.id == "trn") it[4] = micLow.toByte() }
             WalkPlaySettings.CMD_DAC_FILTER -> if (profile.id == "trn" || ember) report("4b 80 11 01 00").also { it[4] = (filter + 1).toByte() } else silent()
             WalkPlaySettings.CMD_WORK_MODE -> if (profile.id == "trn") report("4b 80 1d 01 00").also { it[4] = work.toByte() } else silent()
             WalkPlaySettings.CMD_GAIN_MODE -> if (profile.id == "trn") report("4b 80 19 01 00").also { it[4] = gain.toByte() } else silent()
@@ -88,11 +93,9 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
         return back
     }
 
-    /** The EMBER-01's USB Audio volume, per channel (1 and 2), 1/256 dB. */
-    private val uacVolume = IntArray(3)
     override fun classRequest(toDevice: Boolean, request: Int, value: Int, entity: Int, data: ByteArray): Int {
         val ch = value and 255
-        if (!ember || request != 1 || value shr 8 != 2 || entity != 0x0A || ch !in 1..2) return -1
+        if ((!ember && profile.id != "trn") || request != 1 || value shr 8 != 2 || entity != 0x0A || ch !in 1..2) return -1
         if (toDevice) uacVolume[ch] = (data[0].toInt() and 255) or (data[1].toInt() shl 8)
         else { data[0] = uacVolume[ch].toByte(); data[1] = (uacVolume[ch] shr 8).toByte() }
         return data.size

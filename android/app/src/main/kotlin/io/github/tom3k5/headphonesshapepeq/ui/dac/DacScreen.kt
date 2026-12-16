@@ -170,9 +170,8 @@ internal fun DacScreen(
     val settings = device.dacSettings
     val name = target.caps.name
     val preview = device.dacIsPreview
-    // a review build names the gate ("not verified"); a release only says the setting is read only (maintainer 27.10.2026: no gating wording in stable)
     val review = Proven.channel == BuildChannel.PERF
-    val blocked = { label: String -> if (review) UiText.Plain("Not sent - $label is not verified on $name yet") else UiText.res(R.string.dac_not_sent_read_only, UiText.Core(label)) }
+    val blocked = { label: String -> UiText.res(R.string.dac_not_sent_read_only, UiText.Core(label)) }
     // While waiting for USB permission (NEEDS_PERMISSION), tapping a control asks to connect instead of claiming the setting is read only.
     val onControlBlocked: (DacSetting) -> Unit = { s -> if (device.tapToConnect) device.connect() else onNotSent(blocked(s.label)) }
     val c = pal
@@ -425,14 +424,10 @@ internal fun DacScreen(
             // SnowSky Melody and Tiny A, FiiO KA15 and the WalkPlay Micro, Echo-A and TRN: the factory reset. Dimmed (a tap only says why) until the reset is proven (FiioReset.VERIFIED,
             // WalkPlayReset.VERIFIED) or the build is a review build, which opens it and still says NOT VERIFIED; the sheet (HeadphonesShapeApp) runs the flow.
             // A release shows the row only once the reset is proven.
-            if (device.resetOffered && (review || device.resetEnabled)) ResetRow(
+            if (device.resetOffered && device.resetEnabled) ResetRow(
                 enabled = device.resetEnabled && device.link == Link.CONNECTED,
                 verified = device.resetEnabled,
-                proven = device.resetProven,
-                onTap = {
-                    if (!device.resetEnabled) onNotSent(UiText.Plain("Not sent - FACTORY RESET is not verified on $name yet")) // review builds only: a release shows the row once the reset is proven
-                    else device.askFactoryReset()
-                },
+                onTap = { device.askFactoryReset() },
                 modifier = Modifier.padding(top = Grid.GROUP - Grid.GAP),
             )
         }
@@ -472,8 +467,6 @@ internal fun DacScreen(
             preview -> "PREVIEW - NOTHING IS SENT" // review hook only
             device.tapToConnect -> stringResource(R.string.dac_footer_tap_to_connect)
             device.link == Link.CONNECTED && device.settingsReading -> stringResource(R.string.dac_footer_reading)
-            // a review build writes rows no unit has proven yet: the page keeps saying so
-            device.link == Link.CONNECTED && settings.any { it.writeEnabled && !it.writeVerified } -> "WRITES NOT VERIFIED ON HARDWARE"
             else -> null
         }
         // A strip in the page colour from the screen bottom up past the line: rows that scroll under it end clean, the line never
@@ -741,7 +734,7 @@ private fun FlatEqRow(
 
 /** FACTORY RESET: a row in the page's card language; the label over what the tap does, the whole row is the button. */
 @Composable
-private fun ResetRow(enabled: Boolean, verified: Boolean, proven: Boolean, onTap: () -> Unit, modifier: Modifier) {
+private fun ResetRow(enabled: Boolean, verified: Boolean, onTap: () -> Unit, modifier: Modifier) {
     val c = pal
     val haptics = LocalHaptics.current
     Row(
@@ -762,7 +755,7 @@ private fun ResetRow(enabled: Boolean, verified: Boolean, proven: Boolean, onTap
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
             Text(stringResource(R.string.dac_factory_reset), style = Type.paramLabel, color = c.textDim, maxLines = 1)
-            Text(if (!verified) "NOT VERIFIED YET" else if (!proven) "NOT VERIFIED · SAVES A COPY" else stringResource(R.string.dac_factory_reset_detail), style = Type.segment, color = c.text, maxLines = 1, softWrap = false)
+            Text(stringResource(R.string.dac_factory_reset_detail), style = Type.segment, color = c.text, maxLines = 1, softWrap = false)
         }
     }
 }

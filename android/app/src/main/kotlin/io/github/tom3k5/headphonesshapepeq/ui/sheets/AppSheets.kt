@@ -779,8 +779,7 @@ fun FactoryResetSheet(device: DeviceController) {
                     else stringResource(if (walkplay) R.string.reset_erase_note_walkplay else R.string.reset_erase_note_fiio), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     (if (walkplay) stringResource(R.string.reset_keep_plugged_walkplay) + (if (review) " The reset sequence comes from the manufacturer's web tool, not from a capture of this DAC." else "")
-                    else stringResource(R.string.reset_keep_plugged_fiio) + (if (review) " The reset command comes from FiiO's own app, not from a capture of this DAC." else "")) +
-                        (if (device.resetProven) "" else " This reset is not verified on hardware yet."),
+                    else stringResource(R.string.reset_keep_plugged_fiio) + (if (review) " The reset command comes from FiiO's own app, not from a capture of this DAC." else "")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

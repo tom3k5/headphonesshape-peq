@@ -384,8 +384,8 @@ data class DeviceTarget private constructor(
         val KT_NAME: String = GeneratedDevices.KIWI_EARS_ALLEGRO_MINI.name
         /** 1.6: the Dawn Pro 2 offers PEAK; its pass filters (LP, HP) where [MoondropCatalog.passFiltersOn] and its shelves (LS, HS) where [MoondropCatalog.shelvesOn] (proven or a review build). */
         val MOONDROP_TYPES: Set<FilterType> get() = MoondropCatalog.OFFERED_TYPES
-        /** Why a read-only DAC is not written: a review build names the gate, a release only says it is read only. */
-        val READ_ONLY_ISSUE: String get() = if (Proven.channel == BuildChannel.PERF) "%s is read only: not verified on hardware, HeadphonesShape PEQ sends nothing to it" else "%s is read only in HeadphonesShape PEQ"
+        /** Why a read-only DAC is not written (uniform across all builds). */
+        val READ_ONLY_ISSUE: String get() = "%s is read only in HeadphonesShape PEQ"
         const val ADDED_UAC2_ONLY_ISSUE = "%s takes an EQ from HeadphonesShape PEQ only in UAC 2.0"
 
         /** Missing, mixed and unknown audio interface protocols do not establish UAC 2.0. */

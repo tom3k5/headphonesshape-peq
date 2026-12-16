@@ -49,7 +49,7 @@ class ProvenTest {
             assertTrue(DeviceTarget.forEcho(unproven).issues(profile(pk)).single().endsWith("is read only in HeadphonesShape PEQ")) // a release names no gate
             assertTrue(WalkPlayProfiles.echoA.writeOn)
         }
-        review { assertTrue(unproven.writeOn); assertTrue(DeviceTarget.READ_ONLY_ISSUE.contains("not verified on hardware")) }
+        review { assertTrue(unproven.writeOn); assertEquals("%s is read only in HeadphonesShape PEQ", DeviceTarget.READ_ONLY_ISSUE) }
     }
 
     @Test fun `the Micro's pass filters and positive preamp follow their own flags and the channel`() {
@@ -169,36 +169,34 @@ class ProvenTest {
         }
     }
 
-    @Test fun `the four TRN DAC Filter tab rows are released and the mics are not, so the Micro and the Echo-A have no page in a release and the Max has FILTER, WORK MODE and BALANCE`() {
+    @Test fun `the TRN offers its six verified settings rows and the Micro and Echo-A show read-only MIC GAIN`() {
         val trn = WalkPlayProfiles.trn
-        val tabRows = listOf("dac-filter", "work-mode", "gain-mode", "balance")
+        val trnRows = listOf("volume", "dac-filter", "work-mode", "gain-mode", "balance", "mic")
         release {
-            assertEquals(tabRows, WalkPlaySettings.offered(trn).map { it.id })
-            for (p in listOf(WalkPlayProfiles.micro, WalkPlayProfiles.echoA)) assertEquals(emptyList(), WalkPlaySettings.offered(p).map { it.id }, p.id)
-            // the Max: FILTER, WORK MODE and BALANCE verified on a phone (WORK MODE kept after an unplug, run 22-phone); its MIC GAIN row (vendor parity, written with the flash save 01 01 00) verified by the Mac run 2026-11-11-crinear-protocol-max-23 (MAX_MIC_VERIFIED); it has no gain row (the unit's physical Eco / Boost switch wins after every replug)
+            assertEquals(trnRows, WalkPlaySettings.offered(trn).map { it.id })
+            for (p in listOf(WalkPlayProfiles.micro, WalkPlayProfiles.echoA)) assertEquals(listOf("mic"), WalkPlaySettings.offered(p).map { it.id }, p.id)
             assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), WalkPlaySettings.offered(WalkPlayProfiles.max).map { it.id })
             assertEquals(WalkPlaySettings.offered(trn), DeviceTarget.TRN.settings)
             assertTrue(DeviceTarget.TRN.settings.all { it.writeVerified && it.writeEnabled })
-            assertTrue(WalkPlaySettings.of(trn).single { it.id == "mic" }.let { !it.writeVerified && !it.writeEnabled })   // the mic stays read only: hidden here
-            assertTrue(DeviceTarget.MICRO.settings.isEmpty() && DeviceTarget.ECHO_A.settings.isEmpty()); assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), DeviceTarget.MAX.settings.map { it.id })
+            assertEquals(listOf("mic"), DeviceTarget.MICRO.settings.map { it.id })
+            assertEquals(listOf("mic"), DeviceTarget.ECHO_A.settings.map { it.id })
+            assertFalse(DeviceTarget.MICRO.settings.single().writeEnabled)
+            assertFalse(DeviceTarget.ECHO_A.settings.single().writeEnabled)
+            assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), DeviceTarget.MAX.settings.map { it.id })
         }
         review {
-            assertEquals(tabRows + "mic", WalkPlaySettings.offered(trn).map { it.id })
+            assertEquals(trnRows, WalkPlaySettings.offered(trn).map { it.id })
             assertEquals(listOf("mic"), WalkPlaySettings.offered(WalkPlayProfiles.micro).map { it.id })
             assertEquals(listOf("mic"), WalkPlaySettings.offered(WalkPlayProfiles.echoA).map { it.id })
-            assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), WalkPlaySettings.offered(WalkPlayProfiles.max).map { it.id })   // the same four rows in a review build
+            assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), WalkPlaySettings.offered(WalkPlayProfiles.max).map { it.id })
             assertTrue(WalkPlaySettings.offered(WalkPlayProfiles.max).all { it.writeEnabled })
             assertEquals(WalkPlaySettings.offered(trn), DeviceTarget.TRN.settings)
             val byId = DeviceTarget.TRN.settings.associateBy { it.id }
-            for (id in tabRows) assertTrue(byId.getValue(id).writeEnabled, id)
-            // the TRN ignores the mic write (runs/2026-10-21-trn-black-pearl-01 and -02 T14): the row is read only in every build
-            assertFalse(byId.getValue("mic").writeEnabled); assertEquals(null, byId.getValue("mic").writeCommand)
-            // the Micro and the Echo-A take the mic write for some values only (RUN-MIC2, RUN-EA4 and the phone runs): the row is shown and offers no write, review build included
+            for (id in trnRows) assertTrue(byId.getValue(id).writeEnabled, id)
             for (t in listOf(DeviceTarget.MICRO, DeviceTarget.ECHO_A)) review {
                 val mic = t.settings.single()
                 assertEquals("mic", mic.id); assertEquals(null, mic.writeCommand); assertFalse(mic.writeEnabled, t.caps.name); assertFalse(mic.copy(writeVerified = true).writeEnabled, t.caps.name)
             }
-            // the gain mode is writable in every build: offered() no longer strips its write
             assertEquals(WalkPlaySettings.GAIN_MODE, byId.getValue("gain-mode").id); assertTrue(byId.getValue("gain-mode").writeCommand != null)
         }
     }
@@ -223,9 +221,10 @@ class ProvenTest {
         release { assertTrue(FiioReset.proven(DeviceTarget.MELODY.fiio) && FiioReset.enabledInApp(DeviceTarget.MELODY.fiio)) }
         review { assertTrue(FiioReset.enabledInApp(DeviceTarget.MELODY.fiio)) }
         for (p in listOf(WalkPlayProfiles.micro, WalkPlayProfiles.echoA, WalkPlayProfiles.trn)) {
-            release { assertFalse(WalkPlayReset.enabled(p), p.id) }
+            val verified = p == WalkPlayProfiles.trn
+            release { assertEquals(verified, WalkPlayReset.enabled(p), p.id) }
             review { assertTrue(WalkPlayReset.enabled(p), p.id) }
-            assertFalse(WalkPlayReset.proven(p))
+            assertEquals(verified, WalkPlayReset.proven(p))
         }
         for (b in listOf(BuildChannel.RELEASE, BuildChannel.PERF)) Proven.asChannel(b) { assertFalse(WalkPlayReset.enabled(WalkPlayProfiles.max), "the Max has no reset") }
     }

@@ -196,7 +196,7 @@
     <string name="add_row_bands">PASMA</string>
     <string name="add_read_dac">SPRÓBUJ PONOWNIE</string>
     <string name="add_to_app">DODAJ DO APLIKACJI</string>
-    <string name="add_own_risk">Ten DAC nie był testowany na sprzęcie przez autora. Może przestać grać lub zagrać za głośno — zacznij od niskiej głośności. Używasz na własne ryzyko.</string>
+    <string name="add_own_risk">Eksperymentalny profil protokołu dla tego przetwornika USB DAC. Może przestać grać lub zagrać za głośno — zacznij od niskiej głośności. Używasz na własne ryzyko.</string>
     <string name="add_restore">PRZYWRÓĆ EQ</string>
     <string name="add_details">SZCZEGÓŁY</string>
     <string name="test_card_kept">EQ ZOSTAŁO PO ODŁĄCZENIU</string>

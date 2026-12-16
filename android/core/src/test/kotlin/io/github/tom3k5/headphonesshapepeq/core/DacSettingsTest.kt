@@ -53,8 +53,10 @@ class DacSettingsTest {
             DeviceTarget.KA15.settings.map { it.id },
         )
         assertEquals(listOf(0x02, 0x0C, 0x07, 0x03, 0x05, 0x32, 0x20, 0x0E, 0x0F, 0x10, 0x11), cmds(DeviceTarget.KA15))
-        assertTrue(DeviceProtocol.MICRO.settings.isEmpty() && DeviceProtocol.MAX.settings.isEmpty() && DeviceTarget.MICRO.settings.isEmpty())
-        assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), DeviceTarget.MAX.settings.map { it.id })   // the Max's four verified rows (a release); the TRN's are four
+        assertTrue(DeviceProtocol.MICRO.settings.isEmpty() && DeviceProtocol.MAX.settings.isEmpty())
+        assertEquals(listOf("mic"), DeviceTarget.MICRO.settings.map { it.id })
+        assertEquals(listOf("volume", "dac-filter", "work-mode", "gain-mode", "balance", "mic"), DeviceTarget.TRN.settings.map { it.id })
+        assertEquals(listOf("dac-filter", "work-mode", "balance", "mic"), DeviceTarget.MAX.settings.map { it.id })
         assertTrue(DeviceTarget.K13.settings.isEmpty() && DeviceTarget.K13.info.isEmpty())
         // FiiO Control's config: VOLUME STEPS is 0x0C, USB AUDIO is 0x20, the balance range is 12; a KA15 has no LED, microphone, gain or buttons mode
         assertEquals(12, tiny.settings.single { it.id == "balance" }.max)

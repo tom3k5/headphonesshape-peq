@@ -766,7 +766,8 @@ class NativeFamilyTest {
         val gg = rows.single { it.id == FamilySettings.GLOBAL_GAIN }
         assertTrue(gg.writeVerified); assertEquals(KtMicroCodec.GLOBAL_GAIN_REGISTER, gg.writeCommand) // PC runs/2026-10-21-kiwi-ears-allegro-mini-02 T14; phone run 2026-10-24-kiwi-ears-allegro-mini-04-phone
         assertEquals(1, gg.min); assertEquals(15, gg.max)
-        assertTrue(DeviceTarget.ECHO_A.settings.isEmpty()) // no DAC Settings page for the Echo-A in a release (its mic row is unproven: a review build offers it)
+        assertEquals(listOf("mic"), DeviceTarget.ECHO_A.settings.map { it.id })
+        assertFalse(DeviceTarget.ECHO_A.settings.single().writeEnabled)
     }
 
     @Test fun `a Dawn Pro 2 on a preset EQ index is shown, not opened, never ON DAC, nothing is written to it, and the notice says how to get to PEQ mode`() {

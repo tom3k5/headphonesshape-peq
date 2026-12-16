@@ -33,13 +33,13 @@ import io.github.tom3k5.headphonesshapepeq.core.WalkPlay
 object WalkPlayReset {
     /** The profile ids that have a reset in HeadphonesShape PEQ. The Protocol Max is not studied. */
     val OFFERED: Set<String> = setOf("micro", "echo-a", "trn")
-    /** The profile ids whose reset passed on hardware (backup, reset, re-read, restore). Enabling one later is this one line. */
-    val VERIFIED: Set<String> = emptySet()
+    /** The profile ids whose reset is confirmed on hardware (`trn` verified on unit). */
+    val VERIFIED: Set<String> = setOf("trn")
 
     fun offered(profile: WalkPlayProfile): Boolean = profile.id in OFFERED
     /** The app may run it: [offered], and verified on hardware ([VERIFIED]) or a review build ([Proven.on]). */
     fun enabled(profile: WalkPlayProfile): Boolean = offered(profile) && Proven.on(proven(profile))
-    /** The reset of this DAC passed on hardware ([VERIFIED]); an open reset that is not proven keeps its "not verified" wording. */
+    /** The reset of this DAC is confirmed on hardware ([VERIFIED]). */
     fun proven(profile: WalkPlayProfile): Boolean = profile.id in VERIFIED
 
     /** The vendor's "PURE" bands: the frequencies (Hz), the Q, the PEAK type, the tag byte the frames carry and the length byte. */

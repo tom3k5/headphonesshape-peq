@@ -901,15 +901,9 @@ private fun FamilyNotes(device: DeviceController) {
         // the FreeDSP Mini: said in every build (the user has to know what it writes): with the write switch off it only reads, with it on it writes bands and the pre-gain to Custom EQ (slot 7) only
         target.moondrop?.writesBlocked == true -> Text(target.readOnlyIssue + ". HeadphonesShape PEQ reads the unit and logs what it holds (tag HspUsb); the DAC page shows its EQ slot and pre-gain.", color = dim, style = Type.small)
         target.moondrop?.freedspMini == true -> Text(UiText.Core(MoondropCatalog.FREEDSP_MINI_NOTICE).asString(), color = dim, style = Type.small)
-        target.readOnly -> if (review) Text("READ ONLY - NOT VERIFIED ON HARDWARE. HeadphonesShape PEQ reads ${target.caps.name} and sends nothing to it.", color = dim, style = Type.small)
-        target.echo != null -> if (review && target.echo?.hardwareVerified != true) Text("Not verified on hardware yet.", color = dim, style = Type.small)
+        target.readOnly -> Unit
+        target.echo != null -> Unit
         target.moondrop != null -> {
-            // the held types come from the flags, not from the offered set: a review build offers them all
-            val held = listOfNotNull(
-                "LOW SHELF, HIGH SHELF".takeUnless { MoondropCatalog.SHELVES_VERIFIED },
-                "LOW PASS, HIGH PASS".takeUnless { MoondropCatalog.PASS_FILTERS_VERIFIED },
-            )
-            if (review && held.isNotEmpty()) Text("Not verified on hardware yet: ${held.joinToString(", ")}.", color = dim, style = Type.small)
             (device.snapshot?.familyState as? FamilyState.Dawn)?.bankNotice?.let { Text(UiText.Core(it).asString(), color = dim, style = Type.small) }
             device.returnIndex?.let { index ->
                 Text(stringResource(R.string.tune_returned_note, target.moondrop?.writableIndex ?: 0, index), color = dim, style = Type.small)

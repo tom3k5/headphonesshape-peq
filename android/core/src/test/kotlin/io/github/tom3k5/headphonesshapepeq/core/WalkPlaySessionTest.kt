@@ -313,10 +313,10 @@ class WalkPlaySessionTest {
         assertEquals(8, state.snapshot.bands.size)
         assertFalse(state.importable)
         assertTrue(state.readings().isEmpty())
-        assertTrue(state.describe().startsWith("Moondrop Echo-A: READ ONLY - not verified on hardware"), state.describe())
+        assertTrue(state.describe().startsWith("Moondrop Echo-A: READ ONLY"), state.describe())
         assertFalse(state.holds(eq())); assertFalse(state.matches(eq()))
         assertFailsWith<IllegalStateException> { state.importExact() }
-        // the target: no session of any family is behind it, every profile is refused, HOLD TO SEND says READ ONLY - NOT VERIFIED
+        // the target: no session of any family is behind it, every profile is refused, HOLD TO SEND says READ ONLY
         val t = DeviceTarget.forEcho(ro)
         assertTrue(t.readOnly && t.isFamily)
         assertNull(t.walkplay); assertNull(t.fiio); assertNull(t.moondrop); assertNull(t.ktMicro)
@@ -324,9 +324,10 @@ class WalkPlaySessionTest {
         assertEquals(refusal, t.issues(eq()))
         assertEquals(refusal, FamilyDevices.stateIssues(t, state))
         assertEquals(refusal, FamilyDevices.stateIssues(t, null))
-        assertEquals("READ ONLY", FamilyDevices.READ_ONLY_LABEL) // a release names no gate
-        assertEquals("READ ONLY - NOT VERIFIED", Proven.asChannel(BuildChannel.PERF) { FamilyDevices.READ_ONLY_LABEL })
-        assertTrue(t.settings.isEmpty())
+        assertEquals("READ ONLY", FamilyDevices.READ_ONLY_LABEL)
+        assertEquals("READ ONLY", Proven.asChannel(BuildChannel.PERF) { FamilyDevices.READ_ONLY_LABEL })
+        assertEquals(listOf("mic"), t.settings.map { it.id })
+        assertFalse(t.settings.single().writeEnabled)
     }
 
     /** The signed Q30 values of a biquad write ([WalkPlay.computeIir]): b0, b1, b2, -a1, -a2. */
