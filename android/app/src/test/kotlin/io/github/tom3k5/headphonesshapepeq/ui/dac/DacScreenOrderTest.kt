@@ -6,17 +6,17 @@ import kotlin.test.assertEquals
 
 class DacScreenOrderTest {
     @Test
-    fun `TRN settings put peripheral rows above thumb-zone output, gain and filter`() {
+    fun `TRN settings put balance below DAC sound and mic between balance and headphones-plus-thumb-zone`() {
         assertEquals(
-            listOf("mic", "balance", "work-mode", "gain-mode", "dac-filter"),
+            listOf("balance", "mic", "work-mode", "gain-mode", "dac-filter"),
             orderDacSettings(DeviceTarget.TRN.settings).map { it.id },
         )
     }
 
     @Test
-    fun `Melody settings put screen and peripheral rows above output, gain, filter and volume`() {
+    fun `Melody settings put balance first, peripheral rows next, then output, gain, filter and volume`() {
         assertEquals(
-            listOf("uac", "buttons", "light", "dre", "mic", "balance", "output", "gain", "filter", "volume-steps", "volume"),
+            listOf("balance", "uac", "buttons", "light", "dre", "mic", "output", "gain", "filter", "volume-steps", "volume"),
             orderDacSettings(DeviceTarget.MELODY.settings).map { it.id },
         )
     }

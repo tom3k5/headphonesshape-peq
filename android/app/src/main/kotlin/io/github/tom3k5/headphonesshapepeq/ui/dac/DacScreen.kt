@@ -348,15 +348,20 @@ internal fun DacScreen(
                     onQuickTap = { onNotSent(UiText.res(R.string.dac_flat_eq_hold_hint)) },
                 )
             }
-            HeadphonesRow(
-                headphone = connectedHeadphone,
-                dacName = name,
-                onClick = onPickHeadphones,
-            )
-            // Order settings ergonomically from rarely changed / peripheral controls at the top down to frequent thumb-zone controls at the bottom.
+            // Order settings ergonomically: peripheral controls (starting with BALANCE & MIC below DAC SOUND),
+            // then HeadphonesRow, then thumb-zone sound/mode controls down to FILTER / VOLUME.
             val orderedSettings = remember(settings) { orderDacSettings(settings) }
+            val thumbStartIndex = remember(orderedSettings) { orderedSettings.indexOfFirst { settingZone(it) == 1 } }
             val settingsPass = device.settingsPasses
             orderedSettings.forEachIndexed { i, s ->
+                if (i == thumbStartIndex) {
+                    HeadphonesRow(
+                        headphone = connectedHeadphone,
+                        dacName = name,
+                        onClick = onPickHeadphones,
+                        modifier = if (i > 0) Modifier.padding(top = Grid.GROUP - Grid.GAP) else Modifier,
+                    )
+                }
                 val shown: Shown
                 val value: Int?
                 if (preview) {
@@ -383,7 +388,7 @@ internal fun DacScreen(
                 val scaleChange = edits.scaleChange
                 // preview: the controls move locally; real DAC: only a setting that passed the write self-test (writeVerified) or, in a review build, any row with a write frame is sent
                 val writable = !preview && s.writeEnabled && s.read != null && device.link == Link.CONNECTED
-                val groupGap = if (i == 0 || settingZone(s) != settingZone(orderedSettings[i - 1])) Grid.GROUP - Grid.GAP else 0.dp
+                val groupGap = if (i == 0 && thumbStartIndex != 0) Grid.GROUP - Grid.GAP else 0.dp
                 if (s.kind == SettingKind.CHOICE && s.inlineChoice) InlineChoice(
                     s, value, preview || writable, dim,
                     onPick = { v -> pick(s, v) },
@@ -423,6 +428,14 @@ internal fun DacScreen(
                 if (s.id == VolumeTrim.ID) Text(
                     stringResource(R.string.dac_max_volume_note), style = Type.small, color = c.textDim,
                     modifier = Modifier.padding(start = 6.dp).testTag("dac_note_${s.id}"),
+                )
+            }
+            if (thumbStartIndex == -1) {
+                HeadphonesRow(
+                    headphone = connectedHeadphone,
+                    dacName = name,
+                    onClick = onPickHeadphones,
+                    modifier = if (orderedSettings.isNotEmpty()) Modifier.padding(top = Grid.GROUP - Grid.GAP) else Modifier,
                 )
             }
         }
@@ -1315,6 +1328,7 @@ private fun rememberScrollStateCompat(): ScrollState = androidx.compose.foundati
 private const val THUMB_ZONE_MIN_RANK = 65
 
 private val SETTING_ORDER_RANKS: Map<String, Int> = mapOf(
+    WalkPlaySettings.BALANCE to 5,
     FamilySettings.SAMPLE_FORMAT to 10,
     "language" to 12,
     "rotation" to 14,
@@ -1330,7 +1344,6 @@ private val SETTING_ORDER_RANKS: Map<String, Int> = mapOf(
     FamilySettings.UPSAMPLING to 30,
     WalkPlaySettings.MIC to 40,
     FamilySettings.MIC_GAIN to 40,
-    WalkPlaySettings.BALANCE to 50,
     FamilySettings.GLOBAL_GAIN to 55,
     FamilySettings.PRE_GAIN to 58,
     VolumeTrim.ID to 59,
