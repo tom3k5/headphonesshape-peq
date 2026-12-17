@@ -384,7 +384,7 @@ fun AutoEqSheet(
                 }
                 if (forTune && tuneTab == 1) {
                     val targetChoices = remember(initialEntry) {
-                        initialEntry?.let { AutoEqTargets.compatibleTargets(it) } ?: AutoEqTargets.ALL_TARGETS
+                        AutoEqTargets.availableTargets(initialEntry)
                     }
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp).testTag("autoeq_target_list"),
@@ -430,7 +430,7 @@ fun AutoEqSheet(
                                 .clickable(role = Role.Button) {
                                     haptics.tap()
                                     keyboard?.hide()
-                                    selectedTarget = AutoEqTargets.compatibleTargets(initialEntry)
+                                    selectedTarget = AutoEqTargets.availableTargets(initialEntry)
                                         .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                                     selected = initialEntry
                                 }
@@ -458,7 +458,7 @@ fun AutoEqSheet(
                             selectedTarget = if (forTune && tuneTab == 0) {
                                 AutoEqTargets.DEFAULT
                             } else {
-                                AutoEqTargets.compatibleTargets(entry)
+                                AutoEqTargets.availableTargets(entry)
                                     .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                             }
                             selected = entry
@@ -466,7 +466,7 @@ fun AutoEqSheet(
                     )
                 }
             } else {
-                val compatible = remember(currentEntry) { AutoEqTargets.compatibleTargets(currentEntry) }
+                val compatible = remember(currentEntry) { AutoEqTargets.availableTargets(currentEntry) }
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Grid.GAP),

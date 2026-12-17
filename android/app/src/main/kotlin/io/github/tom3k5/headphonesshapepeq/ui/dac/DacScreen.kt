@@ -121,6 +121,8 @@ private val CARD = RoundedCornerShape(Radii.L)
 
 /** Height of the footer line's slot above the page bar. */
 private val FOOTER_H = 22.dp
+/** Visual gap between distinct DAC screen groups (top block, peripheral section, sound/mode section, headphones). */
+private val SECTION_EXTRA = Grid.GROUP
 
 /** A queued write can outlive the pager's DAC page. Keep its controls and retries with the connection. */
 internal class DacEdits {
@@ -348,20 +350,11 @@ internal fun DacScreen(
                     onQuickTap = { onNotSent(UiText.res(R.string.dac_flat_eq_hold_hint)) },
                 )
             }
-            // Order settings ergonomically: peripheral controls (starting with BALANCE & MIC below DAC SOUND),
-            // then HeadphonesRow, then thumb-zone sound/mode controls down to FILTER / VOLUME.
+            // Order settings ergonomically: top block (capabilities, reset, DAC sound), then Section 1 (peripheral controls:
+            // balance, mic, etc.), then Section 2 (sound/mode controls: amp class, gain, filter, volume), then Section 3 (headphones at the bottom).
             val orderedSettings = remember(settings) { orderDacSettings(settings) }
-            val thumbStartIndex = remember(orderedSettings) { orderedSettings.indexOfFirst { settingZone(it) == 1 } }
             val settingsPass = device.settingsPasses
             orderedSettings.forEachIndexed { i, s ->
-                if (i == thumbStartIndex) {
-                    HeadphonesRow(
-                        headphone = connectedHeadphone,
-                        dacName = name,
-                        onClick = onPickHeadphones,
-                        modifier = if (i > 0) Modifier.padding(top = Grid.GROUP - Grid.GAP) else Modifier,
-                    )
-                }
                 val shown: Shown
                 val value: Int?
                 if (preview) {
@@ -388,7 +381,7 @@ internal fun DacScreen(
                 val scaleChange = edits.scaleChange
                 // preview: the controls move locally; real DAC: only a setting that passed the write self-test (writeVerified) or, in a review build, any row with a write frame is sent
                 val writable = !preview && s.writeEnabled && s.read != null && device.link == Link.CONNECTED
-                val groupGap = if (i == 0 && thumbStartIndex != 0) Grid.GROUP - Grid.GAP else 0.dp
+                val groupGap = if (hasDacSectionBreakBefore(orderedSettings, i)) SECTION_EXTRA else 0.dp
                 if (s.kind == SettingKind.CHOICE && s.inlineChoice) InlineChoice(
                     s, value, preview || writable, dim,
                     onPick = { v -> pick(s, v) },
@@ -430,14 +423,12 @@ internal fun DacScreen(
                     modifier = Modifier.padding(start = 6.dp).testTag("dac_note_${s.id}"),
                 )
             }
-            if (thumbStartIndex == -1) {
-                HeadphonesRow(
-                    headphone = connectedHeadphone,
-                    dacName = name,
-                    onClick = onPickHeadphones,
-                    modifier = if (orderedSettings.isNotEmpty()) Modifier.padding(top = Grid.GROUP - Grid.GAP) else Modifier,
-                )
-            }
+            HeadphonesRow(
+                headphone = connectedHeadphone,
+                dacName = name,
+                onClick = onPickHeadphones,
+                modifier = Modifier.padding(top = SECTION_EXTRA),
+            )
         }
         confirmMode?.let { (row, value) ->
             val choice = CoreText.translate(context, row.options[value])
@@ -1363,6 +1354,10 @@ private val SETTING_ORDER_RANKS: Map<String, Int> = mapOf(
 private fun settingOrderRank(id: String): Int = SETTING_ORDER_RANKS[id] ?: 45
 
 private fun settingZone(s: DacSetting): Int = if (settingOrderRank(s.id) >= THUMB_ZONE_MIN_RANK) 1 else 0
+
+/** Returns true when a visual section gap should precede [ordered] at [index]. */
+internal fun hasDacSectionBreakBefore(ordered: List<DacSetting>, index: Int): Boolean =
+    index == 0 || settingZone(ordered[index]) != settingZone(ordered[index - 1])
 
 /**
  * Sorts settings top-to-bottom from peripheral/rarely changed controls to frequent thumb-zone controls near the bottom bar.

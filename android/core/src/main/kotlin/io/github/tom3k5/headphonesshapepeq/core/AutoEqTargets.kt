@@ -125,6 +125,15 @@ object AutoEqTargets {
         }
     }
 
+    /**
+     * Returns all target curves with [entry]-compatible curves prioritized first (keeping [DEFAULT] at the top and [FLAT] at the end).
+     */
+    fun availableTargets(entry: AutoEqCatalog.Entry?): List<TargetSpec> {
+        if (entry == null) return ALL_TARGETS
+        val recommended = compatibleTargets(entry).filter { it != FLAT }
+        return (recommended + ALL_TARGETS).distinct()
+    }
+
     /** Parses an AutoEq `targets` CSV file (`frequency,raw`) into sorted `(freqHz, db)` points. */
     fun parseTargetCsv(csv: String): List<Pair<Double, Double>> {
         val out = ArrayList<Pair<Double, Double>>(720)

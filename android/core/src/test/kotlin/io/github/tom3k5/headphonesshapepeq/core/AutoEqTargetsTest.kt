@@ -42,6 +42,25 @@ class AutoEqTargetsTest {
         assertTrue(AutoEqTargets.ORATORY_OE in AutoEqTargets.compatibleTargets(hd600))
     }
 
+    @Test fun `availableTargets keeps all reference curves selectable while prioritizing compatible targets`() {
+        assertEquals(AutoEqTargets.ALL_TARGETS, AutoEqTargets.availableTargets(null))
+
+        val aria5128 = AutoEqCatalog.Entry("Moondrop Aria", "crinacle", "Bruel & Kjaer 4620", "in-ear", "crinacle/Bruel%20&%20Kjaer%204620%20in-ear/Moondrop%20Aria")
+        val ariaTargets = AutoEqTargets.availableTargets(aria5128)
+        assertEquals(AutoEqTargets.DEFAULT, ariaTargets.first())
+        assertEquals(AutoEqTargets.FLAT, ariaTargets.last())
+        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), ariaTargets.toSet())
+        assertTrue(AutoEqTargets.HARMAN_IE_2019 in ariaTargets)
+        assertTrue(ariaTargets.indexOf(AutoEqTargets.JM1_HARMAN_NB) < ariaTargets.indexOf(AutoEqTargets.HARMAN_IE_2019))
+
+        val hd600 = AutoEqCatalog.Entry("Sennheiser HD 600", "oratory1990", null, "over-ear", "oratory1990/over-ear/Sennheiser%20HD%20600")
+        val hd600Targets = AutoEqTargets.availableTargets(hd600)
+        assertEquals(AutoEqTargets.DEFAULT, hd600Targets.first())
+        assertEquals(AutoEqTargets.FLAT, hd600Targets.last())
+        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), hd600Targets.toSet())
+        assertTrue(hd600Targets.indexOf(AutoEqTargets.ORATORY_OE) < hd600Targets.indexOf(AutoEqTargets.HARMAN_IE_2019))
+    }
+
     @Test fun `retarget fits KZ ZSN Pro X onto 8 bands of MOONDROP Position with low RMS error and non-positive preamp`() {
         val eq0 = ApoText.parseImport(kzZsnProX)
         assertEquals(10, eq0.bands.size)
