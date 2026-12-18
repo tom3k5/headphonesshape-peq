@@ -1061,7 +1061,8 @@
     <string name="save_changes_part_eq">EQ</string>
     <string name="save_changes_part_headphones">Headphones</string>
     <string name="save_changes_part_dac">DAC settings</string>
-    <string name="save_changes_overwrite">OVERWRITE “%1$s”</string>
+    <string name="save_changes_overwrite">HOLD TO OVERWRITE “%1$s”</string>
+    <string name="save_changes_hold_hint">Press and hold to overwrite</string>
     <string name="save_changes_new_hint">Or save as a new profile:</string>
     <string name="save_changes_save_as_new">SAVE AS NEW</string>
 </resources>

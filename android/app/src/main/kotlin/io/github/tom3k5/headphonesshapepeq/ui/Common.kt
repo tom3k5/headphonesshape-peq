@@ -1,14 +1,20 @@
 package io.github.tom3k5.headphonesshapepeq.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -21,6 +27,8 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -32,11 +40,15 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
@@ -47,10 +59,14 @@ import io.github.tom3k5.headphonesshapepeq.core.Dsp
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.core.ShelfForm
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
+import io.github.tom3k5.headphonesshapepeq.ui.tune.HOLD_MS
+import io.github.tom3k5.headphonesshapepeq.ui.tune.waitUp
 import io.github.tom3k5.headphonesshapepeq.usb.DeviceController
 import io.github.tom3k5.headphonesshapepeq.usb.Link
 import io.github.tom3k5.headphonesshapepeq.usb.ReportLink
 import io.github.tom3k5.headphonesshapepeq.usb.UnknownDac
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The status LED when the DAC is connected. */
 private val LED_ON = Color(0xFF46D17A)
@@ -146,6 +162,102 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
                 else -> p.text
             },
             maxLines = 1,
+        )
+    }
+}
+
+/**
+ * Press-and-hold action button matching HoldToSend: fills left-to-right over [HOLD_MS] while sinking
+ * so destructive or overwrite actions cannot be triggered by an accidental tap.
+ */
+@Composable
+fun HoldAppButton(
+    text: String,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+    onQuickTap: () -> Unit = {},
+    primary: Boolean = true,
+) {
+    val p = pal
+    val haptics = LocalHaptics.current
+    val scope = rememberCoroutineScope()
+    val fill = remember { Animatable(0f) }
+    val onConfirmNow = rememberUpdatedState(onConfirm)
+    val onQuickNow = rememberUpdatedState(onQuickTap)
+    val shape = RoundedCornerShape(Radii.L)
+    val holdShadow = rememberShadowSteps(shape, p.shadow)
+    Box(
+        modifier
+            .height(Grid.ROW)
+            .steppedShadow(
+                holdShadow,
+                radiusDp = { 10f * (1f - 0.6f * fill.value) },
+                offsetYDp = { 4f * (1f - 0.7f * fill.value) },
+                alpha = { 0.45f * p.shadowAlpha },
+            )
+            .clip(shape)
+            .background(if (primary) p.accent else p.surface2)
+            .semantics {
+                role = Role.Button
+                onClick(label = text) {
+                    onConfirmNow.value()
+                    true
+                }
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    down.consume()
+                    haptics.holdStart(HOLD_MS)
+                    val job = scope.launch {
+                        fill.snapTo(0f)
+                        fill.animateTo(1f, tween(HOLD_MS, easing = LinearEasing))
+                    }
+                    var finished = false
+                    var holdLive = true
+                    try {
+                        var quick = false
+                        val done = withTimeoutOrNull(HOLD_MS.toLong() + 20) {
+                            waitUp(down) { quick = it < 210L }
+                        }
+                        if (done == null) {
+                            job.cancel()
+                            holdLive = false
+                            haptics.release()
+                            onConfirmNow.value()
+                            scope.launch { fill.animateTo(0f, tween(250)) }
+                            waitUp(down)
+                        } else {
+                            job.cancel()
+                            holdLive = false
+                            haptics.holdCancel(fill.value)
+                            scope.launch { fill.animateTo(0f, tween(150)) }
+                            if (quick && done == true) onQuickNow.value()
+                        }
+                        finished = true
+                    } finally {
+                        job.cancel()
+                        if (holdLive) haptics.holdCancel(fill.value)
+                        if (!finished) scope.launch { fill.snapTo(0f) }
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.CenterStart)
+                .fillMaxHeight()
+                .fillMaxWidth(fill.value)
+                .background(if (primary) p.onAccent.copy(alpha = 0.22f) else p.accent.copy(alpha = 0.28f)),
+        )
+        BasicText(
+            text = text,
+            style = Type.button.copy(color = if (primary) p.onAccent else p.text),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp),
+            modifier = Modifier.padding(horizontal = 14.dp),
         )
     }
 }

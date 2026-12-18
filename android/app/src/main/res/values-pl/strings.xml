@@ -955,7 +955,8 @@
     <string name="save_changes_part_eq">EQ</string>
     <string name="save_changes_part_headphones">Słuchawki</string>
     <string name="save_changes_part_dac">Ustawienia DAC</string>
-    <string name="save_changes_overwrite">NADPISZ „%1$s”</string>
+    <string name="save_changes_overwrite">PRZYTRZYMAJ, BY NADPISAĆ „%1$s”</string>
+    <string name="save_changes_hold_hint">Przytrzymaj dłużej, by nadpisać</string>
     <string name="save_changes_new_hint">Lub zapisz pod nową nazwą:</string>
     <string name="save_changes_save_as_new">ZAPISZ JAKO NOWY</string>
 </resources>

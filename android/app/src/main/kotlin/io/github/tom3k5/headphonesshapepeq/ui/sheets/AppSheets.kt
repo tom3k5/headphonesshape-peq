@@ -27,6 +27,7 @@ import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.asString
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
+import io.github.tom3k5.headphonesshapepeq.ui.HoldAppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.Type
 import io.github.tom3k5.headphonesshapepeq.ui.pal
@@ -1003,6 +1004,12 @@ fun SaveChangesDialog(
     var text by remember(suggestedNewName) {
         mutableStateOf(TextFieldValue(suggestedNewName, TextRange(0, suggestedNewName.length)))
     }
+    var quickTapHint by remember { mutableStateOf(false) }
+    LaunchedEffect(quickTapHint) {
+        if (!quickTapHint) return@LaunchedEffect
+        kotlinx.coroutines.delay(1600L)
+        quickTapHint = false
+    }
     val parts = listOfNotNull(
         if (editedParts.eq) stringResource(R.string.save_changes_part_eq) else null,
         if (editedParts.headphone) stringResource(R.string.save_changes_part_headphones) else null,
@@ -1030,9 +1037,10 @@ fun SaveChangesDialog(
                         color = c.accent,
                     )
                 }
-                AppButton(
-                    stringResource(R.string.save_changes_overwrite, profileName),
-                    onClick = onOverwrite,
+                HoldAppButton(
+                    text = if (quickTapHint) stringResource(R.string.save_changes_hold_hint) else stringResource(R.string.save_changes_overwrite, profileName),
+                    onConfirm = onOverwrite,
+                    onQuickTap = { quickTapHint = true },
                     modifier = Modifier.fillMaxWidth().testTag("save_changes_overwrite"),
                     primary = true,
                 )

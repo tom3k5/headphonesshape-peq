@@ -797,7 +797,8 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="save_changes_part_eq">EQ</string>
     <string name="save_changes_part_headphones">耳机</string>
     <string name="save_changes_part_dac">DAC 设置</string>
-    <string name="save_changes_overwrite">覆盖“%1$s”</string>
+    <string name="save_changes_overwrite">长按覆盖“%1$s”</string>
+    <string name="save_changes_hold_hint">请长按以覆盖配置</string>
     <string name="save_changes_new_hint">或另存为新配置：</string>
     <string name="save_changes_save_as_new">另存为新配置</string>
 </resources>
