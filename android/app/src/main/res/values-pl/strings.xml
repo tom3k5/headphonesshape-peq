@@ -943,4 +943,19 @@
     <string name="tune_nyquist_desc">Podgląd zawijania Nyquista (%1$d kHz vs ideał)</string>
     <string name="tune_nyquist_notice_diff">48 kHz (pomarańczowa) vs ideał 384 kHz (turkusowa) · Δ%1$.1f dB</string>
     <string name="tune_nyquist_notice_flat">48 kHz ≈ 384 kHz (Δ &lt; 0,1 dB dla obecnych pasm)</string>
+
+    <!-- Zakładka MOJE słuchawki oraz zapis ustawień DAC w profilu -->
+    <string name="autoeq_source_my">MOJE</string>
+    <string name="autoeq_my_recent">Ostatnie</string>
+    <string name="autoeq_my_profile">Profil: %1$s</string>
+    <string name="autoeq_my_empty">Brak ostatnich słuchawek ani aktywnych profili ze słuchawkami</string>
+    <string name="autoeq_search_in_all">Szukaj we wszystkich modelach AutoEQ</string>
+    <string name="save_changes_title">Zapisz zmiany profilu</string>
+    <string name="save_changes_summary">Zmieniono: %1$s</string>
+    <string name="save_changes_part_eq">EQ</string>
+    <string name="save_changes_part_headphones">Słuchawki</string>
+    <string name="save_changes_part_dac">Ustawienia DAC</string>
+    <string name="save_changes_overwrite">NADPISZ „%1$s”</string>
+    <string name="save_changes_new_hint">Lub zapisz pod nową nazwą:</string>
+    <string name="save_changes_save_as_new">ZAPISZ JAKO NOWY</string>
 </resources>

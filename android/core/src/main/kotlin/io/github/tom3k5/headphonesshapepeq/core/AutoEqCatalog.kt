@@ -150,6 +150,34 @@ object AutoEqCatalog {
             .toList()
     }
 
+    /**
+     * Best-effort lookup of a catalog [Entry] from a legacy profile `subtitle` (e.g. `"Sennheiser HD 600 · oratory1990"`
+     * or `"Simgot Audio EW300 · Harman IE 19"`), used when `Profile.headphone` is not yet stored on disk.
+     */
+    fun matchProfileSubtitle(entries: List<Entry>, subtitle: String): Entry? {
+        val trimmed = subtitle.trim()
+        if (trimmed.isEmpty() || entries.isEmpty()) return null
+        val sepIdx = trimmed.indexOf(" · ")
+        val head = (if (sepIdx >= 0) trimmed.substring(0, sepIdx) else trimmed).trim()
+        val tail = if (sepIdx >= 0) trimmed.substring(sepIdx + 3).trim().ifEmpty { null } else null
+        if (head.isEmpty()) return null
+
+        val exactName = entries.filter { it.name.equals(head, ignoreCase = true) }
+        if (exactName.isNotEmpty()) {
+            if (tail != null) {
+                exactName.firstOrNull { it.source.equals(tail, ignoreCase = true) }?.let { return it }
+            }
+            return exactName.minWithOrNull(compareBy<Entry>({ it.sourceRankValue }, { it.relativeDir.length }))
+        }
+        if (head.length >= 6) {
+            val prefixMatches = entries.filter { it.name.startsWith(head, ignoreCase = true) }
+            if (prefixMatches.isNotEmpty()) {
+                return prefixMatches.minWithOrNull(compareBy<Entry>({ it.sourceRankValue }, { it.name.length }, { it.relativeDir.length }))
+            }
+        }
+        return null
+    }
+
     private fun sourceRank(source: String): Int {
         val idx = SOURCE_PRIORITY.indexOfFirst { it.equals(source, ignoreCase = true) }
         return if (idx >= 0) idx else SOURCE_PRIORITY.size

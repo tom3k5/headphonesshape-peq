@@ -53,7 +53,14 @@ class DacEditor(private val model: AppModel, private val device: DeviceControlle
         return when (val r = s.importExact()) {
             is DacImport.Ready -> {
                 val name = c.name ?: c.label ?: (s.familyState as? FamilyState.Dusk)?.importName
-                val p = model.create(r.eq.bands, r.eq.preampDb, name = name, sub = model.names.fromDac, open = navigate)
+                val p = model.create(
+                    r.eq.bands,
+                    r.eq.preampDb,
+                    name = name,
+                    sub = model.names.fromDac,
+                    open = navigate,
+                    dacSettings = device.currentPlaybackSettings(),
+                )
                 val n = r.eq.bands.size
                 val warning = r.warning?.let { UiText.Core(it) }
                 model.showOnGraph(when {

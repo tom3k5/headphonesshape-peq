@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
 import io.github.tom3k5.headphonesshapepeq.core.Band
 import io.github.tom3k5.headphonesshapepeq.core.FilterType
 import io.github.tom3k5.headphonesshapepeq.core.LibraryEntry
@@ -17,7 +18,9 @@ import io.github.tom3k5.headphonesshapepeq.core.isPass
 import io.github.tom3k5.headphonesshapepeq.core.isShelf
 import io.github.tom3k5.headphonesshapepeq.core.Preamp
 import io.github.tom3k5.headphonesshapepeq.core.Profile
+import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
+import io.github.tom3k5.headphonesshapepeq.core.native.ProfileDacSettings
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import java.util.UUID
@@ -346,7 +349,12 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     }
 
     /** Commits the active working session ([draft]) as a named saved profile in Library. */
-    fun saveDraftToLibrary(name: String, subtitle: String = ""): Profile? {
+    fun saveDraftToLibrary(
+        name: String,
+        subtitle: String = "",
+        headphone: ProfileHeadphone? = null,
+        dacSettings: Map<String, Int> = emptyMap(),
+    ): Profile? {
         val d = draft ?: return null
         if (d.bands.isEmpty()) return null
         val created = create(
@@ -356,6 +364,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             sub = subtitle.trim().take(40),
             icon = d.icon,
             open = false,
+            headphone = headphone,
+            dacSettings = dacSettings,
         )
         draft = null
         draftFromDac = false
@@ -429,6 +439,11 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         gestureRecorded.clear()
     }
 
+    /** Breakdown of which parts of a saved profile differ from its SAVED checkpoint. */
+    data class EditedParts(val eq: Boolean, val headphone: Boolean, val dacSettings: Boolean) {
+        val any: Boolean get() = eq || headphone || dacSettings
+    }
+
     /** The last finger is up. A drag that came back to where it started leaves no step behind. */
     fun endGesture() {
         if (!gestureOpen) return
@@ -436,7 +451,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         for ((id, start) in gestureRecorded) {
             val h = history[id] ?: continue
             val p = byId(id) ?: continue
-            if (start.first == EqState(p)) {
+            if (start.first.bands == p.bands && start.first.preampDb == p.preampDb) {
                 history[id] = start.second.copy(sent = h.sent)
                 scheduleState()
             }
@@ -455,6 +470,24 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         scheduleState()
     }
 
+    private fun applySaved(id: String, s: EqState) {
+        restoring = true
+        try {
+            update(id) {
+                it.copy(
+                    bands = s.bands,
+                    preampDb = s.preampDb,
+                    headphone = s.headphone,
+                    dacSettings = s.dacSettings,
+                )
+            }
+        } finally {
+            restoring = false
+        }
+        clampSelection()
+        scheduleState()
+    }
+
     fun canUndo(p: Profile?): Boolean = p != null && history[p.id]?.undo?.isNotEmpty() == true
     fun canRedo(p: Profile?): Boolean = p != null && history[p.id]?.redo?.isNotEmpty() == true
 
@@ -464,6 +497,35 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (p.id == DRAFT_ID) return p.bands.isNotEmpty()
         val s = history[p.id]?.sent ?: return false
         return s != EqState(p)
+    }
+
+    fun editedParts(p: Profile?): EditedParts {
+        if (p == null || p.id == DRAFT_ID) return EditedParts(eq = p?.bands?.isNotEmpty() == true, headphone = false, dacSettings = false)
+        val s = history[p.id]?.sent ?: return EditedParts(eq = false, headphone = false, dacSettings = false)
+        return EditedParts(
+            eq = s.bands != p.bands || s.preampDb != p.preampDb,
+            headphone = s.headphone != p.headphone,
+            dacSettings = s.dacSettings != p.dacSettings,
+        )
+    }
+
+    /** Updates the active saved profile's linked headphones after a change on the DAC tab, marking it modified. */
+    fun updateCurrentHeadphone(headphone: ProfileHeadphone?) {
+        val id = currentId ?: return
+        update(id) { p ->
+            if (p.headphone == headphone) p else p.copy(headphone = headphone)
+        }
+    }
+
+    /** Updates one playback DAC setting on the active saved profile, marking it modified. */
+    fun updateCurrentDacSetting(settingId: String, value: Int, baselineSettings: Map<String, Int> = emptyMap()) {
+        val id = currentId ?: return
+        if (!ProfileDacSettings.isPlaybackSettingId(settingId)) return
+        update(id) { p ->
+            val base = p.dacSettings.ifEmpty { baselineSettings }
+            val next = base + (settingId to value)
+            if (next == p.dacSettings) p else p.copy(dacSettings = next)
+        }
     }
 
     /** The bands of the SAVED version, which is what a Library card draws; the working copy for a profile without one. */
@@ -500,7 +562,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (!canRevertToSent(p) || p.id == DRAFT_ID) return
         val s = history[p.id]?.sent ?: return
         record(p.id, EqState(p))
-        applyEq(p.id, s)
+        applySaved(p.id, s)
     }
 
     /**
@@ -539,14 +601,14 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         class Changed(val undo: () -> Unit) : SentChange
     }
 
-    /** Library RESTORE: the EQ of [id] (any row, not only the current profile) back to its SAVED version; one UNDO step like [revertToSent]. */
+    /** Library RESTORE: the EQ, headphones and DAC settings of [id] back to its SAVED version; one UNDO step like [revertToSent]. */
     fun restoreSent(id: String): SentChange {
         val p = byId(id) ?: return SentChange.AlreadyThere
         val sent = history[id]?.sent ?: return SentChange.NoCheckpoint
         val before = EqState(p)
         if (sent == before) return SentChange.AlreadyThere
         record(id, before)
-        applyEq(id, sent)
+        applySaved(id, sent)
         return SentChange.Changed { undoRestoreSent(id, before, sent) }
     }
 
@@ -556,26 +618,91 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         val h = history[id]
         if (h != null && h.undo.lastOrNull() == before && EqState(p) == restored) history[id] = h.copy(undo = h.undo.dropLast(1))
         else record(id, EqState(p))
-        applyEq(id, before)
+        applySaved(id, before)
     }
 
-    /** Library SAVE: the EQ of [id] as it is now becomes its SAVED version. Only the saved version changes: never the EQ, never [lastSentId]. */
+    private fun updatedSubtitleForSavedHeadphone(p: Profile, oldHeadphone: ProfileHeadphone?, newHeadphone: ProfileHeadphone?): String {
+        if (newHeadphone == null || newHeadphone == oldHeadphone) return p.subtitle
+        val matchesOld = oldHeadphone != null && p.subtitle.startsWith(oldHeadphone.name)
+        return if (p.subtitle.isBlank() || matchesOld) AutoEqCatalog.defaultSubtitle(newHeadphone.toEntry()) else p.subtitle
+    }
+
+    /** Library SAVE: the EQ, headphones and DAC settings of [id] as they are now become its SAVED version. */
     fun overwriteSent(id: String): SentChange {
         val p = byId(id) ?: return SentChange.AlreadyThere
         val now = EqState(p)
         val h = history[id] ?: ProfileHistory()
         if (h.sent == now) return SentChange.AlreadyThere
         val previous = h.sent
+        val prevSubtitle = p.subtitle
+        val nextSubtitle = updatedSubtitleForSavedHeadphone(p, previous?.headphone, p.headphone)
+        if (nextSubtitle != prevSubtitle) {
+            val idx = profiles.indexOfFirst { it.id == id }
+            if (idx >= 0) {
+                val updated = profiles[idx].copy(subtitle = nextSubtitle, updatedAt = System.currentTimeMillis())
+                profiles[idx] = updated
+                scheduleSave(updated, updated.id)
+            }
+        }
         setSent(id, now)
         saveStateNow()
         val revision = sentRevision[id]
         return SentChange.Changed {
             // UNDO puts the old saved version back, unless a send, a save-all or another SAVE has changed this profile's since
             if (sentRevision[id] == revision && byId(id) != null) {
+                if (nextSubtitle != prevSubtitle) {
+                    val idx = profiles.indexOfFirst { it.id == id }
+                    if (idx >= 0) {
+                        val reverted = profiles[idx].copy(subtitle = prevSubtitle, updatedAt = System.currentTimeMillis())
+                        profiles[idx] = reverted
+                        scheduleSave(reverted, reverted.id)
+                    }
+                }
                 setSent(id, previous)
                 saveStateNow()
             }
         }
+    }
+
+    /** Generates a unique copy name like `"<baseName> 2"` within [NAME_MAX]. */
+    fun suggestedCopyName(baseName: String): String {
+        val clean = baseName.trim().ifEmpty { nextDefaultName() }
+        val existing = profiles.map { it.name }.toSet()
+        for (n in 2..99) {
+            val suffix = " $n"
+            val candidate = clean.take((NAME_MAX - suffix.length).coerceAtLeast(1)).trimEnd() + suffix
+            if (candidate !in existing) return candidate
+        }
+        return clean.take(NAME_MAX)
+    }
+
+    /**
+     * Saves the working copy (EQ, linked headphones, DAC settings) of edited profile [id] as a brand-new profile
+     * named [newName], reverting [id] cleanly back to its previously SAVED checkpoint and selecting the new profile.
+     */
+    fun saveChangesAsNew(id: String, newName: String): Profile? {
+        val p = byId(id) ?: return null
+        val saved = history[id]?.sent
+        val sub = updatedSubtitleForSavedHeadphone(p, saved?.headphone, p.headphone)
+        val chosenName = newName.trim().take(NAME_MAX).ifEmpty { suggestedCopyName(p.name) }
+        val created = create(
+            bands = p.bands,
+            preampDb = p.preampDb,
+            name = chosenName,
+            sub = sub,
+            icon = p.icon,
+            open = false,
+            headphone = p.headphone,
+            dacSettings = p.dacSettings,
+        )
+        if (saved != null && saved != EqState(p)) {
+            applySaved(id, saved)
+        }
+        currentId = created.id
+        selectedBand = 0
+        clampSelection()
+        scheduleState()
+        return created
     }
 
     /** A pass filter (low, high, band, all) has no gain: it stays 0 however the band got here (type switch, node drag, slider). */
@@ -765,9 +892,29 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
      * profile has one), so the card shows it and RESTORE brings it back after CLEAR EQ. That is the saved version only:
      * [lastSentId] (the ON DAC bookkeeping) is set by a verified send alone.
      */
-    fun create(bands: List<Band>, preampDb: Double?, name: String? = null, sub: String = "", icon: String = "headphones", open: Boolean = true): Profile {
+    fun create(
+        bands: List<Band>,
+        preampDb: Double?,
+        name: String? = null,
+        sub: String = "",
+        icon: String = "headphones",
+        open: Boolean = true,
+        headphone: ProfileHeadphone? = null,
+        dacSettings: Map<String, Int> = emptyMap(),
+    ): Profile {
         val now = System.currentTimeMillis()
-        val p = Profile(newId(), name ?: nextDefaultName(), sub, icon, bands.map { it.copy(id = bandId()) }, preampDb, now, now)
+        val p = Profile(
+            id = newId(),
+            name = name ?: nextDefaultName(),
+            subtitle = sub,
+            icon = icon,
+            bands = bands.map { it.copy(id = bandId()) },
+            preampDb = preampDb,
+            createdAt = now,
+            updatedAt = now,
+            headphone = headphone,
+            dacSettings = dacSettings,
+        )
         profiles.add(p)
         setSent(p.id, EqState(p))
         scheduleSave(p, p.id)
@@ -818,7 +965,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (loading || loadError) return null
         return profiles.filterNot { it.id in pendingDeletes }.map { p ->
             val saved = history[p.id]?.sent ?: EqState(p)
-            LibraryEntry(p, LibrarySaved(saved.bands, saved.preampDb))
+            LibraryEntry(p, LibrarySaved(saved.bands, saved.preampDb, saved.headphone, saved.dacSettings))
         }
     }
 
@@ -826,8 +973,11 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     private data class ProfileShape(val name: String, val subtitle: String, val icon: String, val archived: Boolean, val working: EqState, val saved: EqState)
 
     private fun shapeOf(p: Profile, saved: EqState = history[p.id]?.sent ?: EqState(p)) =
-        ProfileShape(p.name, p.subtitle, p.icon, p.archived, EqState(p.bands.map { it.copy(id = "") }, p.preampDb),
-            EqState(saved.bands.map { it.copy(id = "") }, saved.preampDb))
+        ProfileShape(
+            p.name, p.subtitle, p.icon, p.archived,
+            EqState(p.bands.map { it.copy(id = "") }, p.preampDb, p.headphone, p.dacSettings),
+            EqState(saved.bands.map { it.copy(id = "") }, saved.preampDb, saved.headphone, saved.dacSettings),
+        )
 
     /**
      * RESTORE FROM BACKUP: adds the profiles of a library file after the existing ones, in the file's order, and says what it did in [notice]. Nothing is removed or replaced: a profile that is
@@ -848,8 +998,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             val ids = src.bands.associate { it.id to bandId() }
             val bands = src.bands.map { it.copy(id = ids.getValue(it.id)) }
             val name = src.name.trim().take(NAME_MAX).ifEmpty { nextDefaultName() }
-            val p = Profile(newId(), name, src.subtitle.take(40), src.icon, bands, src.preampDb, src.createdAt, src.updatedAt, src.archived)
-            val saved = e.saved?.let { s -> EqState(s.bands.map { it.copy(id = ids[it.id] ?: bandId()) }, s.preampDb) } ?: EqState(p)
+            val p = Profile(newId(), name, src.subtitle.take(40), src.icon, bands, src.preampDb, src.createdAt, src.updatedAt, src.archived, src.headphone, src.dacSettings)
+            val saved = e.saved?.let { s -> EqState(s.bands.map { it.copy(id = ids[it.id] ?: bandId()) }, s.preampDb, s.headphone, s.dacSettings) } ?: EqState(p)
             if (!known.add(shapeOf(p, saved))) { already++; continue }
             profiles.add(p)
             history[p.id] = ProfileHistory(sent = saved)

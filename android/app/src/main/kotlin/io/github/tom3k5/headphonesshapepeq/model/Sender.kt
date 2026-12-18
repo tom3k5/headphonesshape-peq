@@ -288,6 +288,9 @@ class Sender(private val model: AppModel, private val device: DeviceController, 
                     sendProgress = 1f
                     footTouches = model.touches // the DUSK-SP foot names the cable's preset again (CUSTOM EQ) until the EQ is touched
                     model.markSent(p)
+                    if (p.dacSettings.isNotEmpty() && device.link == Link.CONNECTED) {
+                        device.applyProfileSettings(p.dacSettings)
+                    }
                     if (r.simplified) model.notice = Notice(UiText.res(R.string.send_eq_simplified)) // EQ simplified: the DAC holds the closest bands it takes, the library profile is as it was
                     delay(PROGRESS_SETTLE_MS) // the fill reaches the end before the button turns ON DAC
                     sendingId = null

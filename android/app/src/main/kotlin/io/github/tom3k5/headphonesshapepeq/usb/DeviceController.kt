@@ -50,6 +50,7 @@ import io.github.tom3k5.headphonesshapepeq.core.native.FiioSnapshot
 import io.github.tom3k5.headphonesshapepeq.core.native.MoondropCodec
 import io.github.tom3k5.headphonesshapepeq.core.native.NativeState
 import io.github.tom3k5.headphonesshapepeq.core.native.ProbePlan
+import io.github.tom3k5.headphonesshapepeq.core.native.ProfileDacSettings
 import io.github.tom3k5.headphonesshapepeq.core.native.SettingKind
 import io.github.tom3k5.headphonesshapepeq.core.native.SettingReading
 import io.github.tom3k5.headphonesshapepeq.core.native.SettingWriteOutcome
@@ -327,6 +328,42 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     var connectReads by mutableIntStateOf(0)
         private set
     private var settingsJob: Job? = null
+    private var profileSettingsJob: Job? = null
+
+    /** Snapshot of the attached DAC's currently known writable playback settings (class, filter, gain, DRE, balance, etc.). */
+    fun currentPlaybackSettings(): Map<String, Int> {
+        if (link != Link.CONNECTED || dacIsPreview) return emptyMap()
+        val values = settingValues
+        val out = LinkedHashMap<String, Int>()
+        for (s in dacSettings) {
+            if (!ProfileDacSettings.isPlaybackSetting(s)) continue
+            val v = values[s.id]?.value ?: continue
+            if (ProfileDacSettings.isValidValue(s, v)) out[s.id] = v
+        }
+        return out
+    }
+
+    /** Applies saved playback settings from a selected profile to the attached DAC, skipping settings that already match. */
+    fun applyProfileSettings(targetSettings: Map<String, Int>) {
+        profileSettingsJob?.cancel()
+        if (targetSettings.isEmpty() || dacIsPreview || link != Link.CONNECTED) return
+        val epoch = connectionEpoch
+        profileSettingsJob = scope.launch {
+            if (!settingsRead && !(protocol.isFamily && protocol.echo == null) && protocol.settings.any { it.read != null }) {
+                readSettings()
+                settingsJob?.join()
+            }
+            if (epoch != connectionEpoch || link != Link.CONNECTED || dacIsPreview) return@launch
+            for (s in pageRows(protocol)) {
+                if (!ProfileDacSettings.isPlaybackSetting(s)) continue
+                val targetValue = targetSettings[s.id] ?: continue
+                if (!ProfileDacSettings.isValidValue(s, targetValue)) continue
+                if (settingValues[s.id]?.value == targetValue) continue
+                if (s.id == VolumeTrim.ID && trimNeedsSend()) continue
+                writeSetting(s.id, targetValue) {}
+            }
+        }
+    }
 
     /**
      * Reads every readable setting of the connected DAC (read-only). It waits for the connect read, the background slot scan and any

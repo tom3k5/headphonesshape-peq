@@ -1,11 +1,12 @@
 HeadphonesShape PEQ 将您的 Android 手机变成独立的耳机声学工作站与 USB-C DAC/耳放硬件控制器。
 
 主要功能：
-- 5–32 频段参量均衡器 (PEQ) 工作站：支持在对数频响图上拖拽频段，精确调整频率、Q 值和增益，并内置前级增益与动态余量防削波保护。
-- 8,850+ AutoEQ 耳机模型与目标仿真：浏览 AutoEQ 耳机测量库，对比目标曲线并在现有耳机上模拟另一副耳机的声音特性，然后直接应用至 EQ 并写入硬件。
-- Sound Studio 快捷微调：支持 Tone Tilt（Bass、Vocals、Air）三段音色微调、强度混合滑块以及响度匹配即时 A/B 对比。
-- USB-C DAC/耳放硬件写入：通过 USB HID 将多频段 PEQ 参数直接写入支持设备，兼容 29 款硬件 DAC（包括 MOONDROP Position / Dawn Pro 2、CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R / JA11 / Air Link、SnowSky RETRO NANO / Melody、TRN Black Pearl、TANCHJIM SPACE II、Fosi Audio DS3、JCally JM12、Kiwi Ears AD1 / Allegro Mini、LETSHUOER LC01、EPZ TP65 等）。
-- 离线优先设计：预设管理、本地调音及 USB 写入完全无需联网。
+- 5–32 频段参量均衡器 (PEQ) 工作站：支持在对数频响图上锁定 XY/Hz/dB 轴拖拽频段，精确调整频率、Q 值和增益，内置前级增益防削波保护及 48 kHz 与 384 kHz 奈奎斯特频响对比预览。
+- 8,850+ AutoEQ 耳机模型与目标仿真：在“我的”分页中快速切换最近连接耳机与已启用配置对应的耳机型号，对比声学曲线并将目标耳机音色直接应用至 EQ 写入硬件。
+- Sound Studio 快捷微调：支持 Tone Tilt（低频、人声、空气感）三段音色微调、强度混合滑块以及响度匹配即时 A/B 对比。
+- USB-C DAC/耳放硬件写入：通过 USB HID 将多频段 PEQ 参数直接写入 29 款支持设备（包括 MOONDROP Position / Dawn Pro 2、CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R / JA11 / Air Link、SnowSky RETRO NANO / Melody、TRN Black Pearl、TANCHJIM SPACE II、Fosi Audio DS3、JCally JM12、Kiwi Ears AD1 / Allegro Mini、LETSHUOER LC01、EPZ TP65 等），并提供硬件能力与限制卡片及回读校验。
+- 配置与 DAC 联动同步：选择配置即可自动切换已连接耳机并恢复保存的 DAC 播放设置（输出模式、数字滤波、增益、DRE、声道平衡）；在 DAC 页面修改后可将更改覆盖原配置或另存为新配置。
+- 多格式导出与离线优先：支持导出 Equalizer APO (.txt)、PipeWire / EasyEffects (.json) 和归一化 RBJ 二阶滤波系数 (SOS)；“我的”耳机列表、本地预设与 USB 调音完全支持离线使用。
 - 支持英语、波兰语和简体中文界面。
 
 隐私与开源：

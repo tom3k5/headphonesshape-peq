@@ -170,6 +170,7 @@ import kotlinx.coroutines.launch
 
 /** What the Library asks of the app shell (sheets, snackbar, service screen). */
 interface LibraryActions {
+    fun choose(p: Profile)
     fun edit(id: String)
     fun newProfile()
     fun syncAll()
@@ -179,6 +180,8 @@ interface LibraryActions {
     fun restoreSent(p: Profile): Boolean
     /** SAVE: the profile's EQ as it is now becomes its SAVED version. True when it changed something (UNDO is offered). */
     fun overwriteSent(p: Profile): Boolean
+    /** SAVE pill tap: prompts to overwrite or save with a new name when edited, or delegates to [overwriteSent] when clean. */
+    fun saveEdited(p: Profile)
     fun delete(p: Profile)
     fun service()
     fun licences()
@@ -459,14 +462,14 @@ fun LibraryScreen(
                             }
                             val leftActions = remember(p.id, actions) {
                                 listOf(
-                                    RowAction(R.string.library_action_save, "overwrite_sent", MaterialIcons.Outlined.Save, R.string.library_action_save_description) { actions.overwriteSent(pNow.value) },
+                                    RowAction(R.string.library_action_save, "overwrite_sent", MaterialIcons.Outlined.Save, R.string.library_action_save_description) { actions.saveEdited(pNow.value) },
                                     RowAction(R.string.library_action_restore, "restore_sent", MaterialIcons.Outlined.Restore, R.string.library_action_restore_description) { actions.restoreSent(pNow.value) },
                                 )
                             }
                             val onMoveUp = remember(model, p.id, i) { if (i > 0) ({ model.moveActive(p.id, i - 1) }) else null }
                             val onMoveDown = remember(model, p.id, i, active.lastIndex) { if (i < active.lastIndex) ({ model.moveActive(p.id, i + 1) }) else null }
                             val onOpen = remember(p.id) { { side: Side -> if (side != Side.NONE) { openId = p.id; openSide = side } else if (openId == p.id) openId = null } }
-                            val onTap = remember<() -> Unit>(sender, model, p.id) { { sender.leaveAb { model.choose(p.id, reloadSaved = true) } } }
+                            val onTap = remember<() -> Unit>(actions, p.id) { { actions.choose(pNow.value) } }
                             val fullAction = remember(actions, p.id, p.name) { { actions.archive(pNow.value) } }
                             val leftFull = remember(actions, p.id) { { actions.overwriteSent(pNow.value) } }
                             SwipeRow(
@@ -559,7 +562,7 @@ fun LibraryScreen(
                                         )
                                     }
                                     val onOpen = remember(p.id) { { side: Side -> if (side != Side.NONE) { openId = p.id; openSide = side } else if (openId == p.id) openId = null } }
-                                    val onTap = remember<() -> Unit>(sender, model, p.id) { { sender.leaveAb { model.choose(p.id, reloadSaved = true) } } }
+                                    val onTap = remember<() -> Unit>(actions, p.id) { { actions.choose(pNow.value) } }
                                     val fullAction = remember(actions, p.id) { { actions.restore(pNow.value) } }
                                     SwipeRow(
                                         modifier = Modifier.layoutId(i),

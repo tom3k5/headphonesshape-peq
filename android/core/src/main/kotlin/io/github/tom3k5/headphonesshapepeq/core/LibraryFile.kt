@@ -1,5 +1,7 @@
 package io.github.tom3k5.headphonesshapepeq.core
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -9,9 +11,15 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 
-/** The SAVED version of a profile in a library file: its bands and preamp, as the Library row draws them. */
+/** The SAVED version of a profile in a library file: its bands, preamp, linked headphones and DAC settings. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class LibrarySaved(val bands: List<Band>, val preampDb: Double? = null)
+data class LibrarySaved(
+    val bands: List<Band>,
+    val preampDb: Double? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val headphone: ProfileHeadphone? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
+)
 
 /** One profile of a library file: the profile itself (the working copy) and its SAVED version ([saved] null = the file has none, the working copy stands in). */
 data class LibraryEntry(val profile: Profile, val saved: LibrarySaved? = null)
@@ -67,7 +75,7 @@ object LibraryFile {
     private fun document(entries: List<LibraryEntry>, app: String, exportedAt: Long): JsonObject {
         val profiles = entries.map { e ->
             val p = writer.encodeToJsonElement(Profile.serializer(), e.profile).jsonObject
-            val saved = e.saved ?: LibrarySaved(e.profile.bands, e.profile.preampDb)
+            val saved = e.saved ?: LibrarySaved(e.profile.bands, e.profile.preampDb, e.profile.headphone, e.profile.dacSettings)
             // Profile leaves "archived" out when false (the profile files keep their old bytes); the library file always says it
             JsonObject(p + mapOf("archived" to JsonPrimitive(e.profile.archived), "saved" to writer.encodeToJsonElement(LibrarySaved.serializer(), saved)))
         }

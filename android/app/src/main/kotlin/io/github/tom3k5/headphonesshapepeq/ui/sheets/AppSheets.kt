@@ -77,6 +77,7 @@ import io.github.tom3k5.headphonesshapepeq.core.ApoText
 import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.EqExport
 import io.github.tom3k5.headphonesshapepeq.core.ExportFormat
+import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.core.Proven
 import io.github.tom3k5.headphonesshapepeq.core.DacImport
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
@@ -397,6 +398,8 @@ fun NewProfileSheet(
     device: DeviceController,
     editor: DacEditor,
     onDone: () -> Unit,
+    connectedHeadphone: ProfileHeadphone? = null,
+    currentDacSettings: Map<String, Int> = emptyMap(),
     onRestoreBackup: () -> Unit = {},
     onAutoEq: () -> Unit = {},
     pickedFile: Uri? = null,
@@ -412,7 +415,7 @@ fun NewProfileSheet(
         val uri = pickedFile ?: return@LaunchedEffect
         val incoming = withContext(Dispatchers.IO) { ImportFile.fromUri(context.contentResolver, uri) }
         onFileRead()
-        if (incoming.eq != null && ImportFile.create(model, incoming)) onDone()
+        if (incoming.eq != null && ImportFile.create(model, incoming, headphone = connectedHeadphone, dacSettings = currentDacSettings)) onDone()
         else {
             fileMessage = incoming.error ?: model.notice?.text
             model.notice = null
@@ -449,7 +452,7 @@ fun NewProfileSheet(
         }
         SheetTitle(stringResource(R.string.new_title))
         Option(stringResource(R.string.new_flat), stringResource(R.string.new_flat_detail), true, "new_empty") {
-            model.create(listOf(model.flatBand()), null)
+            model.create(listOf(model.flatBand()), null, headphone = connectedHeadphone, dacSettings = currentDacSettings)
             onDone()
         }
         // Nothing left after the fit (every line unreadable, or every filter one this DAC does not take): PASTE says why and stays off, as OPEN FILE and a
@@ -471,7 +474,7 @@ fun NewProfileSheet(
         ) {
             if (shown != generation || target != model.importTarget) return@Option
             val (eq, _) = c ?: return@Option
-            model.create(eq.bands, eq.preampDb)
+            model.create(eq.bands, eq.preampDb, headphone = connectedHeadphone, dacSettings = currentDacSettings)
             onDone()
         }
         Option(
@@ -981,4 +984,84 @@ fun SaveProfileDialog(
         modifier = Modifier.testTag("save_profile_dialog"),
     )
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
+
+/**
+ * Prompted when saving an edited library profile from EQ or PROFILES: lets the user overwrite the
+ * existing profile or save the working EQ + headphone + DAC settings as a new named profile.
+ */
+@Composable
+fun SaveChangesDialog(
+    profileName: String,
+    suggestedNewName: String,
+    editedParts: AppModel.EditedParts,
+    onDismiss: () -> Unit,
+    onOverwrite: () -> Unit,
+    onSaveAsNew: (String) -> Unit,
+) {
+    val c = pal
+    var text by remember(suggestedNewName) {
+        mutableStateOf(TextFieldValue(suggestedNewName, TextRange(0, suggestedNewName.length)))
+    }
+    val parts = listOfNotNull(
+        if (editedParts.eq) stringResource(R.string.save_changes_part_eq) else null,
+        if (editedParts.headphone) stringResource(R.string.save_changes_part_headphones) else null,
+        if (editedParts.dacSettings) stringResource(R.string.save_changes_part_dac) else null,
+    )
+    val commitAsNew = {
+        val chosen = text.text.trim().take(AppModel.NAME_MAX).ifEmpty { suggestedNewName }
+        onSaveAsNew(chosen)
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(Radii.L),
+        containerColor = c.surface2,
+        titleContentColor = c.text,
+        textContentColor = c.textDim,
+        title = {
+            Text(stringResource(R.string.save_changes_title), style = Type.rowName, color = c.text)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (parts.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.save_changes_summary, parts.joinToString(" · ")),
+                        style = Type.small,
+                        color = c.accent,
+                    )
+                }
+                AppButton(
+                    stringResource(R.string.save_changes_overwrite, profileName),
+                    onClick = onOverwrite,
+                    modifier = Modifier.fillMaxWidth().testTag("save_changes_overwrite"),
+                    primary = true,
+                )
+                Text(stringResource(R.string.save_changes_new_hint), style = MaterialTheme.typography.bodySmall, color = c.textDim)
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { next ->
+                        text = if (next.text.length <= AppModel.NAME_MAX) next
+                        else next.copy(text = next.text.take(AppModel.NAME_MAX))
+                    },
+                    label = { Text(stringResource(R.string.tune_save_name_label)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { commitAsNew() }),
+                    shape = FIELD,
+                    modifier = Modifier.fillMaxWidth().testTag("save_changes_name_input"),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = commitAsNew, modifier = Modifier.testTag("save_changes_as_new")) {
+                Text(stringResource(R.string.save_changes_save_as_new), style = Type.segment, color = c.accent)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.testTag("save_changes_cancel")) {
+                Text(stringResource(R.string.action_cancel), style = Type.segment, color = c.textDim)
+            }
+        },
+        modifier = Modifier.testTag("save_changes_dialog"),
+    )
 }

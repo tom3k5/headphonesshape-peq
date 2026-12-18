@@ -1,6 +1,9 @@
 package io.github.tom3k5.headphonesshapepeq.model
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.content.edit
 import io.github.tom3k5.headphonesshapepeq.BuildConfig
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
@@ -13,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -51,6 +55,15 @@ object AutoEqRepository {
     private val simulatedModelCache = ConcurrentHashMap<String, Any>()
     private val morphPctCache = ConcurrentHashMap<String, Int>()
     private val nullHeadphone = Any()
+
+    @Volatile
+    private var recentHeadphonesCache: List<AutoEqCatalog.Entry>? = null
+
+    /** Increments whenever the MRU recent headphones list changes so Compose consumers can re-read. */
+    var recentVersion by mutableIntStateOf(0)
+        private set
+
+    fun cachedIndexEntries(): List<AutoEqCatalog.Entry> = memoryEntries.orEmpty()
 
     @Volatile
     private var prefsWarmed = false
@@ -288,35 +301,63 @@ object AutoEqRepository {
     private const val PREFS_NAME = "autoeq_dac_headphones"
     private const val KEY_PREFIX = "dac:"
     private const val LAST_HEADPHONE_KEY = "last_connected_headphone"
+    private const val RECENT_HEADPHONES_KEY = "recent_headphones"
+    private const val MAX_RECENT_HEADPHONES = 12
     private const val CLEARED_SENTINEL = "__cleared__"
     private const val TARGET_PREFIX = "target:"
     private const val SIM_MODEL_PREFIX = "sim_model:"
     private const val MORPH_PREFIX = "morph:"
 
-    private fun entryToJson(entry: AutoEqCatalog.Entry): String = JSONObject().apply {
+    private fun entryToJsonObj(entry: AutoEqCatalog.Entry): JSONObject = JSONObject().apply {
         put("name", entry.name)
         put("source", entry.source)
         put("rig", entry.rig ?: "")
         put("formFactor", entry.formFactor ?: "")
         put("relativeDir", entry.relativeDir)
-    }.toString()
+    }
+
+    private fun entryToJson(entry: AutoEqCatalog.Entry): String = entryToJsonObj(entry).toString()
+
+    private fun parseHeadphoneObj(o: JSONObject): AutoEqCatalog.Entry? {
+        val name = o.optString("name")
+        val source = o.optString("source")
+        val rel = o.optString("relativeDir")
+        return if (name.isBlank() || source.isBlank() || rel.isBlank()) null
+        else AutoEqCatalog.Entry(
+            name = name,
+            source = source,
+            rig = o.optString("rig").ifBlank { null },
+            formFactor = o.optString("formFactor").ifBlank { null },
+            relativeDir = rel,
+        )
+    }
 
     private fun parseHeadphone(raw: String): AutoEqCatalog.Entry? {
         if (raw == CLEARED_SENTINEL) return null
+        return runCatching { parseHeadphoneObj(JSONObject(raw)) }.getOrNull()
+    }
+
+    private fun parseRecentList(raw: String?): List<AutoEqCatalog.Entry> {
+        if (raw.isNullOrBlank()) return emptyList()
         return runCatching {
-            val o = JSONObject(raw)
-            val name = o.optString("name")
-            val source = o.optString("source")
-            val rel = o.optString("relativeDir")
-            if (name.isBlank() || source.isBlank() || rel.isBlank()) null
-            else AutoEqCatalog.Entry(
-                name = name,
-                source = source,
-                rig = o.optString("rig").ifBlank { null },
-                formFactor = o.optString("formFactor").ifBlank { null },
-                relativeDir = rel,
-            )
-        }.getOrNull()
+            val arr = JSONArray(raw)
+            buildList(arr.length()) {
+                val seen = HashSet<String>()
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val entry = parseHeadphoneObj(obj) ?: continue
+                    if (seen.add(entry.relativeDir)) add(entry)
+                }
+            }.take(MAX_RECENT_HEADPHONES)
+        }.getOrDefault(emptyList())
+    }
+
+    private fun encodeRecentList(entries: List<AutoEqCatalog.Entry>): String {
+        val arr = JSONArray()
+        for (entry in entries.take(MAX_RECENT_HEADPHONES)) {
+            arr.put(entryToJsonObj(entry))
+        }
+        return arr.toString()
     }
 
     fun warmPrefs(context: Context) {
@@ -327,6 +368,7 @@ object AutoEqRepository {
             val snapshot = prefs.all
             val lastHeadphone = (snapshot[LAST_HEADPHONE_KEY] as? String)?.let(::parseHeadphone)
             if (lastHeadphone != null) headphoneCache.putIfAbsent(LAST_HEADPHONE_KEY, lastHeadphone)
+            val dacEntries = ArrayList<AutoEqCatalog.Entry>()
             for ((key, value) in snapshot) {
                 if (key.startsWith(MORPH_PREFIX)) {
                     val v = (value as? Number)?.toInt() ?: (value as? String)?.toIntOrNull()
@@ -337,7 +379,9 @@ object AutoEqRepository {
                 when {
                     key.startsWith(KEY_PREFIX) -> {
                         val dacKey = key.removePrefix(KEY_PREFIX)
-                        headphoneCache.putIfAbsent(dacKey, parseHeadphone(raw) ?: nullHeadphone)
+                        val parsed = parseHeadphone(raw)
+                        if (parsed != null) dacEntries += parsed
+                        headphoneCache.putIfAbsent(dacKey, parsed ?: nullHeadphone)
                     }
                     key.startsWith(TARGET_PREFIX) -> {
                         targetIdCache.putIfAbsent(key.removePrefix(TARGET_PREFIX), raw)
@@ -348,8 +392,24 @@ object AutoEqRepository {
                     }
                 }
             }
+            if (recentHeadphonesCache == null) {
+                val storedRecent = parseRecentList(snapshot[RECENT_HEADPHONES_KEY] as? String)
+                recentHeadphonesCache = if (storedRecent.isNotEmpty()) {
+                    storedRecent
+                } else {
+                    (listOfNotNull(lastHeadphone) + dacEntries)
+                        .distinctBy { it.relativeDir }
+                        .take(MAX_RECENT_HEADPHONES)
+                }
+            }
             prefsWarmed = true
         }
+    }
+
+    fun getRecentHeadphones(context: Context): List<AutoEqCatalog.Entry> {
+        recentHeadphonesCache?.let { return it }
+        warmPrefs(context)
+        return recentHeadphonesCache ?: emptyList()
     }
 
     fun getConnectedHeadphone(context: Context, dacKey: String): AutoEqCatalog.Entry? {
@@ -390,11 +450,17 @@ object AutoEqRepository {
             }
             val json = entryToJson(entry)
             headphoneCache[LAST_HEADPHONE_KEY] = entry
+            val existingRecent = recentHeadphonesCache ?: parseRecentList(prefs.getString(RECENT_HEADPHONES_KEY, null))
+            val updatedRecent = (listOf(entry) + existingRecent.filterNot { it.relativeDir == entry.relativeDir })
+                .take(MAX_RECENT_HEADPHONES)
+            recentHeadphonesCache = updatedRecent
             prefs.edit {
                 putString("$KEY_PREFIX$dacKey", json)
                     .putString(LAST_HEADPHONE_KEY, json)
+                    .putString(RECENT_HEADPHONES_KEY, encodeRecentList(updatedRecent))
             }
         }
+        recentVersion++
     }
 
     fun getSelectedTargetId(context: Context, dacKey: String): String {

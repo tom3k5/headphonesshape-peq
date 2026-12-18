@@ -155,6 +155,7 @@ internal fun DacScreen(
     fallbackDacName: String = device.protocol.caps.name,
     flatSending: Boolean = false,
     onResetEqToFlat: () -> Unit = {},
+    onSettingCommitted: (String, Int) -> Unit = { _, _ -> },
 ) {
     val context = LocalContext.current
     val target = device.dacTarget
@@ -248,8 +249,11 @@ internal fun DacScreen(
             // the DAC left the bus with this write and the page went with it: back to it once the DAC is back and read
             if (s.reconnectsAfterWrite && (outcome == SettingWriteOutcome.Verified || outcome is SettingWriteOutcome.Mismatch)) onBack()
             when (outcome) {
-                SettingWriteOutcome.Verified -> Unit
-                is SettingWriteOutcome.Mismatch -> onNotSent(UiText.res(R.string.dac_not_set_reads, UiText.Core(s.label), format(context, s, outcome.read)))
+                SettingWriteOutcome.Verified -> onSettingCommitted(s.id, v)
+                is SettingWriteOutcome.Mismatch -> {
+                    onSettingCommitted(s.id, outcome.read)
+                    onNotSent(UiText.res(R.string.dac_not_set_reads, UiText.Core(s.label), format(context, s, outcome.read)))
+                }
                 SettingWriteOutcome.NoReply -> onNotSent(UiText.res(R.string.dac_not_set_no_reply, name))
                 SettingWriteOutcome.NotQuiet -> onNotSent(UiText.res(if (device.alarmVolumeFixed) R.string.dac_not_set_not_quiet_no_alarm else R.string.dac_not_set_not_quiet, UiText.Core(s.label)))
                 null -> onNotSent(UiText.res(R.string.dac_not_set_busy, name))
@@ -257,7 +261,10 @@ internal fun DacScreen(
         }
     }
     fun pick(s: DacSetting, v: Int) {
-        if (preview) local[s.id] = v
+        if (preview) {
+            local[s.id] = v
+            onSettingCommitted(s.id, v)
+        }
         else if (v != valueOf(s.id) || (s.id !in sending && edits.noReply[s.id]?.let { it === device.settingValues[s.id] } == true)) send(s, v)
     }
     // The scroll area starts under the status bar (rows never draw behind the clock) and ends above the footer strip; a new DAC starts at the top.
@@ -409,7 +416,7 @@ internal fun DacScreen(
                     },
                     onMove = { v -> if (preview) local[s.id] = v else pending[s.id] = v },
                     // let go on the value the DAC holds: still through the queue, so a write of this row that waits is replaced (the controller sends nothing for it)
-                    onCommit = { v -> if (!preview) send(s, v) },
+                    onCommit = { v -> if (preview) onSettingCommitted(s.id, v) else send(s, v) },
                     // a drag the system took away (no lift) sends nothing: the control goes back to the write still waiting for this row, else to what the DAC holds
                     onCancel = { if (!preview) { pending.remove(s.id); sending[s.id]?.let { pending[s.id] = it.second } } },
                     onPick = { v -> pick(s, v) },
@@ -452,7 +459,10 @@ internal fun DacScreen(
             ChoiceSheet(
                 CoreText.translate(context, s.label), s.options.map { CoreText.translate(context, it) }, current,
                 onPick = { i ->
-                    if (preview) local[s.id] = i
+                    if (preview) {
+                        local[s.id] = i
+                        onSettingCommitted(s.id, i)
+                    }
                     else if (device.tapToConnect) { choosing = null; device.connect() }
                     else if (s.writeEnabled && device.link == Link.CONNECTED) pick(s, i)
                     else if (i != current) onNotSent(blocked(s.label))

@@ -35,6 +35,34 @@ data class Band(
     val enabled: Boolean = true,
 )
 
+/** AutoEQ headphone measurement linked to a library profile so selecting the profile also selects the headphones on the DAC tab. */
+@Serializable
+data class ProfileHeadphone(
+    val name: String,
+    val source: String,
+    val rig: String? = null,
+    val formFactor: String? = null,
+    val relativeDir: String,
+) {
+    fun toEntry(): AutoEqCatalog.Entry = AutoEqCatalog.Entry(
+        name = name,
+        source = source,
+        rig = rig,
+        formFactor = formFactor,
+        relativeDir = relativeDir,
+    )
+
+    companion object {
+        fun fromEntry(entry: AutoEqCatalog.Entry): ProfileHeadphone = ProfileHeadphone(
+            name = entry.name,
+            source = entry.source,
+            rig = entry.rig,
+            formFactor = entry.formFactor,
+            relativeDir = entry.relativeDir,
+        )
+    }
+}
+
 /**
  * A named profile in the library. [preampDb] = null means auto (see [Preamp.auto]).
  * Times are epoch milliseconds. [archived] is written only when true, so an active profile's file keeps
@@ -52,6 +80,8 @@ data class Profile(
     val createdAt: Long,
     val updatedAt: Long,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val archived: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val headphone: ProfileHeadphone? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
 ) {
     /** The preamp that goes with this profile: the stored value, or the auto value when none is stored. AUTO draws the shelves in [form], the one the DAC plays ([ShelfForm]). */
     fun effectivePreampDb(form: ShelfForm): Double = preampDb ?: Preamp.auto(bands, form).toDouble()

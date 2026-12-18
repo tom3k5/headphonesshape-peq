@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.tom3k5.headphonesshapepeq.core.ExportFormat
 import io.github.tom3k5.headphonesshapepeq.core.Profile
+import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.DacEditor
@@ -120,6 +121,7 @@ import io.github.tom3k5.headphonesshapepeq.ui.sheets.FactoryResetSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.HeadphonePickerSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.NewProfileSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.ReportSheet
+import io.github.tom3k5.headphonesshapepeq.ui.sheets.SaveChangesDialog
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.SaveProfileDialog
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.SendFailureSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.Sheet
@@ -232,6 +234,7 @@ fun HeadphonesShapeApp(
         val scope = rememberCoroutineScope()
         var showOnboarding by remember { mutableStateOf(!prefs.getBoolean("onboarded_v1", false) && sheetRequest == null) }
         var saveDraftPrompt by remember { mutableStateOf<Profile?>(null) }
+        var saveChangesPrompt by remember { mutableStateOf<Profile?>(null) }
         var pendingTargetName by remember { mutableStateOf<String?>(null) }
         var pendingTargetCustomName by remember { mutableStateOf(false) }
         LaunchedEffect(model.currentId) {
@@ -308,9 +311,12 @@ fun HeadphonesShapeApp(
             snapshotFlow { logicalPage(pager.settledPage) }.drop(1).collect { if (haptics.segArmed()) haptics.segEnd() }
         }
         // The DAC Settings page reads the DAC when it settles with a DAC connected, and again after a (re)connect while it is open.
+        // Also ensure settings are read once on connect so profile creation/saving captures playback DAC settings even before visiting DAC.
         val onDacPage = logicalPage(pager.settledPage) == Page.DAC
         LaunchedEffect(onDacPage, device.link, device.connectReads) {
-            if (onDacPage && device.dacTarget != null && !device.dacIsPreview && device.link == Link.CONNECTED) device.readSettings()
+            if (device.dacTarget != null && !device.dacIsPreview && device.link == Link.CONNECTED && (onDacPage || !device.settingsRead)) {
+                device.readSettings()
+            }
         }
         // Swipes have no page-button callback: restore as soon as the pager targets any page but EQ (Library, and the DAC page: no DAC setting is written
         // while B plays, since a setting write that ends with a flash save could store B).
@@ -366,6 +372,42 @@ fun HeadphonesShapeApp(
             is AppModel.SentChange.Changed -> { undoable(done, onUndo = r.undo, onGone = {}); true }
         }
 
+        fun syncHeadphoneFromProfile(p: Profile) {
+            val direct = p.headphone?.toEntry()
+            if (direct != null) {
+                AutoEqRepository.setConnectedHeadphone(appContext, dacKey, direct)
+                connectedHeadphone = direct
+                pendingTargetName = null
+                pendingTargetCustomName = false
+                return
+            }
+            if (p.subtitle.isBlank()) return
+            val cached = AutoEqCatalog.matchProfileSubtitle(AutoEqRepository.cachedIndexEntries(), p.subtitle)
+            if (cached != null) {
+                AutoEqRepository.setConnectedHeadphone(appContext, dacKey, cached)
+                connectedHeadphone = cached
+                pendingTargetName = null
+                pendingTargetCustomName = false
+                return
+            }
+            scope.launch {
+                val entries = AutoEqRepository.loadIndex(appContext).getOrNull()?.entries ?: return@launch
+                if (model.currentId != p.id) return@launch
+                val matched = AutoEqCatalog.matchProfileSubtitle(entries, p.subtitle) ?: return@launch
+                AutoEqRepository.setConnectedHeadphone(appContext, dacKey, matched)
+                connectedHeadphone = matched
+                pendingTargetName = null
+                pendingTargetCustomName = false
+            }
+        }
+
+        fun applyProfileToDac(p: Profile) {
+            syncHeadphoneFromProfile(p)
+            if (p.dacSettings.isNotEmpty()) {
+                device.applyProfileSettings(p.dacSettings)
+            }
+        }
+
         // What an import from a file did (the one-line report): shown once, in its own coroutine so that clearing the
         // notice does not cancel the snackbar.
         val notice = model.notice
@@ -389,6 +431,12 @@ fun HeadphonesShapeApp(
         }
         val libraryActions = remember(model) {
             object : LibraryActions {
+                override fun choose(p: Profile) {
+                    sender.leaveAb {
+                        model.choose(p.id, reloadSaved = true)
+                        model.byId(p.id)?.let(::applyProfileToDac)
+                    }
+                }
                 override fun edit(id: String) { sender.leaveAb { sheet = Sheet.Edit(id) } }
                 override fun newProfile() { sender.leaveAb { sheet = Sheet.New } }
                 override fun syncAll() {
@@ -401,8 +449,18 @@ fun HeadphonesShapeApp(
                     undoable(UiText.res(R.string.library_archived, p.name), onUndo = { model.setArchived(p.id, false) }, onGone = {})
                 }
                 override fun restore(p: Profile) { model.setArchived(p.id, false) }
-                override fun restoreSent(p: Profile): Boolean = sentChange(model.restoreSent(p.id), UiText.res(R.string.library_restored_to_saved))
+                override fun restoreSent(p: Profile): Boolean {
+                    val changed = sentChange(model.restoreSent(p.id), UiText.res(R.string.library_restored_to_saved))
+                    if (changed && p.id == model.currentId) {
+                        model.byId(p.id)?.let(::applyProfileToDac)
+                    }
+                    return changed
+                }
                 override fun overwriteSent(p: Profile): Boolean = sentChange(model.overwriteSent(p.id), UiText.res(R.string.library_saved))
+                override fun saveEdited(p: Profile) {
+                    if (model.canRevertToSent(p)) saveChangesPrompt = p
+                    else overwriteSent(p)
+                }
                 override fun delete(p: Profile) {
                     model.delete(p.id)
                 }
@@ -430,13 +488,20 @@ fun HeadphonesShapeApp(
                         val directName = pendingTargetName?.takeIf { pendingTargetCustomName && it.isNotBlank() }
                         if (directName != null) {
                             val sub = suggestedProfileSubtitle(connectedHeadphone, simulatedModel, selectedTargetId)
-                            val saved = model.saveDraftToLibrary(directName, subtitle = sub)
+                            val saved = model.saveDraftToLibrary(
+                                name = directName,
+                                subtitle = sub,
+                                headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                                dacSettings = device.currentPlaybackSettings(),
+                            )
                             pendingTargetName = null
                             pendingTargetCustomName = false
                             if (saved != null) toast(UiText.res(R.string.tune_saved_to_library, saved.name))
                         } else {
                             saveDraftPrompt = p
                         }
+                    } else if (model.canRevertToSent(p)) {
+                        saveChangesPrompt = p
                     } else {
                         sentChange(model.overwriteSent(p.id), UiText.res(R.string.library_saved))
                     }
@@ -491,6 +556,15 @@ fun HeadphonesShapeApp(
                                     sender.sendFlat { outcome ->
                                         if (outcome.verified) toast(UiText.res(R.string.dac_flat_eq_done, device.protocol.caps.name))
                                         else toast(outcome.reason ?: UiText.res(R.string.send_reason_unknown))
+                                    }
+                                },
+                                onSettingCommitted = { id, value ->
+                                    if (model.currentId != null) {
+                                        model.updateCurrentDacSetting(
+                                            settingId = id,
+                                            value = value,
+                                            baselineSettings = device.currentPlaybackSettings(),
+                                        )
                                     }
                                 },
                             )
@@ -623,7 +697,14 @@ fun HeadphonesShapeApp(
 
         if (incoming != null) IncomingDialog(model, incoming) { import ->
             onIncomingDone()
-            if (import) sender.leaveAb { ImportFile.create(model, incoming) }
+            if (import) sender.leaveAb {
+                ImportFile.create(
+                    model,
+                    incoming,
+                    headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                    dacSettings = device.currentPlaybackSettings(),
+                )
+            }
         }
 
         if (showOnboarding) {
@@ -652,10 +733,34 @@ fun HeadphonesShapeApp(
                 headphoneSubtitle = subtitle,
                 onDismiss = { saveDraftPrompt = null },
                 onSave = { chosenName ->
-                    val saved = model.saveDraftToLibrary(chosenName, subtitle = subtitle)
+                    val saved = model.saveDraftToLibrary(
+                        name = chosenName,
+                        subtitle = subtitle,
+                        headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                        dacSettings = device.currentPlaybackSettings(),
+                    )
                     saveDraftPrompt = null
                     pendingTargetName = null
                     pendingTargetCustomName = false
+                    if (saved != null) toast(UiText.res(R.string.tune_saved_to_library, saved.name))
+                },
+            )
+        }
+
+        saveChangesPrompt?.let { edited ->
+            val live = model.byId(edited.id) ?: edited
+            SaveChangesDialog(
+                profileName = live.name,
+                suggestedNewName = model.suggestedCopyName(live.name),
+                editedParts = model.editedParts(live),
+                onDismiss = { saveChangesPrompt = null },
+                onOverwrite = {
+                    saveChangesPrompt = null
+                    sentChange(model.overwriteSent(live.id), UiText.res(R.string.library_saved))
+                },
+                onSaveAsNew = { chosenName ->
+                    saveChangesPrompt = null
+                    val saved = model.saveChangesAsNew(live.id, chosenName)
                     if (saved != null) toast(UiText.res(R.string.tune_saved_to_library, saved.name))
                 },
             )
@@ -666,6 +771,8 @@ fun HeadphonesShapeApp(
             is Sheet.Edit -> EditSheet(model, s.id, close, onSaveExport)
             Sheet.New -> NewProfileSheet(
                 model, device, editor, close,
+                connectedHeadphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                currentDacSettings = device.currentPlaybackSettings(),
                 onRestoreBackup = { close(); onRestoreBackup() },
                 onAutoEq = { sheet = Sheet.AutoEq(forTune = false) },
                 pickedFile = pickedFile,
@@ -678,6 +785,7 @@ fun HeadphonesShapeApp(
                 initialTargetId = selectedTargetId,
                 initialSimulatedModel = simulatedModel,
                 forTune = s.forTune,
+                currentDacSettings = device.currentPlaybackSettings(),
                 onTargetSelected = { targetId ->
                     AutoEqRepository.setSelectedTargetId(appContext, dacKey, targetId)
                     selectedTargetId = targetId
@@ -685,6 +793,12 @@ fun HeadphonesShapeApp(
                 onSimulatedModelSelected = { entry ->
                     AutoEqRepository.setSimulatedModel(appContext, dacKey, entry)
                     simulatedModel = entry
+                },
+                onImportedProfileHeadphone = { entry ->
+                    AutoEqRepository.setConnectedHeadphone(appContext, dacKey, entry)
+                    connectedHeadphone = entry
+                    pendingTargetName = null
+                    pendingTargetCustomName = false
                 },
                 onApplyToTune = if (s.forTune) { fittedBands, fittedPreamp, chosenName, userEditedName ->
                     AutoEqRepository.setMorphPct(appContext, dacKey, 100)
@@ -696,6 +810,7 @@ fun HeadphonesShapeApp(
                 onDone = close,
             )
             Sheet.Headphones -> HeadphonePickerSheet(
+                model = model,
                 dacName = model.importTarget.caps.name,
                 current = connectedHeadphone,
                 onSelect = { entry ->
@@ -703,6 +818,9 @@ fun HeadphonesShapeApp(
                     connectedHeadphone = entry
                     pendingTargetName = null
                     pendingTargetCustomName = false
+                    if (model.currentId != null) {
+                        model.updateCurrentHeadphone(entry?.let(ProfileHeadphone::fromEntry))
+                    }
                     close()
                 },
                 onDone = close,

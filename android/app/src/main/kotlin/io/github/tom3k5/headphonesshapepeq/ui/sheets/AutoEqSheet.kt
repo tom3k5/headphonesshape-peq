@@ -62,6 +62,7 @@ import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqTargets
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
+import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.Importer
@@ -83,7 +84,67 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val SOURCES = listOf(null to "ALL", "oratory1990" to "oratory1990", "crinacle" to "crinacle", "Super Review" to "Super Review", "HypetheSonics" to "HypetheSonics", "Rtings" to "Rtings")
+private const val FILTER_MY = "__my__"
+
+private val SOURCES = listOf(
+    FILTER_MY to "MY",
+    null to "ALL",
+    "oratory1990" to "oratory1990",
+    "crinacle" to "crinacle",
+    "Super Review" to "Super Review",
+    "HypetheSonics" to "HypetheSonics",
+    "Rtings" to "Rtings",
+)
+
+private data class MyHeadphoneItem(
+    val entry: AutoEqCatalog.Entry,
+    val note: String,
+)
+
+@Composable
+private fun rememberMyHeadphoneItems(
+    model: AppModel,
+    indexEntries: List<AutoEqCatalog.Entry>,
+): List<MyHeadphoneItem> {
+    val context = LocalContext.current
+    val recentLabel = stringResource(R.string.autoeq_my_recent)
+    val recentVersion = AutoEqRepository.recentVersion
+    val activeProfiles = model.active.toList()
+    val recent = remember(recentVersion) { AutoEqRepository.getRecentHeadphones(context) }
+    val resolvedProfilePairs = remember(activeProfiles, indexEntries) {
+        activeProfiles.mapNotNull { p ->
+            val entry = p.headphone?.toEntry()
+                ?: AutoEqCatalog.matchProfileSubtitle(indexEntries, p.subtitle)
+                ?: return@mapNotNull null
+            p.name to entry
+        }
+    }
+    val profilesByDir = remember(resolvedProfilePairs) {
+        resolvedProfilePairs.groupBy({ it.second.relativeDir }, { it.first })
+    }
+    val profileFormat = stringResource(R.string.autoeq_my_profile, "__PROFILE__")
+    return remember(recent, resolvedProfilePairs, profilesByDir, recentLabel, profileFormat) {
+        val seen = HashSet<String>()
+        val out = ArrayList<MyHeadphoneItem>()
+        fun profileNote(dir: String): String? {
+            val names = profilesByDir[dir].orEmpty()
+            if (names.isEmpty()) return null
+            val summary = if (names.size == 1) names[0] else "${names[0]} (+${names.size - 1})"
+            return profileFormat.replace("__PROFILE__", summary)
+        }
+        for (entry in recent) {
+            if (!seen.add(entry.relativeDir)) continue
+            val note = listOfNotNull(recentLabel, profileNote(entry.relativeDir)).joinToString(" · ")
+            out += MyHeadphoneItem(entry, note)
+        }
+        for ((_, entry) in resolvedProfilePairs) {
+            if (!seen.add(entry.relativeDir)) continue
+            val note = profileNote(entry.relativeDir).orEmpty()
+            out += MyHeadphoneItem(entry, note)
+        }
+        out
+    }
+}
 
 private class AutoEqIndexState {
     var entries by mutableStateOf<List<AutoEqCatalog.Entry>>(emptyList())
@@ -124,6 +185,7 @@ private fun rememberAutoEqIndexState(skipLoad: Boolean = false): AutoEqIndexStat
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun HeadphonePickerSheet(
+    model: AppModel,
     dacName: String,
     current: AutoEqCatalog.Entry?,
     onSelect: (AutoEqCatalog.Entry?) -> Unit,
@@ -134,6 +196,7 @@ fun HeadphonePickerSheet(
     val scope = rememberCoroutineScope()
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { it != SheetValue.Hidden })
     val index = rememberAutoEqIndexState()
+    val myItems = rememberMyHeadphoneItems(model, index.entries)
 
     ModalBottomSheet(onDismissRequest = onDone, sheetState = state, dragHandle = null) {
         DoneHandle { scope.launch { state.hide() }.invokeOnCompletion { onDone() } }
@@ -166,6 +229,7 @@ fun HeadphonePickerSheet(
                 entries = index.entries,
                 loading = index.loading,
                 error = index.error,
+                myItems = myItems,
                 onRetry = { index.refresh() },
                 onPick = { entry -> onSelect(entry) },
             )
@@ -193,8 +257,10 @@ fun AutoEqSheet(
     initialTargetId: String = AutoEqTargets.DEFAULT.id,
     initialSimulatedModel: AutoEqCatalog.Entry? = null,
     forTune: Boolean = false,
+    currentDacSettings: Map<String, Int> = emptyMap(),
     onTargetSelected: (String) -> Unit = {},
     onSimulatedModelSelected: (AutoEqCatalog.Entry?) -> Unit = {},
+    onImportedProfileHeadphone: (AutoEqCatalog.Entry) -> Unit = {},
     onApplyToTune: ((bands: List<io.github.tom3k5.headphonesshapepeq.core.Band>, preampDb: Double?, profileName: String, userEditedName: Boolean) -> Unit)? = null,
     onDone: () -> Unit,
 ) {
@@ -449,10 +515,12 @@ fun AutoEqSheet(
                     } else if (forTune && initialEntry == null) {
                         Text(stringResource(R.string.autoeq_simulate_need_source), style = Type.small, color = c.textDim)
                     }
+                    val myItems = rememberMyHeadphoneItems(model, index.entries)
                     HeadphoneBrowser(
                         entries = index.entries,
                         loading = index.loading,
                         error = index.error,
+                        myItems = myItems,
                         onRetry = { index.refresh() },
                         onPick = { entry ->
                             selectedTarget = if (forTune && tuneTab == 0) {
@@ -624,7 +692,17 @@ fun AutoEqSheet(
                                         onSimulatedModelSelected(null)
                                         onTargetSelected(selectedTarget.id)
                                     }
-                                    model.create(eq.bands, eq.preampDb, name = chosenName, sub = sub, icon = "headphones", open = true)
+                                    model.create(
+                                        eq.bands,
+                                        eq.preampDb,
+                                        name = chosenName,
+                                        sub = sub,
+                                        icon = "headphones",
+                                        open = true,
+                                        headphone = ProfileHeadphone.fromEntry(currentEntry),
+                                        dacSettings = currentDacSettings,
+                                    )
+                                    onImportedProfileHeadphone(currentEntry)
                                     val n = eq.bands.size
                                     model.notice = Notice(
                                         if (report == null) UiText.plural(R.plurals.import_imported, n, n)
@@ -652,6 +730,7 @@ private fun HeadphoneBrowser(
     entries: List<AutoEqCatalog.Entry>,
     loading: Boolean,
     error: String?,
+    myItems: List<MyHeadphoneItem>,
     onRetry: () -> Unit,
     onPick: (AutoEqCatalog.Entry) -> Unit,
 ) {
@@ -659,16 +738,43 @@ private fun HeadphoneBrowser(
     val haptics = LocalHaptics.current
     val keyboard = LocalSoftwareKeyboardController.current
     var query by remember { mutableStateOf("") }
-    var sourceFilter by remember { mutableStateOf<String?>(null) }
+    var userPickedFilter by remember { mutableStateOf(false) }
+    var sourceFilter by remember { mutableStateOf<String?>(if (myItems.isNotEmpty()) FILTER_MY else null) }
+    LaunchedEffect(myItems.isNotEmpty()) {
+        if (!userPickedFilter) {
+            sourceFilter = if (myItems.isNotEmpty()) FILTER_MY else null
+        }
+    }
+    val myEntries = remember(myItems) { myItems.map { it.entry } }
+    val myNotesByDir = remember(myItems) { myItems.associate { it.entry.relativeDir to it.note } }
+    val isMyFilter = sourceFilter == FILTER_MY
     var results by remember { mutableStateOf<List<AutoEqCatalog.Entry>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchedEntries by remember { mutableStateOf<List<AutoEqCatalog.Entry>?>(null) }
     var searchedQuery by remember { mutableStateOf<String?>(null) }
     var searchedSource by remember { mutableStateOf<String?>(null) }
-    val searchPending = entries.isNotEmpty() && (
-        searching || searchedEntries !== entries || searchedQuery != query || searchedSource != sourceFilter
+    val activeSourceList = if (isMyFilter) myEntries else entries
+    val searchPending = activeSourceList.isNotEmpty() && (
+        searching || searchedEntries !== activeSourceList || searchedQuery != query || searchedSource != sourceFilter
     )
-    LaunchedEffect(entries, query, sourceFilter) {
+    LaunchedEffect(entries, myEntries, query, sourceFilter) {
+        if (isMyFilter) {
+            if (myEntries.isEmpty()) {
+                results = emptyList()
+            } else if (query.isBlank()) {
+                results = myEntries
+            } else {
+                searching = true
+                results = withContext(Dispatchers.Default) {
+                    AutoEqCatalog.search(myEntries, query, sourceFilter = null, limit = 80)
+                }
+            }
+            searchedEntries = myEntries
+            searchedQuery = query
+            searchedSource = sourceFilter
+            searching = false
+            return@LaunchedEffect
+        }
         if (entries.isEmpty()) {
             results = emptyList()
             searchedEntries = entries
@@ -714,6 +820,11 @@ private fun HeadphoneBrowser(
         SOURCES.forEach { (key, label) ->
             val active = sourceFilter == key
             val shape = RoundedCornerShape(Radii.M)
+            val chipLabel = when (key) {
+                FILTER_MY -> stringResource(R.string.autoeq_source_my)
+                null -> stringResource(R.string.autoeq_source_all)
+                else -> label
+            }
             Box(
                 Modifier
                     .height(48.dp)
@@ -722,13 +833,19 @@ private fun HeadphoneBrowser(
                     .background(if (active) c.accent else c.surface2)
                     .clickable(role = Role.Button) {
                         haptics.segTap()
+                        userPickedFilter = true
                         sourceFilter = key
                     }
-                    .padding(horizontal = 14.dp),
+                    .padding(horizontal = 14.dp)
+                    .testTag(when (key) {
+                        FILTER_MY -> "autoeq_chip_my"
+                        null -> "autoeq_chip_all"
+                        else -> "autoeq_chip_$key"
+                    }),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    if (key == null) stringResource(R.string.autoeq_source_all) else label,
+                    chipLabel,
                     style = Type.segment,
                     color = if (active) c.onAccent else c.text,
                     maxLines = 1,
@@ -738,7 +855,7 @@ private fun HeadphoneBrowser(
     }
 
     when {
-        loading && entries.isEmpty() -> {
+        !isMyFilter && loading && entries.isEmpty() -> {
             Column(
                 Modifier.fillMaxWidth().height(240.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -749,7 +866,7 @@ private fun HeadphoneBrowser(
                 Text(stringResource(R.string.autoeq_loading_index), style = Type.label, color = c.textDim)
             }
         }
-        error != null && entries.isEmpty() -> {
+        !isMyFilter && error != null && entries.isEmpty() -> {
             Column(
                 Modifier.fillMaxWidth().padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -769,8 +886,26 @@ private fun HeadphoneBrowser(
             }
         }
         results.isEmpty() -> {
-            Box(Modifier.fillMaxWidth().height(180.dp), contentAlignment = Alignment.Center) {
-                Text(stringResource(R.string.autoeq_no_results), style = Type.label, color = c.textDim)
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 180.dp).padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            ) {
+                Text(
+                    stringResource(if (isMyFilter && query.isBlank()) R.string.autoeq_my_empty else R.string.autoeq_no_results),
+                    style = Type.label,
+                    color = c.textDim,
+                )
+                if (isMyFilter) {
+                    AppButton(
+                        stringResource(R.string.autoeq_search_in_all),
+                        {
+                            userPickedFilter = true
+                            sourceFilter = null
+                        },
+                        Modifier.testTag("autoeq_switch_to_all"),
+                    )
+                }
             }
         }
         else -> {
@@ -780,6 +915,8 @@ private fun HeadphoneBrowser(
                 verticalArrangement = Arrangement.spacedBy(Grid.GAP),
             ) {
                 items(results, key = { it.relativeDir }) { item ->
+                    val myNote = if (isMyFilter) myNotesByDir[item.relativeDir] else null
+                    val detailLine = listOfNotNull(myNote?.takeIf { it.isNotBlank() }, item.subtitle).joinToString(" · ")
                     Column(
                         Modifier
                             .fillMaxWidth()
@@ -795,7 +932,7 @@ private fun HeadphoneBrowser(
                         verticalArrangement = Arrangement.Center,
                     ) {
                         Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(item.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

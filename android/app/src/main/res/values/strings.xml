@@ -1049,4 +1049,19 @@
     <string name="tune_nyquist_desc">Toggle Nyquist cramping preview (%1$d kHz vs ideal)</string>
     <string name="tune_nyquist_notice_diff">48 kHz (orange) vs ideal 384 kHz (teal) · Δ%1$.1f dB</string>
     <string name="tune_nyquist_notice_flat">48 kHz ≈ 384 kHz (Δ &lt; 0.1 dB with current bands)</string>
+
+    <!-- MY headphones quick filter & profile DAC settings sync -->
+    <string name="autoeq_source_my">MY</string>
+    <string name="autoeq_my_recent">Recent</string>
+    <string name="autoeq_my_profile">Profile: %1$s</string>
+    <string name="autoeq_my_empty">No recent headphones or headphone profiles yet</string>
+    <string name="autoeq_search_in_all">Search all AutoEQ models</string>
+    <string name="save_changes_title">Save profile changes</string>
+    <string name="save_changes_summary">Changed: %1$s</string>
+    <string name="save_changes_part_eq">EQ</string>
+    <string name="save_changes_part_headphones">Headphones</string>
+    <string name="save_changes_part_dac">DAC settings</string>
+    <string name="save_changes_overwrite">OVERWRITE “%1$s”</string>
+    <string name="save_changes_new_hint">Or save as a new profile:</string>
+    <string name="save_changes_save_as_new">SAVE AS NEW</string>
 </resources>

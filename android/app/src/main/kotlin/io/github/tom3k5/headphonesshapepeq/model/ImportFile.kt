@@ -10,6 +10,7 @@ import io.github.tom3k5.headphonesshapepeq.core.ApoText
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
 import io.github.tom3k5.headphonesshapepeq.core.LibraryFile
 import io.github.tom3k5.headphonesshapepeq.core.LibraryRead
+import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import java.io.ByteArrayOutputStream
@@ -138,14 +139,19 @@ object ImportFile {
      * Creates the profile from [incoming] for the device the app is on now (the same fitting as PASTE) and opens it in
      * Tune. The one-line report goes to [AppModel.notice]. False when there was nothing to create.
      */
-    fun create(model: AppModel, incoming: Incoming): Boolean {
+    fun create(
+        model: AppModel,
+        incoming: Incoming,
+        headphone: ProfileHeadphone? = null,
+        dacSettings: Map<String, Int> = emptyMap(),
+    ): Boolean {
         val raw = incoming.eq ?: return false
         val (eq, report) = Importer.fit(raw, model.importTarget)
         if (eq.bands.isEmpty()) {
             model.notice = Notice(if (report == null) UiText.res(R.string.import_nothing) else UiText.res(R.string.import_nothing_report, report), long = report != null)
             return false
         }
-        model.create(eq.bands, eq.preampDb, name = incoming.name)
+        model.create(eq.bands, eq.preampDb, name = incoming.name, headphone = headphone, dacSettings = dacSettings)
         val n = eq.bands.size
         model.notice = Notice(if (report == null) UiText.plural(R.plurals.import_imported, n, n) else UiText.plural(R.plurals.import_imported_report, n, n, report), long = report != null)
         return true

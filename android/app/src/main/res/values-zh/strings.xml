@@ -787,4 +787,17 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <plurals name="import_bands_over_dropped">
         <item quantity="other">已丢弃超出 %2$d 个限制的 %1$d 个频段</item>
     </plurals>
+    <string name="autoeq_source_my">我的</string>
+    <string name="autoeq_my_recent">最近使用</string>
+    <string name="autoeq_my_profile">配置：%1$s</string>
+    <string name="autoeq_my_empty">暂无最近使用的耳机或已启用配置</string>
+    <string name="autoeq_search_in_all">在全部 AutoEQ 型号中搜索</string>
+    <string name="save_changes_title">保存配置更改</string>
+    <string name="save_changes_summary">已更改：%1$s</string>
+    <string name="save_changes_part_eq">EQ</string>
+    <string name="save_changes_part_headphones">耳机</string>
+    <string name="save_changes_part_dac">DAC 设置</string>
+    <string name="save_changes_overwrite">覆盖“%1$s”</string>
+    <string name="save_changes_new_hint">或另存为新配置：</string>
+    <string name="save_changes_save_as_new">另存为新配置</string>
 </resources>

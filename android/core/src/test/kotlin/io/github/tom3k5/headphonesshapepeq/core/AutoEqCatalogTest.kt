@@ -97,4 +97,21 @@ class AutoEqCatalogTest {
         assertEquals("EW300 -> IE 600", AutoEqCatalog.profileName(ew300.name, ie600.name, "AutoEq"))
         assertEquals("Simgot Audio EW300 · crinacle", AutoEqCatalog.profileSubtitle(ew300, ie600, "AutoEq", isDefaultTarget = true))
     }
+
+    @Test fun `matchProfileSubtitle resolves exact source, retargeted target, and truncated names`() {
+        val entries = AutoEqCatalog.parseIndex(sampleIndex)
+
+        val exactSource = AutoEqCatalog.matchProfileSubtitle(entries, "Sennheiser HD 600 · crinacle")
+        assertEquals("crinacle", exactSource?.source)
+        assertEquals("Sennheiser HD 600", exactSource?.name)
+
+        val targetSubtitle = AutoEqCatalog.matchProfileSubtitle(entries, "Sennheiser HD 600 · Harman OE")
+        assertEquals("oratory1990", targetSubtitle?.source)
+
+        val truncated = AutoEqCatalog.matchProfileSubtitle(entries, "1MORE Aero (ANC")
+        assertEquals("1MORE Aero (ANC Off)", truncated?.name)
+
+        assertEquals(null, AutoEqCatalog.matchProfileSubtitle(entries, ""))
+        assertEquals(null, AutoEqCatalog.matchProfileSubtitle(entries, "From DAC"))
+    }
 }
