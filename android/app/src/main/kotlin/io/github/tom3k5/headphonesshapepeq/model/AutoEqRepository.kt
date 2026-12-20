@@ -230,6 +230,21 @@ object AutoEqRepository {
     ): Result<AutoEqTargets.RetargetResult> {
         val src = loadOriginalTargetGridCurve(context, myHeadphone).getOrElse { return Result.failure(it) }
         val tgt = loadOriginalTargetGridCurve(context, targetModel).getOrElse { return Result.failure(it) }
+        val sameRig = AutoEqTargets.rigGroup(myHeadphone) == AutoEqTargets.rigGroup(targetModel)
+        if (!sameRig) {
+            val srcBaseSpec = AutoEqTargets.baselineFor(myHeadphone)
+            val tgtBaseSpec = AutoEqTargets.baselineFor(targetModel)
+            val srcBase = loadTargetCurve(context, srcBaseSpec.csvFile, srcBaseSpec.bassGainDb).getOrNull()
+            val tgtBase = loadTargetCurve(context, tgtBaseSpec.csvFile, tgtBaseSpec.bassGainDb).getOrNull()
+            if (srcBase != null && tgtBase != null) {
+                return withContext(Dispatchers.Default) {
+                    runCatching {
+                        AutoEqTargets.simulateHeadphoneCrossRig(src, srcBase, tgt, tgtBase, targetDevice, scale)
+                            ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
+                    }
+                }
+            }
+        }
         return withContext(Dispatchers.Default) {
             runCatching {
                 AutoEqTargets.simulateHeadphone(src, tgt, targetDevice, scale)
@@ -246,9 +261,18 @@ object AutoEqRepository {
         targetDevice: DeviceTarget,
     ): Result<AutoEqTargets.RetargetResult> {
         val targetCsv = target.csvFile ?: return Result.failure(IllegalArgumentException("Default target requires no retargeting"))
+        val newCurve = loadTargetCurve(context, targetCsv, target.bassGainDb).getOrElse { return Result.failure(it) }
+        val originalCurve = loadOriginalTargetGridCurve(context, entry).getOrNull()
+        if (originalCurve != null) {
+            return withContext(Dispatchers.Default) {
+                runCatching {
+                    AutoEqTargets.retargetFromOriginal(originalCurve, newCurve, baselineEq.bands, targetDevice)
+                        ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
+                }
+            }
+        }
         val baselineSpec = AutoEqTargets.baselineFor(entry)
         val baseCurve = loadTargetCurve(context, baselineSpec.csvFile, baselineSpec.bassGainDb).getOrElse { return Result.failure(it) }
-        val newCurve = loadTargetCurve(context, targetCsv, target.bassGainDb).getOrElse { return Result.failure(it) }
         return withContext(Dispatchers.Default) {
             runCatching {
                 AutoEqTargets.retarget(baselineEq, baseCurve, newCurve, targetDevice)

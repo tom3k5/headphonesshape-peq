@@ -50,7 +50,7 @@ enum class DeviceProtocol private constructor(internal val data: WalkPlayData, v
 
     /** True for protocols on the strict fail-closed path (MAX, TRN); the name is historical. */
     val experimental: Boolean get() = this != MICRO
-    val supportsAb: Boolean get() = this == MICRO
+    val supportsAb: Boolean get() = this == MICRO || this == TRN
     val preampMin: Int get() = data.preampMinDb
     /** The top of the device preamp the app takes: the record's, and on the Micro the vendor's +6 dB once [ProtocolMicro.MICRO_POSITIVE_PREAMP_VERIFIED] is true (the Echo-A has its own flag, read through [io.github.tom3k5.headphonesshapepeq.core.native.WalkPlayProfile.preampMaxDb]). */
     val preampMax: Int get() = if (this == MICRO) ProtocolMicro.PREAMP_MAX_EFFECTIVE_DB else data.preampMaxDb

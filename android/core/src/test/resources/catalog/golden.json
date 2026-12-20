@@ -5865,7 +5865,7 @@
                 "stable": true,
                 "native": false,
                 "experimental": true,
-                "supportsAb": false,
+                "supportsAb": true,
                 "preampMin": -30.0,
                 "preampMax": 0.0,
                 "preampStep": 1.0,
@@ -5898,7 +5898,7 @@
             "walkplay": {
                 "entry": "TRN",
                 "experimentalStrictPath": true,
-                "supportsAb": false,
+                "supportsAb": true,
                 "preampMin": -30,
                 "preampMax": 0,
                 "settings": [],

@@ -1354,7 +1354,7 @@ private fun SwipeRow(
             offset = { -offset },
             arm = { armLeft.value },
             enabled = open == Side.LEFT,
-            live = edited,
+            live = edited || !current,
             name = name,
             allLabelTexts = allLabelTexts,
             onRun = { a ->

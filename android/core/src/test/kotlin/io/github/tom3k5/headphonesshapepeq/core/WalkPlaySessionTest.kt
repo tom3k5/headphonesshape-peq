@@ -259,12 +259,24 @@ class WalkPlaySessionTest {
         }
     }
 
-    @Test fun `A-B writes only the supplied bands and TEMP_WRITE through the session, on the Micro, and nowhere else`() {
+    @Test fun `A-B writes only the supplied bands and TEMP_WRITE through the session, on Micro and TRN, and nowhere else`() {
         val bands = listOf(WalkPlay.BandWrite(1, 250.0, -3.0, 1.0, 2), WalkPlay.BandWrite(4, 1000.0, 2.0, 1.4, 2))
         val micro = FakeDac(WalkPlayProfiles.micro, 101)
         WalkPlaySession(WalkPlayProfiles.micro, micro).writeTemporary(bands, 101, explicitHold = true)
-        val want = WalkPlay.temporaryBandSequence(bands, 101).flatMap { listOf("tx:${hex(it.report)}") + if (it.delayAfterMs > 0) listOf("pause:${it.delayAfterMs}") else emptyList() }
-        assertEquals(want, micro.events)
+        val wantMicro = WalkPlay.temporaryBandSequence(bands, 101).flatMap { listOf("tx:${hex(it.report)}") + if (it.delayAfterMs > 0) listOf("pause:${it.delayAfterMs}") else emptyList() }
+        assertEquals(wantMicro, micro.events)
+
+        val trn = FakeDac(WalkPlayProfiles.trn, 0)
+        WalkPlaySession(WalkPlayProfiles.trn, trn).writeTemporary(bands, 0, explicitHold = true)
+        val wantTrn = WalkPlay.temporaryBandSequence(bands, 0, WalkPlay.TRN_BAND_LEN, 25, 50).flatMap { listOf("tx:${hex(it.report)}") + if (it.delayAfterMs > 0) listOf("pause:${it.delayAfterMs}") else emptyList() }
+        assertEquals(wantTrn, trn.events)
+
+        val trnMatched = FakeDac(WalkPlayProfiles.trn, 0)
+        WalkPlaySession(WalkPlayProfiles.trn, trnMatched).writeTemporary(bands, 0, explicitHold = true, preampDb = -4)
+        val wantTrnMatched = WalkPlay.temporaryBandSequence(bands, 0, WalkPlay.TRN_BAND_LEN, 25, 50, preampDb = -4).flatMap { listOf("tx:${hex(it.report)}") + if (it.delayAfterMs > 0) listOf("pause:${it.delayAfterMs}") else emptyList() }
+        assertEquals(wantTrnMatched, trnMatched.events)
+        assertTrue(trnMatched.sentReports().none { it.startsWith("4b 01 01") || it.startsWith("4b 01 04") || it.startsWith("4b 01 05") || it.startsWith("4b 01 17") })
+
         val max = FakeDac(WalkPlayProfiles.max)
         assertFailsWith<IllegalArgumentException> { WalkPlaySession(WalkPlayProfiles.max, max).writeTemporary(bands, 0, explicitHold = true) }
         assertFailsWith<IllegalArgumentException> { WalkPlaySession(WalkPlayProfiles.micro, micro).writeTemporary(bands, 101, explicitHold = false) }

@@ -966,6 +966,10 @@
     <string name="tune_mode_mixer">Mixer (%1$d)</string>
     <string name="tune_mode_peq">Precision PEQ</string>
     <string name="tune_mixer_double_tap">2× tap = 0 dB</string>
+    <string name="tune_mixer_zero">Zero 0 dB</string>
+    <string name="tune_mixer_restore">Restore</string>
+    <string name="tune_ab_send_first">Send EQ to DAC first to compare A/B</string>
+    <string name="tune_ab_hardware_unavailable">Hardware A/B unavailable on %1$s — use Turn off EQ on the DAC tab</string>
     <string name="tune_band_muted">Muted</string>
     <string name="tune_band_active">On</string>
     <string name="tune_hold_minus_hint">Hold − to delete band</string>

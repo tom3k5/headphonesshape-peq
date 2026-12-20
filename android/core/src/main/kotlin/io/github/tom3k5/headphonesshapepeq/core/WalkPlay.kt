@@ -354,10 +354,21 @@ object WalkPlay {
     /** One report and the pause after it. */
     class Step(val report: ByteArray, val delayAfterMs: Long)
 
-    /** Changed bands only, then TEMP_WRITE: RAM-only, no preamp, ramp or flash commit. */
-    fun temporaryBandSequence(bands: List<BandWrite>, slot: Int): List<Step> =
-        bands.map { Step(bandWriteReport(it, slot), 20) } +
-            Step(report(WRITE, 0x0A, 0x04, 0x00, 0x00, 0xFF, 0xFF, END), 0)
+    /** Changed bands only, then TEMP_WRITE (+ optional RAM preamp for equal-loudness A/B): RAM-only, no flash commit. */
+    fun temporaryBandSequence(
+        bands: List<BandWrite>,
+        slot: Int,
+        lenByte: Int = BAND_LEN,
+        bandDelayMs: Long = 20,
+        commitDelayMs: Long = 0,
+        preampDb: Int? = null,
+    ): List<Step> {
+        val tail = buildList {
+            add(Step(report(WRITE, 0x0A, 0x04, 0x00, 0x00, 0xFF, 0xFF, END), if (preampDb != null) maxOf(commitDelayMs, 50L) else commitDelayMs))
+            if (preampDb != null) add(Step(preampWriteReport(preampDb.toDouble()), 50))
+        }
+        return bands.map { Step(bandWriteReport(it, slot, lenByte), bandDelayMs) } + tail
+    }
 
     /**
      * `write_state(...)` in research/protocol/write_test.py: every band with 20 ms after it, 100 ms more,

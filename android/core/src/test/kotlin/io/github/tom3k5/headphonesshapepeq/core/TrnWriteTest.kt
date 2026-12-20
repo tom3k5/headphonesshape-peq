@@ -178,7 +178,14 @@ class TrnWriteTest {
         assertTrue(trn.plan(listOf(Band("x", FilterType.ALL_PASS, 1000.0, 0.0, 0.707)), -4.0) is DevicePlan.Rejected)
         assertTrue(trn.plan(profile, 1.0) is DevicePlan.Rejected)
         assertTrue(trn.plan(profile + List(8) { Band("n$it", FilterType.PEAK, 1000.0, 1.0, 1.0) }, -4.0) is DevicePlan.Rejected) // 11 bands
-        assertTrue(trn.supportsAb.not() && trn.experimental)
+        assertTrue(trn.supportsAb && trn.experimental)
+        // RAM-only A/B sequence for TRN uses length 0x21, 25 ms per band, and 01 0A 04 00 00 FF FF (50 ms) with no flash commits
+        val temp = WalkPlay.temporaryBandSequence(plan.bands.take(2), 0, WalkPlay.TRN_BAND_LEN, 25, 50)
+        assertEquals(3, temp.size)
+        assertTrue(temp.take(2).all { it.report[3].toInt() == WalkPlay.TRN_BAND_LEN && it.delayAfterMs == 25L })
+        assertEquals(0x0A, temp.last().report[2].toInt() and 0xFF)
+        assertEquals(50L, temp.last().delayAfterMs)
+        assertTrue(temp.none { (it.report[2].toInt() and 0xFF) in setOf(0x01, 0x04, 0x05, 0x17) })
     }
 
     @Test

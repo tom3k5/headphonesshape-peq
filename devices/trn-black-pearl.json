@@ -19,7 +19,7 @@
       "interface 0 is HID (one collection, usage page 0x0C usage 0x01, report 0x4B), interface 1 is audio; on a Pixel the HID interface 0 with IN 0x86 / OUT 0x05 (research/black-pearl-pc-2026-10-19/FINDINGS.md:8-9; research/protocol/PROTOCOL.md:169-170)",
       "firmware VERSION command 0.6 (2026-10-19); bcdDevice not recorded (research/black-pearl-pc-2026-10-19/FINDINGS.md:14)",
       "a stored band is checked against the register format on read, not against the editor caps: frequency 1..48000 Hz, gain +-60 dB; type codes 1 to 5 are accepted on read (core/DeviceProtocol.kt:243-255,287-289)",
-      "A/B and the service screen's band-1 test write are off on the TRN (research/protocol/PROTOCOL.md:168)",
+      "RAM-only A/B uses TRN band frames (length 0x21, 25 ms) + 01 0A 04 00 00 FF FF without flash commits (01 01 00 / 01 04 00); the service screen's band-1 test write stays off on the TRN",
       "the TRN's own tool stores values beyond +-10 dB (9300 Hz, Q 2.0, -10.4 dB on a tester's Black Pearl, 2026-10-11); which tool that was is not recorded (core/DeviceProtocol.kt:244-248; scope-kt-walkplay.md:106-109)",
       "preamp -30..0 dB is Contour's policy, not a proven limit (int8 whole-dB register; -12 dB written and kept)",
       "factory flat spares use register Q 182/256 = 0.7109 (the unit's own factory read); the factory biquads fit Q 0.75, which does not matter at 0 dB",
@@ -34,7 +34,7 @@
     "writeSequence": "trn",
     "strictParse": true,
     "importMode": "trn",
-    "ab": false,
+    "ab": true,
     "designRateHz": 96000
   },
   "peq": {

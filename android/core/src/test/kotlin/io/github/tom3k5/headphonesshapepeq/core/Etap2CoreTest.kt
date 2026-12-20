@@ -29,6 +29,11 @@ class Etap2CoreTest {
         val flat = listOf(Band("b2", FilterType.PEAK, 1_000.0, 2.0, 0.7, enabled = true))
         val flatDelta = Dsp.loudnessDeltaDb(flat, ShelfForm.Q, effectivePreampDb = -2.0)
         assertTrue(abs(flatDelta) < 1.2, "Mid boost roughly offsets preamp: $flatDelta")
+
+        // K-weighted loudness also reflects 3-8 kHz presence/treble cuts (e.g. bright planar -> Harman OE).
+        val brightCut = listOf(Band("b3", FilterType.PEAK, 4_500.0, -5.0, 1.2, enabled = true))
+        val cutDelta = Dsp.loudnessDeltaDb(brightCut, ShelfForm.Q, effectivePreampDb = 0.0)
+        assertTrue(cutDelta < -0.5, "Expected K-weighted loudness drop for 4.5 kHz -5 dB cut, got $cutDelta")
     }
 
     @Test fun `ToneTilt returns identical bands at zero and shares clustered bass boost without double counting`() {
@@ -76,5 +81,20 @@ class Etap2CoreTest {
         val ds3Uac1 = DeviceSpecs.summarize(DeviceTarget.FOSI_DS3_UAC1, reportedRateHz = 48_000)
         assertEquals(48_000, ds3Uac1.sampleRateHz)
         assertTrue(ds3Uac1.uac1Only)
+
+        // Hardware A/B matrix across protocols: TRN + Micro (RAM), Position + writable FiiO/SnowSky + Fosi DS3 (slot/switch),
+        // while unverified WalkPlay / KTmicro reconnect devices keep hardware A/B off.
+        assertTrue(DeviceTarget.TRN.supportsAb)
+        assertTrue(DeviceTarget.TRN.experimental)
+        assertTrue(DeviceSpecs.summarize(DeviceTarget.TRN).supportsAb)
+        assertTrue(DeviceTarget.KA15.supportsSlotAb)
+        assertTrue(DeviceSpecs.summarize(DeviceTarget.KA15).supportsAb)
+        assertTrue(DeviceTarget.MELODY.supportsSlotAb)
+        assertTrue(DeviceTarget.FOSI_DS3.supportsSlotAb)
+        assertTrue(DeviceTarget.FOSI_DS3_UAC1.supportsSlotAb)
+        assertTrue(!DeviceTarget.MAX.supportsAb && !DeviceTarget.MAX.supportsSlotAb)
+        assertTrue(!DeviceTarget.SPACE_2.supportsAb && !DeviceTarget.SPACE_2.supportsSlotAb)
+        assertTrue(!DeviceTarget.EPZ_TP65.supportsAb && !DeviceTarget.EPZ_TP65.supportsSlotAb)
+        assertTrue(!DeviceTarget.ALLEGRO_MINI.supportsAb && !DeviceTarget.ALLEGRO_MINI.supportsSlotAb)
     }
 }

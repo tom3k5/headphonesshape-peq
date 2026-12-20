@@ -87,6 +87,10 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     var touches by mutableIntStateOf(0)
         private set
 
+    /** Monotonic counter bumped whenever a profile is loaded, restored, zeroed, or reset to flat so TuneScreen resets all local UI state cleanly. */
+    var profileLoadEpoch by mutableIntStateOf(0)
+        private set
+
     /** A page the UI should go to (set by the model or the review hooks, cleared by the pager). */
     var pageRequest by mutableStateOf<Int?>(null)
 
@@ -290,11 +294,19 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
 
     /**
      * Library tap: [id] becomes current and, with [open], the app slides to Tune (a DAC read on plug-in does not move the page).
-     * When [reloadSaved] is true (choosing a profile in Library), any unsaved EQ edits on [id] are discarded back to its SAVED version.
+     * When [reloadSaved] is true (choosing a profile in Library), any unsaved EQ edits on [id] are discarded back to its SAVED version,
+     * any unsaved working draft is cleared, and [profileLoadEpoch] advances so TuneScreen resets all local UI controls cleanly.
      */
     fun choose(id: String, open: Boolean = true, reloadSaved: Boolean = false) {
         val reloaded = reloadSaved && restoreSent(id) is SentChange.Changed
-        if (currentId != id || reloaded) {
+        if (reloadSaved) {
+            draft = null
+            draftFromDac = false
+            draftEdited = false
+            history.remove(DRAFT_ID)
+            profileLoadEpoch++
+        }
+        if (currentId != id || reloaded || reloadSaved) {
             currentId = id
             selectedBand = 0
             clampSelection()
@@ -389,6 +401,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         subtitle: String = "",
         headphone: ProfileHeadphone? = null,
         dacSettings: Map<String, Int> = emptyMap(),
+        targetId: String? = null,
+        simulatedModel: ProfileHeadphone? = null,
     ): Profile? {
         val d = draft ?: return null
         if (d.bands.isEmpty()) return null
@@ -401,6 +415,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             open = false,
             headphone = headphone,
             dacSettings = dacSettings,
+            targetId = targetId,
+            simulatedModel = simulatedModel,
         )
         draft = null
         draftFromDac = false
@@ -416,7 +432,20 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         draftEdited = false
         history.remove(DRAFT_ID)
         selectedBand = 0
+        profileLoadEpoch++
         scheduleState()
+    }
+
+    /** Called after flat EQ (0 dB) is verified on the DAC: reverts any unsaved edits on the active profile and opens a clean flat session on Tune. */
+    fun resetToFlatSession() {
+        currentId?.let { id ->
+            val saved = history[id]?.sent
+            val cur = byId(id)
+            if (saved != null && cur != null && saved != EqState(cur)) {
+                applySaved(id, saved)
+            }
+        }
+        exitToSession()
     }
 
     // ---- editing --------------------------------------------------------------------------------------
@@ -514,6 +543,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
                     preampDb = s.preampDb,
                     headphone = s.headphone,
                     dacSettings = s.dacSettings,
+                    targetId = s.targetId,
+                    simulatedModel = s.simulatedModel,
                 )
             }
         } finally {
@@ -598,10 +629,11 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         val s = history[p.id]?.sent ?: return
         record(p.id, EqState(p))
         applySaved(p.id, s)
+        profileLoadEpoch++
     }
 
     /**
-     * Counts the changes of one profile's SAVED version (send, save-all, creation, SAVE). The snackbar UNDO of a Library SAVE
+     * Counts the changes of one profile's SAVED version (save-all, creation, SAVE). The snackbar UNDO of a Library SAVE
      * is good only while that profile's count stands where the SAVE left it: a newer save of the same profile is never undone,
      * a save of another profile does not matter. The UNDO of a RESTORE has no such gate (it restores the EQ, not the saved version).
      */
@@ -612,10 +644,9 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         sentRevision[id] = (sentRevision[id] ?: 0) + 1
     }
 
-    /** HOLD TO SEND verified [p] on the DAC: it becomes the SAVED version of its profile. */
+    /** HOLD TO SEND verified [p] on the DAC: records [lastSentId] without silently overwriting the profile's SAVED checkpoint. */
     fun markSent(p: Profile) {
         if (p.id == DRAFT_ID) return
-        setSent(p.id, EqState(p))
         setLastSent(p.id)
     }
 
@@ -644,6 +675,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (sent == before) return SentChange.AlreadyThere
         record(id, before)
         applySaved(id, sent)
+        profileLoadEpoch++
         return SentChange.Changed { undoRestoreSent(id, before, sent) }
     }
 
@@ -729,6 +761,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             open = false,
             headphone = p.headphone,
             dacSettings = p.dacSettings,
+            targetId = p.targetId,
+            simulatedModel = p.simulatedModel,
         )
         if (saved != null && saved != EqState(p)) {
             applySaved(id, saved)
@@ -801,6 +835,23 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     /** Already one flat band with AUTO preamp: nothing for CLEAR EQ to do. */
     fun isClear(p: Profile): Boolean = p.preampDb == null && p.bands.size == 1 &&
         p.bands[0].let { it.enabled && it.gainDb == 0.0 && it.type == FilterType.PEAK }
+
+    /** True when any band has non-zero gain, is muted, or preamp is manually overridden. */
+    fun hasNonFlatEq(p: Profile): Boolean =
+        p.preampDb != null || p.bands.any { !it.enabled || kotlin.math.abs(it.gainDb) >= 0.05 }
+
+    /** Resets all bands of [id] to 0.0 dB (re-enabled) and preamp to AUTO in one single UNDO step. */
+    fun zeroAllBands(id: String) {
+        val p = byId(id) ?: return
+        if (!hasNonFlatEq(p)) return
+        update(id) { cur ->
+            cur.copy(
+                bands = cur.bands.map { it.copy(gainDb = 0.0, enabled = true) },
+                preampDb = null,
+            )
+        }
+        profileLoadEpoch++
+    }
 
     fun toggleBypass(index: Int) = update { p ->
         p.copy(bands = p.bands.mapIndexed { i, b -> if (i == index) b.copy(enabled = !b.enabled) else b })
@@ -936,6 +987,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         open: Boolean = true,
         headphone: ProfileHeadphone? = null,
         dacSettings: Map<String, Int> = emptyMap(),
+        targetId: String? = null,
+        simulatedModel: ProfileHeadphone? = null,
     ): Profile {
         val now = System.currentTimeMillis()
         val p = Profile(
@@ -949,6 +1002,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             updatedAt = now,
             headphone = headphone,
             dacSettings = dacSettings,
+            targetId = targetId,
+            simulatedModel = simulatedModel,
         )
         profiles.add(p)
         setSent(p.id, EqState(p))
@@ -1000,7 +1055,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (loading || loadError) return null
         return profiles.filterNot { it.id in pendingDeletes }.map { p ->
             val saved = history[p.id]?.sent ?: EqState(p)
-            LibraryEntry(p, LibrarySaved(saved.bands, saved.preampDb, saved.headphone, saved.dacSettings))
+            LibraryEntry(p, LibrarySaved(saved.bands, saved.preampDb, saved.headphone, saved.dacSettings, saved.targetId, saved.simulatedModel))
         }
     }
 
@@ -1010,8 +1065,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     private fun shapeOf(p: Profile, saved: EqState = history[p.id]?.sent ?: EqState(p)) =
         ProfileShape(
             p.name, p.subtitle, p.icon, p.archived,
-            EqState(p.bands.map { it.copy(id = "") }, p.preampDb, p.headphone, p.dacSettings),
-            EqState(saved.bands.map { it.copy(id = "") }, saved.preampDb, saved.headphone, saved.dacSettings),
+            EqState(p.bands.map { it.copy(id = "") }, p.preampDb, p.headphone, p.dacSettings, p.targetId, p.simulatedModel),
+            EqState(saved.bands.map { it.copy(id = "") }, saved.preampDb, saved.headphone, saved.dacSettings, saved.targetId, saved.simulatedModel),
         )
 
     /**
@@ -1033,8 +1088,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             val ids = src.bands.associate { it.id to bandId() }
             val bands = src.bands.map { it.copy(id = ids.getValue(it.id)) }
             val name = src.name.trim().take(NAME_MAX).ifEmpty { nextDefaultName() }
-            val p = Profile(newId(), name, src.subtitle.take(40), src.icon, bands, src.preampDb, src.createdAt, src.updatedAt, src.archived, src.headphone, src.dacSettings)
-            val saved = e.saved?.let { s -> EqState(s.bands.map { it.copy(id = ids[it.id] ?: bandId()) }, s.preampDb, s.headphone, s.dacSettings) } ?: EqState(p)
+            val p = Profile(newId(), name, src.subtitle.take(40), src.icon, bands, src.preampDb, src.createdAt, src.updatedAt, src.archived, src.headphone, src.dacSettings, src.targetId, src.simulatedModel)
+            val saved = e.saved?.let { s -> EqState(s.bands.map { it.copy(id = ids[it.id] ?: bandId()) }, s.preampDb, s.headphone, s.dacSettings, s.targetId, s.simulatedModel) } ?: EqState(p)
             if (!known.add(shapeOf(p, saved))) { already++; continue }
             profiles.add(p)
             history[p.id] = ProfileHistory(sent = saved)

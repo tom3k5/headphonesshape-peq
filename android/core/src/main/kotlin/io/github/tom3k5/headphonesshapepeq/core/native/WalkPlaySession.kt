@@ -232,13 +232,17 @@ class WalkPlaySession(val profile: WalkPlayProfile, private val port: NativePort
         (if (p.experimental) profile.bands + 3 else 2) + runCatching { profile.writeSequence(plan, 0).size }.getOrDefault(plan.bands.size + 8) + profile.bands + 3
 
     /**
-     * A/B (Protocol Micro only): the supplied bands and TEMP_WRITE, RAM only, no read-back (the DSP is not verified by one). The sequence is
-     * encoded first, so a band that does not fit leaves before the first report.
+     * A/B (Protocol Micro & TRN Black Pearl): the supplied bands, TEMP_WRITE, and optional RAM [preampDb] for equal-loudness bypass.
+     * RAM only, no flash commit and no read-back. The sequence is encoded first, so a band that does not fit leaves before the first report.
      */
-    fun writeTemporary(bands: List<WalkPlay.BandWrite>, slot: Int, explicitHold: Boolean) = io.guarded {
+    fun writeTemporary(bands: List<WalkPlay.BandWrite>, slot: Int, explicitHold: Boolean, preampDb: Int? = null) = io.guarded {
         require(explicitHold) { "HOLD TO SEND required" }
         require(p.supportsAb) { "A/B unavailable on the ${profile.name.removePrefix("CrinEar ")}: RAM-only writes are not verified" }
-        val steps = WalkPlay.temporaryBandSequence(bands, slot)
+        val steps = if (p == DeviceProtocol.TRN) {
+            WalkPlay.temporaryBandSequence(bands, slot, lenByte = WalkPlay.TRN_BAND_LEN, bandDelayMs = 25, commitDelayMs = 50, preampDb = preampDb)
+        } else {
+            WalkPlay.temporaryBandSequence(bands, slot, preampDb = preampDb)
+        }
         for (step in steps) {
             send(step.report)
             io.pause(step.delayAfterMs)

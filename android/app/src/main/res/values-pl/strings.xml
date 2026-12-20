@@ -858,6 +858,10 @@
     <string name="tune_mode_mixer">Mikser (%1$d)</string>
     <string name="tune_mode_peq">Precyzyjny PEQ</string>
     <string name="tune_mixer_double_tap">2× dotknij = 0 dB</string>
+    <string name="tune_mixer_zero">Zeruj 0 dB</string>
+    <string name="tune_mixer_restore">Przywróć</string>
+    <string name="tune_ab_send_first">Najpierw wyślij EQ na DAC, aby porównać A/B</string>
+    <string name="tune_ab_hardware_unavailable">Sprzętowe A/B niedostępne dla %1$s — użyj Wyłącz korektę w zakładce DAC</string>
     <string name="tune_band_muted">Wyciszone</string>
     <string name="tune_band_active">Aktywne</string>
     <string name="tune_hold_minus_hint">Przytrzymaj − aby usunąć</string>

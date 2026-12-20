@@ -82,6 +82,8 @@ data class Profile(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val archived: Boolean = false,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val headphone: ProfileHeadphone? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val targetId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val simulatedModel: ProfileHeadphone? = null,
 ) {
     /** The preamp that goes with this profile: the stored value, or the auto value when none is stored. AUTO draws the shelves in [form], the one the DAC plays ([ShelfForm]). */
     fun effectivePreampDb(form: ShelfForm): Double = preampDb ?: Preamp.auto(bands, form).toDouble()

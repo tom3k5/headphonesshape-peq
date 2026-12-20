@@ -4,6 +4,7 @@ import io.github.tom3k5.headphonesshapepeq.core.native.WalkPlayProfiles
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -95,11 +96,15 @@ class AutoEqTargetsTest {
         val pre = assertNotNull(result.eq.preampDb)
         assertTrue(pre <= 0.0)
 
-        // Switching to a higher 3 kHz target (+1.5 dB over baseline) should raise the equalized 3 kHz response relative to eq0.
+        // Switching to a higher 3 kHz target should match the midrange-aligned 3 kHz shift closely.
         val eq0Db = Dsp.responseDb(eq0.bands, ShelfForm.Q, grid)
         val newDb = Dsp.responseDb(result.eq.bands, caps.shelfForm, grid)
         val idx3k = grid.freqs.indices.minBy { abs(grid.freqs[it] - 3000.0) }
-        assertTrue(newDb[idx3k] > eq0Db[idx3k] + 0.8, "Expected 3 kHz boost vs baseline (${newDb[idx3k]} vs ${eq0Db[idx3k]})")
+        val eq0Rel3k = eq0Db[idx3k] - AutoEqTargets.midrangeMeanDb(grid, eq0Db)
+        val newRel3k = newDb[idx3k] - AutoEqTargets.midrangeMeanDb(grid, newDb)
+        val expectedShift3k = (harmanCurve[idx3k] - AutoEqTargets.midrangeMeanDb(grid, harmanCurve)) -
+            (baseCurve[idx3k] - AutoEqTargets.midrangeMeanDb(grid, baseCurve))
+        assertTrue(abs((newRel3k - eq0Rel3k) - expectedShift3k) < 0.35, "Expected 3 kHz shift ~$expectedShift3k dB, got ${newRel3k - eq0Rel3k}")
         assertTrue((newDb.max() + pre) <= 0.1, "Preamp $pre does not cover peak ${newDb.max()}")
     }
 
@@ -340,5 +345,107 @@ class AutoEqTargetsTest {
         assertEquals(Math.round(pre * 2.0) / 2.0, pre, 1e-9)
         assertTrue(pre + Preamp.maxResponseDb(res.eq.bands, pos.shelfForm) <= 1e-6)
         assertEquals(emptyList(), DeviceFit.block(pos, Profile("zsn", "ZSN->EW300", bands = res.eq.bands, preampDb = pre, createdAt = 0, updatedAt = 0)).issues)
+    }
+
+    @Test fun `simulateHeadphoneCrossRig cancels systematic 711 vs 5128 rig offset`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        val entry711 = AutoEqCatalog.Entry("Model A", "oratory1990", null, "in-ear", "oratory1990/in-ear/Model A")
+        val entry5128 = AutoEqCatalog.Entry("Model B", "crinacle", "Bruel & Kjaer 4620", "in-ear", "crinacle/Bruel & Kjaer 4620 in-ear/Model B")
+        assertEquals("gras711", AutoEqTargets.rigGroup(entry711))
+        assertEquals("bk5128", AutoEqTargets.rigGroup(entry5128))
+
+        // Synthetic 711 vs 5128 baselines differing by +5 dB around 4 kHz; both headphones sit right on their own rig baseline.
+        val base711 = DoubleArray(grid.size) { 0.0 }
+        val base5128 = DoubleArray(grid.size) { i ->
+            val d = kotlin.math.ln(grid.freqs[i] / 4000.0) / 0.45
+            5.0 * kotlin.math.exp(-(d * d))
+        }
+        val res = assertNotNull(
+            AutoEqTargets.simulateHeadphoneCrossRig(
+                sourceOriginalDb = base711,
+                sourceBaselineDb = base711,
+                targetOriginalDb = base5128,
+                targetBaselineDb = base5128,
+                target = DeviceTarget.TRN,
+            ),
+        )
+        val eqDb = Dsp.responseDb(res.eq.bands, DeviceTarget.TRN.shelfForm, grid)
+        assertTrue(eqDb.maxOf { abs(it) } < 0.25, "Cross-rig neutral headphones should produce ~0 dB EQ, got max ${eqDb.maxOf { abs(it) }}")
+    }
+
+    @Test fun `retargetFromOriginal uses multi-start with midrange alignment and fits TRN Black Pearl cleanly`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        val orig = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val dip = -3.5 * kotlin.math.exp(-((kotlin.math.ln(f / 3000.0) / 0.35).let { it * it }))
+            val peak = 4.0 * kotlin.math.exp(-((kotlin.math.ln(f / 6000.0) / 0.25).let { it * it }))
+            dip + peak
+        }
+        val targ = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            if (f < 200.0) 5.0 * (1.0 - kotlin.math.ln(f / 20.0) / kotlin.math.ln(10.0)) else 0.0
+        }
+        val res = assertNotNull(AutoEqTargets.retargetFromOriginal(orig, targ, emptyList(), DeviceTarget.TRN))
+        assertTrue(res.rmsErrorDb < 0.45, "Expected low RMS from retargetFromOriginal, got ${res.rmsErrorDb}")
+        val profile = Profile("trn-retarget", "TRN Retarget", bands = res.eq.bands, preampDb = res.eq.preampDb, createdAt = 0, updatedAt = 0)
+        assertEquals(emptyList(), DeviceFit.block(DeviceTarget.TRN, profile).issues)
+    }
+
+    @Test fun `matchTargetFromProfile recovers targets from legacy subtitles and names without false positives`() {
+        assertEquals(
+            AutoEqTargets.HMS_HARMAN_OE,
+            AutoEqTargets.matchTargetFromProfile("HiFiMAN Deva Pro · HMS Harman OE", "Deva Pro (HMS Harman OE)"),
+        )
+        assertEquals(
+            AutoEqTargets.HARMAN_IE_2019,
+            AutoEqTargets.matchTargetFromProfile("Simgot Audio EW300 · Harman IE 19", "EW300"),
+        )
+        assertEquals(
+            AutoEqTargets.HMS_HARMAN_OE,
+            AutoEqTargets.matchTargetFromProfile("", "Deva Pro (HMS Harman OE)"),
+        )
+        assertEquals(
+            AutoEqTargets.JM1_HARMAN,
+            AutoEqTargets.matchTargetFromProfile("", "JM-1 Harman · Black Pearl"),
+        )
+        // Measurement sources, edition tags, and generic presets must NOT false-match a target
+        assertEquals(null, AutoEqTargets.matchTargetFromProfile("Sennheiser HD 600 · oratory1990", "HD 600"))
+        assertEquals(null, AutoEqTargets.matchTargetFromProfile("Simgot EW300 · crinacle", "EW300 (silver)"))
+        assertEquals(null, AutoEqTargets.matchTargetFromProfile("", "Bass boost"))
+        // Ambiguous truncated prefix ("HMS Harm" matches both IE and OE) returns null; unambiguous 40-char truncation matches
+        assertEquals(null, AutoEqTargets.matchTargetFromProfile("Some Very Very Long Headphone · HMS Harm", "Custom"))
+        assertEquals(
+            AutoEqTargets.JM1_HARMAN,
+            AutoEqTargets.matchTargetFromProfile("Some Very Very Long Model · JM-1 Harma", "Custom"),
+        )
+    }
+
+    @Test fun `isFormFactorCompatible enforces OE vs IE target boundaries while keeping universal targets`() {
+        val overEar = AutoEqCatalog.Entry("HiFiMAN Deva Pro", "crinacle", "GRAS 43AG-7", "over-ear", "crinacle/over-ear/HiFiMAN Deva Pro")
+        val inEar = AutoEqCatalog.Entry("Simgot EW300", "crinacle", "711", "in-ear", "crinacle/in-ear/Simgot EW300")
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.HMS_HARMAN_OE, overEar))
+        assertFalse(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.HMS_HARMAN_OE, inEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.HARMAN_IE_2019, inEar))
+        assertFalse(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.HARMAN_IE_2019, overEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.DEFAULT, overEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.DEFAULT, inEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.FLAT, overEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.FLAT, inEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.DF_5128_TILT, overEar))
+        assertTrue(AutoEqTargets.isFormFactorCompatible(AutoEqTargets.DF_5128_TILT, inEar))
+    }
+
+    @Test fun `matchSimulatedModelName resolves paired legacy simulation profile names`() {
+        val ew300 = AutoEqCatalog.Entry("Simgot EW300", "crinacle", "711", "in-ear", "crinacle/in-ear/Simgot EW300")
+        val hd600 = AutoEqCatalog.Entry("Sennheiser HD 600", "oratory1990", "GRAS", "over-ear", "oratory1990/over-ear/Sennheiser HD 600")
+        val entries = listOf(ew300, hd600)
+
+        assertTrue(AutoEqCatalog.hasSimulationArrow("Deva Pro -> EW300"))
+        assertTrue(AutoEqCatalog.hasSimulationArrow("Deva Pro → HD 600"))
+        assertFalse(AutoEqCatalog.hasSimulationArrow("Deva Pro (HMS Harman OE)"))
+
+        assertEquals(ew300, AutoEqCatalog.matchSimulatedModelName(entries, "Deva Pro -> EW300"))
+        assertEquals(hd600, AutoEqCatalog.matchSimulatedModelName(entries, "Deva Pro → HD 600"))
+        assertEquals(null, AutoEqCatalog.matchSimulatedModelName(entries, "Deva Pro (HMS Harman OE)"))
     }
 }

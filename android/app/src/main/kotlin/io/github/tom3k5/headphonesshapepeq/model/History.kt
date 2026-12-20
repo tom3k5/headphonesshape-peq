@@ -15,8 +15,10 @@ data class EqState(
     val preampDb: Double? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val headphone: ProfileHeadphone? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val targetId: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val simulatedModel: ProfileHeadphone? = null,
 ) {
-    constructor(p: Profile) : this(p.bands, p.preampDb, p.headphone, p.dacSettings)
+    constructor(p: Profile) : this(p.bands, p.preampDb, p.headphone, p.dacSettings, p.targetId, p.simulatedModel)
 }
 
 /**

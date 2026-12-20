@@ -126,6 +126,7 @@ import io.github.tom3k5.headphonesshapepeq.core.isPass
 import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
+import io.github.tom3k5.headphonesshapepeq.model.Notice
 import io.github.tom3k5.headphonesshapepeq.model.Page
 import io.github.tom3k5.headphonesshapepeq.model.DacEditor
 import io.github.tom3k5.headphonesshapepeq.model.Sender
@@ -167,6 +168,7 @@ interface TuneActions {
     fun band(index: Int)
     fun sendDetails()
     fun quickSave(p: Profile)
+    fun revertToSent(p: Profile) {}
     fun service()
 }
 
@@ -228,10 +230,11 @@ fun TuneScreen(
     val simplified = if (onDac) sender.simplifiedOnDac(p) else null
     var holding by remember { mutableStateOf(false) }
     val previewing = simplified != null && holding
-    var showTarget by remember(connectedHeadphone != null || simulatedModel != null) {
-        mutableStateOf(connectedHeadphone != null || simulatedModel != null)
+    val loadEpoch = model.profileLoadEpoch
+    var showTarget by remember(p.id, loadEpoch, connectedHeadphone != null || simulatedModel != null || selectedTargetId != AutoEqTargets.DEFAULT.id) {
+        mutableStateOf(connectedHeadphone != null || simulatedModel != null || selectedTargetId != AutoEqTargets.DEFAULT.id)
     }
-    var showOriginal by remember(connectedHeadphone) { mutableStateOf(connectedHeadphone != null) }
+    var showOriginal by remember(p.id, loadEpoch, connectedHeadphone) { mutableStateOf(connectedHeadphone != null) }
     var targetCurve by remember(connectedHeadphone, selectedTargetId, simulatedModel, showTarget) { mutableStateOf<DoubleArray?>(null) }
     var originalCurve by remember(connectedHeadphone, showOriginal) { mutableStateOf<DoubleArray?>(null) }
     val selectedTargetSpec = remember(selectedTargetId) { AutoEqTargets.findById(selectedTargetId) }
@@ -264,15 +267,15 @@ fun TuneScreen(
 
     var eqMode by remember { mutableStateOf(EqEditMode.MIXER) }
     var peqParam by remember { mutableStateOf(Param.GAIN) }
-    var axisLock by remember { mutableStateOf(GraphAxisLock.FREE) }
+    var axisLock by remember(p.id, loadEpoch) { mutableStateOf(GraphAxisLock.FREE) }
     var showCramping by remember { mutableStateOf(false) }
-    var localBypass by remember(p.id) { mutableStateOf(false) }
-    var showToneTilt by remember { mutableStateOf(false) }
-    var bassTiltDb by remember(p.id) { mutableDoubleStateOf(0.0) }
-    var vocalsTiltDb by remember(p.id) { mutableDoubleStateOf(0.0) }
-    var airTiltDb by remember(p.id) { mutableDoubleStateOf(0.0) }
-    var macroBaseBands by remember(p.id, simulatedModel?.relativeDir, selectedTargetId) { mutableStateOf<List<Band>?>(null) }
-    var lastMacroBands by remember(p.id) { mutableStateOf<List<Band>?>(null) }
+    var localBypass by remember(p.id, loadEpoch) { mutableStateOf(false) }
+    var showToneTilt by remember(p.id, loadEpoch) { mutableStateOf(false) }
+    var bassTiltDb by remember(p.id, loadEpoch) { mutableDoubleStateOf(0.0) }
+    var vocalsTiltDb by remember(p.id, loadEpoch) { mutableDoubleStateOf(0.0) }
+    var airTiltDb by remember(p.id, loadEpoch) { mutableDoubleStateOf(0.0) }
+    var macroBaseBands by remember(p.id, loadEpoch, simulatedModel?.relativeDir, selectedTargetId) { mutableStateOf<List<Band>?>(null) }
+    var lastMacroBands by remember(p.id, loadEpoch) { mutableStateOf<List<Band>?>(null) }
     LaunchedEffect(p.bands.isEmpty()) {
         if (p.bands.isEmpty()) localBypass = false
     }
@@ -530,8 +533,14 @@ fun TuneScreen(
                         abBypassed = abBypassed,
                         hasOriginal = originalCurve != null,
                         onToggleAb = {
-                            if (sender.canAb(p)) sender.toggleAb(p)
-                            else localBypass = !localBypass
+                            when {
+                                sender.canAb(p) -> sender.toggleAb(p)
+                                device.link == Link.CONNECTED && (device.protocol.supportsAb || device.protocol.supportsSlotAb) ->
+                                    model.notice = Notice(UiText.res(R.string.tune_ab_send_first))
+                                device.link == Link.CONNECTED ->
+                                    model.notice = Notice(UiText.res(R.string.tune_ab_hardware_unavailable, device.protocol.caps.name))
+                                else -> localBypass = !localBypass
+                            }
                         },
                         onBeforeSend = { localBypass = false },
                         onOpenDacTab = onOpenDacTab,
@@ -764,6 +773,7 @@ private fun TuneControls(
                         model = model,
                         p = p,
                         sender = sender,
+                        actions = actions,
                         enabled = bandsEnabled,
                         onManualEdit = onManualBandEdit,
                     )
@@ -852,10 +862,33 @@ private fun TuneFoot(
         }
         if (slots) SlotRow(device, p, sender, editor, sender.isOnDac(p),
             modifier = Modifier.padding(top = if (remembered != null) 0.dp else Grid.GROUP - GAP))
-        val abLoudnessDeltaDb = remember(p.bands, p.preampDb, model.protocol) {
+        val abLoudnessDeltaDb = remember(p.bands, p.preampDb, model.protocol, device.link, device.protocol, device.settingValues) {
             runCatching {
                 val effectivePreamp = model.shownPreamp(p)
-                Dsp.loudnessDeltaDb(p.bands, model.protocol.shelfForm, effectivePreamp)
+                val rawDelta = Dsp.loudnessDeltaDb(p.bands, model.protocol.shelfForm, effectivePreamp)
+                if (device.link == Link.CONNECTED && device.protocol.supportsAb) {
+                    val matchedBLevel = if (device.protocol.walkplay == io.github.tom3k5.headphonesshapepeq.core.DeviceProtocol.TRN) {
+                        rawDelta.coerceIn(device.protocol.preampMin, device.protocol.preampMax)
+                    } else {
+                        kotlin.math.round(rawDelta).coerceIn(device.protocol.preampMin, device.protocol.preampMax)
+                    }
+                    rawDelta - matchedBLevel
+                } else if (device.link == Link.CONNECTED && device.protocol.supportsSlotAb && rawDelta < 0.0) {
+                    val t = device.protocol
+                    val stepDb = when {
+                        t.moondrop?.isPosition == true -> 1.0
+                        t.fiio?.bypassSlot != null && t.settings.any { it.id == "volume" && it.writeEnabled && !it.reconnectsAfterWrite } && device.settingValues["volume"]?.value != null ->
+                            if (device.settingValues["volume-steps"]?.value == 1) 0.5 else 1.0
+                        t.fosi != null && t.settings.any { it.id == io.github.tom3k5.headphonesshapepeq.core.native.FamilySettings.VOLUME && it.writeEnabled } -> 1.0
+                        else -> null
+                    }
+                    if (stepDb != null) {
+                        val matched = kotlin.math.round(rawDelta / stepDb) * stepDb
+                        rawDelta - matched
+                    } else rawDelta
+                } else {
+                    rawDelta
+                }
             }.getOrDefault(0.0)
         }
         Row(
@@ -1703,6 +1736,7 @@ private fun BipolarVerticalMixer(
     model: AppModel,
     p: Profile,
     sender: Sender,
+    actions: TuneActions,
     enabled: Boolean,
     onManualEdit: () -> Unit,
 ) {
@@ -1729,7 +1763,11 @@ private fun BipolarVerticalMixer(
             .testTag("bipolar_mixer"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
             if (selBand != null) {
                 val summary = if (!selBand.enabled) {
                     stringResource(R.string.tune_band_muted)
@@ -1740,7 +1778,48 @@ private fun BipolarVerticalMixer(
             } else {
                 Spacer(Modifier.weight(1f))
             }
-            Text(stringResource(R.string.tune_mixer_double_tap), style = Type.small, color = c.textDim, maxLines = 1)
+            val canRestoreProfile = !model.isDraft(p) && model.canRevertToSent(p)
+            val canZeroBands = model.hasNonFlatEq(p)
+            if (canRestoreProfile) {
+                val chipShape = RoundedCornerShape(Radii.S)
+                Text(
+                    text = stringResource(R.string.tune_mixer_restore),
+                    style = Type.small,
+                    color = c.accent,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(c.accent.copy(alpha = 0.14f))
+                        .clickable(enabled = enabled, role = Role.Button) {
+                            haptics.tap()
+                            manualState.value()
+                            sender.leaveAb { actions.revertToSent(profState.value) }
+                        }
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                        .testTag("mixer_restore_profile"),
+                )
+            }
+            if (canZeroBands) {
+                val chipShape = RoundedCornerShape(Radii.S)
+                Text(
+                    text = stringResource(R.string.tune_mixer_zero),
+                    style = Type.small,
+                    color = c.textDim,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(chipShape)
+                        .background(c.surface2)
+                        .clickable(enabled = enabled, role = Role.Button) {
+                            haptics.centre()
+                            manualState.value()
+                            sender.leaveAb { model.zeroAllBands(profState.value.id) }
+                        }
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                        .testTag("mixer_zero_all"),
+                )
+            } else if (!canRestoreProfile) {
+                Text(stringResource(R.string.tune_mixer_double_tap), style = Type.small, color = c.textDim, maxLines = 1)
+            }
         }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             BoxWithConstraints(Modifier.fillMaxWidth().height(128.dp)) {

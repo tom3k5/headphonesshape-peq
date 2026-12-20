@@ -178,6 +178,40 @@ object AutoEqCatalog {
         return null
     }
 
+    /** True when a profile name encodes a headphone-to-headphone simulation (`"Source -> Target"` or `"Source → Target"`). */
+    fun hasSimulationArrow(profileName: String): Boolean =
+        profileName.contains(" -> ") || profileName.contains('→')
+
+    /**
+     * Best-effort lookup of the simulated target headphone [Entry] from a legacy paired profile name
+     * (e.g. `"Deva Pro -> EW300"` or `"ZSN Pro X → EW300 (silver)"`), used when `Profile.simulatedModel` is not stored on disk.
+     */
+    fun matchSimulatedModelName(entries: List<Entry>, profileName: String): Entry? {
+        if (entries.isEmpty()) return null
+        val arrowIdx = profileName.lastIndexOf(" -> ").takeIf { it >= 0 }
+        val uniIdx = profileName.lastIndexOf('→').takeIf { it >= 0 }
+        val rhs = when {
+            arrowIdx != null && (uniIdx == null || arrowIdx > uniIdx) -> profileName.substring(arrowIdx + 4)
+            uniIdx != null -> profileName.substring(uniIdx + 1)
+            else -> return null
+        }.trim()
+        if (rhs.isEmpty()) return null
+
+        val exact = entries.filter { entry ->
+            entry.name.equals(rhs, ignoreCase = true) ||
+                stripBrandPrefix(entry.name).equals(rhs, ignoreCase = true) ||
+                extractModelName(entry.name).equals(rhs, ignoreCase = true)
+        }
+        if (exact.isNotEmpty()) {
+            return exact.minWithOrNull(compareBy<Entry>({ it.sourceRankValue }, { it.name.length }, { it.relativeDir.length }))
+        }
+        val tokens = rhs.lowercase().split(WHITESPACE_REGEX).filter { it.isNotEmpty() }
+        if (tokens.isEmpty()) return null
+        return search(entries, rhs, limit = 5).firstOrNull { candidate ->
+            tokens.all { tok -> tok in candidate.nameLower }
+        }
+    }
+
     private fun sourceRank(source: String): Int {
         val idx = SOURCE_PRIORITY.indexOfFirst { it.equals(source, ignoreCase = true) }
         return if (idx >= 0) idx else SOURCE_PRIORITY.size

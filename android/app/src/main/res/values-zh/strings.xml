@@ -764,6 +764,10 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="tune_hold_minus_hint">长按 − 删除频段</string>
     <string name="tune_hold_plus_hint">长按 + 添加频段</string>
     <string name="tune_mixer_double_tap">双击 = 0 dB</string>
+    <string name="tune_mixer_zero">归零 0 dB</string>
+    <string name="tune_mixer_restore">恢复</string>
+    <string name="tune_ab_send_first">请先将 EQ 发送到 DAC 再对比 A/B</string>
+    <string name="tune_ab_hardware_unavailable">%1$s 不支持硬件 A/B — 请在 DAC 标签页关闭均衡</string>
     <string name="tune_mode_mixer">混音器（%1$d）</string>
     <string name="tune_mode_peq">精细 PEQ</string>
     <string name="tune_pick_headphones_short">选择型号</string>

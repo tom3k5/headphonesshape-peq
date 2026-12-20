@@ -22,10 +22,13 @@ import io.github.tom3k5.headphonesshapepeq.bt.BtClient
 import io.github.tom3k5.headphonesshapepeq.bt.BtDac
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.coreTexts
+import io.github.tom3k5.headphonesshapepeq.core.Band
 import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.DacImport
 import io.github.tom3k5.headphonesshapepeq.core.DeviceFit
+import io.github.tom3k5.headphonesshapepeq.core.DeviceProtocol
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
+import io.github.tom3k5.headphonesshapepeq.core.Dsp
 import io.github.tom3k5.headphonesshapepeq.core.native.VolumeTrim
 import io.github.tom3k5.headphonesshapepeq.core.native.WriteRefused
 import io.github.tom3k5.headphonesshapepeq.model.VolumeTrims
@@ -186,6 +189,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
         error = null
         abBypassed = false
         abReference = null
+        abSavedLevel = null
         selectedSlot = null
         openPending = true
         lastProtocol = null
@@ -870,6 +874,12 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     var abBypassed by mutableStateOf(false)
         private set
     private var abReference: DacSnapshot? = null
+    private sealed interface AbSavedLevel {
+        data class MoondropGlobal(val db: Double) : AbSavedLevel
+        data class FiioVolume(val steps: Int) : AbSavedLevel
+        data class FosiVolume(val steps: Int) : AbSavedLevel
+    }
+    private var abSavedLevel: AbSavedLevel? = null
     /** Read-only outside: a screen or the sender captures it when a gesture starts and refuses the send if the DAC changed since. */
     @Volatile internal var connectionEpoch = 0L
         private set
@@ -1309,6 +1319,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                     cancelFactoryReset()
                     abBypassed = false
                     abReference = null
+                    abSavedLevel = null
                     snapshot = null
                     // A KA15 can report a detach right after the connect read while it stays plugged in, with no attach after it
                     // (Pixel, 14.10.2026): read again when the DAC is still there; a real unplug finds none and reads nothing.
@@ -1395,6 +1406,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
             error = null
             abBypassed = false
             abReference = null
+            abSavedLevel = null
             selectedSlot = null
             openPending = true
             dropDacWork()
@@ -1428,6 +1440,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
             snapshot = null
             abBypassed = false
             abReference = null
+            abSavedLevel = null
             selectedSlot = null
             openPending = true
             dropDacWork()
@@ -1820,39 +1833,85 @@ class DeviceController(private val context: Context, private val scope: Coroutin
             }
     }
 
-    /** Toggle against the actual A registers (WalkPlay RAM or slot-switch A/B such as MOONDROP Position 7 <-> 0). */
+    /** Toggle against the actual A registers (WalkPlay RAM for Micro/TRN, or slot/switch A/B for MOONDROP Position, FiiO/SnowSky, Fosi DS3). */
     suspend fun switchAb(bypass: Boolean): SendOutcome {
         if (!protocol.supportsAb && !protocol.supportsSlotAb) return refused(R.string.ab_unavailable, "A/B unavailable on ${protocol.caps.name}", protocol.caps.name)
         if (bypass == abBypassed) return SendOutcome(true, null)
         if (protocol.supportsSlotAb) return switchSlotAb(bypass)
         val reference = (if (bypass) snapshot else abReference) ?: return forgetAb(UiText.res(R.string.reason_dac_state_unknown), "DAC STATE UNKNOWN")
         val d = findDac() ?: run {
-            abBypassed = false; abReference = null; snapshot = null; link = Link.NO_DAC
+            abBypassed = false; abReference = null; abSavedLevel = null; snapshot = null; link = Link.NO_DAC
             return refused(R.string.reason_no_dac, "NO DAC")
         }
         if (!permitted(d)) { link = Link.NEEDS_PERMISSION; return forgetAb(UiText.res(R.string.reason_no_permission), "NO PERMISSION") }
         if (busy) return forgetAb(UiText.res(R.string.reason_dac_busy), "DAC BUSY")
+        val isTrn = protocol.walkplay == DeviceProtocol.TRN
+        val lenByte = if (isTrn) WalkPlay.TRN_BAND_LEN else WalkPlay.BAND_LEN
+        val bandDelayMs = if (isTrn) 25L else 20L
+        val commitDelayMs = if (isTrn) 50L else 0L
+        fun bandWriteFor(r: WalkPlay.Registers, flat: Boolean): WalkPlay.BandWrite {
+            val isShelf = r.typeCode == WalkPlay.TYPE_LSQ || r.typeCode == WalkPlay.TYPE_HSQ
+            val qScale = if (!flat && isTrn && isShelf) kotlin.math.sqrt(2.0) else 1.0
+            val intendedQ = (r.q256 / 256.0) / qScale
+            val typeCode = if (flat && (r.typeCode == WalkPlay.TYPE_LP || r.typeCode == WalkPlay.TYPE_HP)) WalkPlay.TYPE_PK else r.typeCode
+            return WalkPlay.BandWrite(
+                index = r.index,
+                freq = r.freq.toDouble(),
+                gainDb = if (flat) 0.0 else r.gain256 / 256.0,
+                q = intendedQ,
+                typeCode = typeCode,
+                qScale = qScale,
+                rateHz = protocol.caps.coefficientRateHz,
+            )
+        }
+        // Equal-loudness B target: K-weighted perceptual loudness of A, matched to 0.1 dB on TRN via whole-dB RAM preamp
+        // plus an exact 0.000 dB-ripple complementary LS+HS flat cut (0..-0.9 dB) in bands 0 & 1; whole-dB RAM preamp on Micro.
+        val activeBandsA = reference.bands.mapNotNull { b ->
+            if (!b.enabled) null
+            else {
+                val r = b.registers
+                val isShelf = r.typeCode == WalkPlay.TYPE_LSQ || r.typeCode == WalkPlay.TYPE_HSQ
+                val qScale = if (isTrn && isShelf) kotlin.math.sqrt(2.0) else 1.0
+                Band("b${r.index}", b.type, r.freq.toDouble(), r.gain256 / 256.0, (r.q256 / 256.0) / qScale, enabled = true)
+            }
+        }
+        val refPreamp = reference.preampDb ?: 0
+        val loudnessA = Dsp.loudnessDeltaDb(activeBandsA, protocol.shelfForm, refPreamp.toDouble())
+        val clampedTarget = loudnessA.coerceIn(protocol.preampMin, protocol.preampMax)
+        val useSubDbTrim = isTrn && reference.bands.size >= 2
+        val bypassPreampDb = if (useSubDbTrim) {
+            kotlin.math.ceil(clampedTarget - 1e-6).toInt().coerceIn(protocol.preampMin.toInt(), protocol.preampMax.toInt())
+        } else {
+            kotlin.math.round(clampedTarget).toInt().coerceIn(protocol.preampMin.toInt(), protocol.preampMax.toInt())
+        }
+        val fracCutDb = if (useSubDbTrim) (Math.round((clampedTarget - bypassPreampDb) * 10.0) / 10.0).coerceIn(-0.9, 0.0) else 0.0
+        val trimSlots = if (fracCutDb <= -0.05) setOf(0, 1) else emptySet()
+        val touchedRegs = reference.bands.map { it.registers }.filter {
+            it.gain256 != 0 || it.typeCode == WalkPlay.TYPE_LP || it.typeCode == WalkPlay.TYPE_HP || it.index in trimSlots
+        }
+        fun bypassBandWrite(r: WalkPlay.Registers): WalkPlay.BandWrite = when (r.index) {
+            0 -> if (0 in trimSlots) WalkPlay.BandWrite(0, 1000.0, fracCutDb, 1.0, WalkPlay.TYPE_LSQ, qScale = 1.0, rateHz = protocol.caps.coefficientRateHz) else bandWriteFor(r, flat = true)
+            1 -> if (1 in trimSlots) WalkPlay.BandWrite(1, 1000.0, fracCutDb, 1.0, WalkPlay.TYPE_HSQ, qScale = 1.0, rateHz = protocol.caps.coefficientRateHz) else bandWriteFor(r, flat = true)
+            else -> bandWriteFor(r, flat = true)
+        }
+        val tempPreampDb: Int? = if (bypassPreampDb != refPreamp) (if (bypass) bypassPreampDb else refPreamp) else null
         if (bypass) {
             // B is entered only when A can be put back: the restoring sequence is encoded (and so checked) first.
-            val restore = reference.bands.map { it.registers }.filter { it.gain256 != 0 }.map { r ->
-                WalkPlay.BandWrite(r.index, r.freq.toDouble(), r.gain256 / 256.0, r.q256 / 256.0, r.typeCode, rateHz = protocol.caps.coefficientRateHz)
-            }
-            if (runCatching { WalkPlay.temporaryBandSequence(restore, reference.slot) }.isFailure) {
+            val restore = touchedRegs.map { bandWriteFor(it, flat = false) }
+            if (runCatching { WalkPlay.temporaryBandSequence(restore, reference.slot, lenByte, bandDelayMs, commitDelayMs, preampDb = if (tempPreampDb != null) refPreamp else null) }.isFailure) {
                 return refused(R.string.ab_blocked, "A/B blocked: a band on the DAC does not fit its filter format, so A could not be restored. Nothing was changed.")
             }
         }
         val epoch = connectionEpoch
-        val bands = reference.bands.map { it.registers }.filter { it.gain256 != 0 }.map { r ->
-            WalkPlay.BandWrite(r.index, r.freq.toDouble(), if (bypass) 0.0 else r.gain256 / 256.0, r.q256 / 256.0, r.typeCode, rateHz = protocol.caps.coefficientRateHz)
-        }
+        val bands = if (bypass) touchedRegs.map(::bypassBandWrite) else touchedRegs.map { bandWriteFor(it, flat = false) }
         busy = true
         return try {
-            client.writeTemporaryBands(d, bands, reference.slot)
+            client.writeTemporaryBands(d, bands, reference.slot, preampDb = tempPreampDb)
             if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
             abBypassed = bypass
             abReference = if (bypass) reference else null
             error = null
-            UsbLog.line("A/B: ${if (bypass) "B - EQ OFF, PREAMP KEPT" else "A restored"}")
+            UsbLog.line("A/B: ${if (bypass) "B - EQ OFF, PREAMP ${tempPreampDb ?: refPreamp} dB${if (trimSlots.isNotEmpty()) " + ${fracCutDb} dB trim" else ""} (K-weighted matched)" else "A restored (preamp $refPreamp dB)"}")
             SendOutcome(true, null)
         } catch (e: Exception) {
             // a cancelled switch leaves the DAC on A or B: what it holds is unknown, as after a failed one
@@ -1865,11 +1924,21 @@ class DeviceController(private val context: Context, private val scope: Coroutin
         }
     }
 
-    /** Hardware A/B via slot switch (MOONDROP Position: Default slot 0 for B, Custom slot 7 for A). */
+    /** K-weighted perceptual loudness delta (dB) of the EQ held in [reference] relative to 0 dB flat bypass. */
+    private fun snapshotLoudnessA(reference: DacSnapshot): Double? {
+        val eq = (reference.importExact() as? DacImport.Ready)?.eq
+            ?: activeProfileProvider?.invoke()?.let { p -> io.github.tom3k5.headphonesshapepeq.core.ImportedEq(p.bands, protocol.shownPreamp(p)) }
+            ?: return null
+        return runCatching {
+            Dsp.loudnessDeltaDb(eq.bands, protocol.shelfForm, eq.preampDb ?: 0.0)
+        }.getOrNull()
+    }
+
+    /** Hardware A/B via slot/switch (MOONDROP Position 7 <-> 0, FiiO/SnowSky user <-> bypass slot, Fosi DS3 EQ switch) with safe attenuating loudness match. */
     private suspend fun switchSlotAb(bypass: Boolean): SendOutcome {
         val reference = (if (bypass) snapshot else abReference) ?: return forgetAb(UiText.res(R.string.reason_dac_state_unknown), "DAC STATE UNKNOWN")
         val d = findDac() ?: run {
-            abBypassed = false; abReference = null; snapshot = null; link = Link.NO_DAC
+            abBypassed = false; abReference = null; abSavedLevel = null; snapshot = null; link = Link.NO_DAC
             return refused(R.string.reason_no_dac, "NO DAC")
         }
         if (!permitted(d)) { link = Link.NEEDS_PERMISSION; return forgetAb(UiText.res(R.string.reason_no_permission), "NO PERMISSION") }
@@ -1877,37 +1946,198 @@ class DeviceController(private val context: Context, private val scope: Coroutin
         val epoch = connectionEpoch
         busy = true
         return try {
-            val result = client.selectDawnEqIndex(
-                d,
-                optionOrSlot = if (bypass) 0 else 1,
-                context = context,
-                fallbackProfile = activeProfileProvider?.invoke(),
-            )
-            if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
-            if (!result.verified) {
-                val msg = result.mismatches.firstOrNull() ?: "Slot switch failed"
-                result.readBack?.let {
-                    snapshot = it
-                    publishFamilySettings()
+            when {
+                protocol.moondrop?.isPosition == true -> {
+                    val model = protocol.moondrop!!
+                    if (bypass) {
+                        val globalA = (reference.familyState as? FamilyState.Dawn)?.snapshot?.globalGain?.db ?: 0.0
+                        val loudnessA = snapshotLoudnessA(reference) ?: 0.0
+                        val globalB = if (loudnessA < -0.5) {
+                            kotlin.math.round(globalA + loudnessA).coerceIn(model.globalGainMinDb, globalA)
+                        } else globalA
+                        val needsTrim = globalB < globalA - 0.5
+                        if (needsTrim) {
+                            runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, globalB) }
+                                .onSuccess { if (it.verified) abSavedLevel = AbSavedLevel.MoondropGlobal(globalA) }
+                        }
+                        val result = client.selectDawnEqIndex(
+                            d,
+                            optionOrSlot = 0,
+                            context = context,
+                            fallbackProfile = activeProfileProvider?.invoke(),
+                        )
+                        if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
+                        if (!result.verified) {
+                            (abSavedLevel as? AbSavedLevel.MoondropGlobal)?.let { saved ->
+                                runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, saved.db) }
+                            }
+                            abSavedLevel = null
+                            val msg = result.mismatches.firstOrNull() ?: "Slot switch failed"
+                            result.readBack?.let { snapshot = it; publishFamilySettings() }
+                            abBypassed = false
+                            abReference = null
+                            return SendOutcome(false, UiText.res(R.string.error_switch_failed), msg)
+                        }
+                        abReference = reference
+                        abBypassed = true
+                        error = null
+                        UsbLog.line("A/B Position: B - Default (slot 0)${if (abSavedLevel != null) ", GLOBAL GAIN $globalB dB (loudness matched)" else ""}")
+                        SendOutcome(true, null)
+                    } else {
+                        val savedGlobal = abSavedLevel as? AbSavedLevel.MoondropGlobal
+                        val result = client.selectDawnEqIndex(
+                            d,
+                            optionOrSlot = 1,
+                            context = context,
+                            fallbackProfile = activeProfileProvider?.invoke(),
+                        )
+                        if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
+                        if (!result.verified) {
+                            val msg = result.mismatches.firstOrNull() ?: "Slot switch failed"
+                            result.readBack?.let { snapshot = it; publishFamilySettings() }
+                            abBypassed = false
+                            abReference = null
+                            abSavedLevel = null
+                            return SendOutcome(false, UiText.res(R.string.error_switch_failed), msg)
+                        }
+                        var finalSnap = result.readBack
+                        if (savedGlobal != null) {
+                            runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, savedGlobal.db) }
+                                .onSuccess { r -> if (r.readBack != null) finalSnap = r.readBack }
+                        }
+                        finalSnap?.let { snapshot = it; publishFamilySettings() }
+                        abBypassed = false
+                        abReference = null
+                        abSavedLevel = null
+                        error = null
+                        UsbLog.line("A/B Position: A - Custom restored${if (savedGlobal != null) ", GLOBAL GAIN ${savedGlobal.db} dB" else ""}")
+                        SendOutcome(true, null)
+                    }
                 }
-                abBypassed = false
-                abReference = null
-                return SendOutcome(false, UiText.res(R.string.error_switch_failed), msg)
-            }
-            if (bypass) {
-                abReference = reference
-                abBypassed = true
-            } else {
-                result.readBack?.let {
-                    snapshot = it
-                    publishFamilySettings()
+                protocol.fiio?.bypassSlot != null -> {
+                    val bypassSlot = protocol.fiio!!.bypassSlot!!
+                    val userSlot = reference.slot
+                    val volRow = protocol.settings.firstOrNull { it.id == "volume" && it.writeEnabled && !it.reconnectsAfterWrite }
+                    if (bypass) {
+                        var appliedVolB: Int? = null
+                        if (volRow != null) {
+                            val volA = settingValues["volume"]?.value
+                            val stepDb = if (settingValues["volume-steps"]?.value == 1) 0.5 else 1.0
+                            val loudnessA = snapshotLoudnessA(reference) ?: 0.0
+                            if (volA != null && loudnessA < -(stepDb * 0.5)) {
+                                val deltaSteps = kotlin.math.round(loudnessA / stepDb).toInt()
+                                val volB = (volA + deltaSteps).coerceIn(volRow.min, volA)
+                                if (volB < volA) {
+                                    val vr = runCatching { client.writeSetting(d, "volume", volB) }.getOrNull()
+                                    if (vr is SettingWriteOutcome.Verified) {
+                                        abSavedLevel = AbSavedLevel.FiioVolume(volA)
+                                        appliedVolB = volB
+                                    }
+                                }
+                            }
+                        }
+                        val confirmed = client.selectBypassSlot(d)
+                        if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
+                        if (confirmed != bypassSlot) {
+                            (abSavedLevel as? AbSavedLevel.FiioVolume)?.let { saved ->
+                                runCatching { client.writeSetting(d, "volume", saved.steps) }
+                            }
+                            abSavedLevel = null
+                            abBypassed = false
+                            abReference = null
+                            return SendOutcome(false, UiText.res(R.string.error_switch_failed), "Slot switch asked $bypassSlot, got $confirmed")
+                        }
+                        abReference = reference
+                        abBypassed = true
+                        error = null
+                        UsbLog.line("A/B FiiO: B - Bypass (slot $bypassSlot)${if (appliedVolB != null) ", volume $appliedVolB (loudness matched)" else ""}")
+                        SendOutcome(true, null)
+                    } else {
+                        val savedVol = abSavedLevel as? AbSavedLevel.FiioVolume
+                        val confirmed = client.selectSlot(d, userSlot)
+                        if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
+                        if (confirmed != userSlot) {
+                            abBypassed = false
+                            abReference = null
+                            abSavedLevel = null
+                            return SendOutcome(false, UiText.res(R.string.error_switch_failed), "Slot switch asked $userSlot, got $confirmed")
+                        }
+                        if (savedVol != null) {
+                            runCatching { client.writeSetting(d, "volume", savedVol.steps) }
+                        }
+                        abBypassed = false
+                        abReference = null
+                        abSavedLevel = null
+                        error = null
+                        UsbLog.line("A/B FiiO: A - USER slot $userSlot restored${if (savedVol != null) ", volume ${savedVol.steps}" else ""}")
+                        SendOutcome(true, null)
+                    }
                 }
-                abBypassed = false
-                abReference = null
+                protocol.fosi != null -> {
+                    val volRow = protocol.settings.firstOrNull { it.id == FamilySettings.VOLUME && it.writeEnabled }
+                    if (bypass) {
+                        var appliedVolB: Int? = null
+                        if (volRow != null) {
+                            val volA = (reference.familyState as? FamilyState.Fosi)?.snapshot?.settings?.volume
+                                ?: settingValues[FamilySettings.VOLUME]?.value
+                            val loudnessA = snapshotLoudnessA(reference) ?: 0.0
+                            if (volA != null && loudnessA < -0.5) {
+                                val volB = (volA + kotlin.math.round(loudnessA).toInt()).coerceIn(volRow.min, volA)
+                                if (volB < volA) {
+                                    val vr = runCatching { client.writeFosiSetting(d, FamilySettings.VOLUME, volB, confirmed = false) }.getOrNull()
+                                    if (vr?.verified == true) {
+                                        abSavedLevel = AbSavedLevel.FosiVolume(volA)
+                                        appliedVolB = volB
+                                    }
+                                }
+                            }
+                        }
+                        val result = client.writeFosiSetting(d, FamilySettings.EQ_SWITCH, 0, confirmed = false)
+                        if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
+                        if (!result.verified) {
+                            (abSavedLevel as? AbSavedLevel.FosiVolume)?.let { saved ->
+                                runCatching { client.writeFosiSetting(d, FamilySettings.VOLUME, saved.steps, confirmed = false) }
+                            }
+                            abSavedLevel = null
+                            val msg = result.mismatches.firstOrNull() ?: "EQ switch failed"
+                            result.readBack?.let { snapshot = it; publishFamilySettings() }
+                            abBypassed = false
+                            abReference = null
+                            return SendOutcome(false, UiText.res(R.string.error_switch_failed), msg)
+                        }
+                        abReference = reference
+                        abBypassed = true
+                        error = null
+                        UsbLog.line("A/B Fosi: B - EQ OFF${if (appliedVolB != null) ", volume $appliedVolB (loudness matched)" else ""}")
+                        SendOutcome(true, null)
+                    } else {
+                        val savedVol = abSavedLevel as? AbSavedLevel.FosiVolume
+                        val result = client.writeFosiSetting(d, FamilySettings.EQ_SWITCH, 1, confirmed = false)
+                        if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
+                        if (!result.verified) {
+                            val msg = result.mismatches.firstOrNull() ?: "EQ switch failed"
+                            result.readBack?.let { snapshot = it; publishFamilySettings() }
+                            abBypassed = false
+                            abReference = null
+                            abSavedLevel = null
+                            return SendOutcome(false, UiText.res(R.string.error_switch_failed), msg)
+                        }
+                        var finalSnap = result.readBack
+                        if (savedVol != null) {
+                            runCatching { client.writeFosiSetting(d, FamilySettings.VOLUME, savedVol.steps, confirmed = false) }
+                                .onSuccess { r -> if (r.readBack != null) finalSnap = r.readBack }
+                        }
+                        finalSnap?.let { snapshot = it; publishFamilySettings() }
+                        abBypassed = false
+                        abReference = null
+                        abSavedLevel = null
+                        error = null
+                        UsbLog.line("A/B Fosi: A - EQ ON restored${if (savedVol != null) ", volume ${savedVol.steps}" else ""}")
+                        SendOutcome(true, null)
+                    }
+                }
+                else -> refused(R.string.ab_unavailable, "A/B unavailable on ${protocol.caps.name}", protocol.caps.name)
             }
-            error = null
-            UsbLog.line("A/B slot switch: ${if (bypass) "B - Default (slot 0)" else "A - Custom restored"}")
-            SendOutcome(true, null)
         } catch (e: Exception) {
             if (e is CancellationException) { forgetAb(UiText.res(R.string.reason_dac_state_unknown), "A/B CANCELLED"); throw e }
             UsbLog.line("A/B slot switch failed: ${e.message}")
@@ -1921,6 +2151,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     private fun forgetAb(reason: UiText, log: String): SendOutcome {
         abBypassed = false
         abReference = null
+        abSavedLevel = null
         snapshot = null // partial switch: UI returns to A, but the DAC state is unknown, not ON DAC
         error = reason
         return SendOutcome(false, reason, log)

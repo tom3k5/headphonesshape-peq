@@ -17,6 +17,29 @@ object AutoEqTargets {
     const val GRID_POINTS = 128
     val TARGET_GRID: Dsp.FreqGrid by lazy { Dsp.FreqGrid(Dsp.logFreqs(GRID_POINTS, Dsp.FMIN, Dsp.FMAX)) }
 
+    /**
+     * Psychoacoustic frequency weights for AutoEQ fitting (inspired by jaakkopasanen/AutoEq treble transition & Squiglink):
+     * full precision (1.0) across 20 Hz – 6 kHz, smooth taper to 0.50 at 10 kHz, and 0.25 at 20 kHz so precious DAC bands
+     * focus on audible bass/mid/presence accuracy instead of chasing >10 kHz coupler artifacts.
+     */
+    internal val AUTOEQ_WEIGHTS: DoubleArray by lazy {
+        val freqs = TARGET_GRID.freqs
+        DoubleArray(GRID_POINTS) { i ->
+            val f = freqs[i]
+            when {
+                f <= 6_000.0 -> 1.0
+                f <= 10_000.0 -> {
+                    val t = (ln(f) - ln(6_000.0)) / (ln(10_000.0) - ln(6_000.0))
+                    1.0 - 0.50 * t
+                }
+                else -> {
+                    val t = ((ln(f) - ln(10_000.0)) / (ln(Dsp.FMAX) - ln(10_000.0))).coerceIn(0.0, 1.0)
+                    0.50 - 0.25 * t
+                }
+            }
+        }
+    }
+
     fun targetCsvUrl(csvFile: String): String = BASE_TARGETS_URL + encodePathSegment(csvFile)
 
     data class TargetSpec(
@@ -83,6 +106,53 @@ object AutoEqTargets {
     fun findById(id: String?): TargetSpec = ALL_TARGETS.firstOrNull { it.id == id } ?: DEFAULT
 
     /**
+     * Best-effort lookup of a non-default [TargetSpec] from a legacy profile's `subtitle` / `name`
+     * (e.g. `subtitle = "HiFiMAN Deva Pro · HMS Harman OE"` or `name = "Deva Pro (HMS Harman OE)"`)
+     * when `Profile.targetId` was not stored on disk. Returns null for plain / AutoEq-default profiles.
+     */
+    fun matchTargetFromProfile(subtitle: String, name: String = ""): TargetSpec? {
+        val candidates = ALL_TARGETS.filterNot { it.isDefault }
+        fun exactMatch(token: String): TargetSpec? {
+            val t = token.trim()
+            if (t.isEmpty()) return null
+            return candidates.firstOrNull {
+                it.shortLabel.equals(t, ignoreCase = true) ||
+                    it.label.equals(t, ignoreCase = true) ||
+                    it.id.equals(t, ignoreCase = true)
+            }
+        }
+
+        val sub = subtitle.trim()
+        if (sub.isNotEmpty()) {
+            val sepIdx = sub.indexOf(" · ")
+            if (sepIdx >= 0) {
+                val tail = sub.substring(sepIdx + 3).trim()
+                exactMatch(tail)?.let { return it }
+                if (sub.length >= 38 && tail.length >= 4) {
+                    val prefixMatches = candidates.filter {
+                        it.shortLabel.startsWith(tail, ignoreCase = true) ||
+                            it.label.startsWith(tail, ignoreCase = true)
+                    }
+                    if (prefixMatches.size == 1) return prefixMatches[0]
+                }
+            }
+        }
+
+        val n = name.trim()
+        if (n.isNotEmpty()) {
+            if (n.endsWith(")")) {
+                val open = n.lastIndexOf('(')
+                if (open >= 0 && open < n.lastIndex - 1) {
+                    exactMatch(n.substring(open + 1, n.lastIndex))?.let { return it }
+                }
+            }
+            val head = n.substringBefore(" · ").trim()
+            exactMatch(head)?.let { return it }
+        }
+        return null
+    }
+
+    /**
      * Returns the baseline target curve and bass shelf that `jaakkopasanen/AutoEq/results/` used for [entry].
      * Derived from AutoEq's `dbtools/create_webapp_data.py` target compatibility mapping.
      */
@@ -132,6 +202,32 @@ object AutoEqTargets {
         if (entry == null) return ALL_TARGETS
         val recommended = compatibleTargets(entry).filter { it != FLAT }
         return (recommended + ALL_TARGETS).distinct()
+    }
+
+    private val OVER_EAR_TARGET_IDS = setOf(
+        HARMAN_OE_2018.id, HARMAN_OE_2018_NB.id, ORATORY_OE.id,
+        HARMAN_OE_2015.id, HARMAN_OE_2013.id, HMS_HARMAN_OE.id,
+    )
+
+    private val IN_EAR_TARGET_IDS = setOf(
+        HARMAN_IE_2019.id, HARMAN_IE_2019_NB.id, ORATORY_IE.id, ORATORY_IE_NB.id,
+        AUTOEQ_IE_NB.id, JM1_HARMAN.id, JM1_HARMAN_NB.id, HMS_HARMAN_IE.id,
+    )
+
+    /**
+     * True when [target] makes acoustic sense for [entry]'s form factor (e.g. Over-Ear targets stay valid across
+     * Over-Ear/On-Ear switches and universal targets like Default/Flat/DF fit everything, while switching Over-Ear
+     * <-> In-Ear rejects mismatched coupler targets).
+     */
+    fun isFormFactorCompatible(target: TargetSpec, entry: AutoEqCatalog.Entry): Boolean {
+        val form = entry.formFactor?.lowercase().orEmpty()
+        if (form.isBlank()) return true
+        val isOverEar = form == "over-ear" || form == "on-ear"
+        return when (target.id) {
+            in OVER_EAR_TARGET_IDS -> isOverEar
+            in IN_EAR_TARGET_IDS -> !isOverEar
+            else -> true
+        }
     }
 
     /** Parses an AutoEq `targets` CSV file (`frequency,raw`) into sorted `(freqHz, db)` points. */
@@ -274,6 +370,54 @@ object AutoEqTargets {
         return y0 + t * (y1 - y0)
     }
 
+    /** Measurement rig family identifier used to detect cross-rig headphone simulation (e.g. GRAS 711 vs B&K 5128 vs HMS). */
+    fun rigGroup(entry: AutoEqCatalog.Entry): String {
+        val src = entry.source.lowercase()
+        val rig = entry.rig?.lowercase().orEmpty()
+        val form = entry.formFactor?.lowercase().orEmpty()
+        val hmsLegacy = src == "innerfidelity" || src == "headphone.com legacy" || (src == "rtings" && "hms" in rig)
+        val bk5128Or4620 = "5128" in rig || "4620" in rig
+        return when {
+            hmsLegacy -> "hms"
+            src == "crinacle" && "ears" in rig -> "ears"
+            bk5128Or4620 || (src == "hypethesonics" && form == "over-ear") -> "bk5128"
+            else -> "gras711"
+        }
+    }
+
+    /**
+     * Progressive fractional-octave Gaussian smoothing above 6 kHz (identity <= 5 kHz, ramping to ~1/3 oct above 8 kHz)
+     * to avoid chasing narrow ear-simulator pinna/coupler resonances in the treble.
+     */
+    internal fun smoothTreble(curve: DoubleArray, grid: Dsp.FreqGrid = TARGET_GRID): DoubleArray {
+        val n = curve.size
+        val freqs = grid.freqs
+        val lnFreqs = DoubleArray(n) { ln(freqs[it]) }
+        val out = DoubleArray(n)
+        for (i in 0 until n) {
+            val f = freqs[i]
+            if (f <= 5_000.0) {
+                out[i] = curve[i]
+                continue
+            }
+            val octWidth = if (f >= 8_000.0) 1.0 / 3.0 else (1.0 / 3.0) * ((ln(f) - ln(5_000.0)) / (ln(8_000.0) - ln(5_000.0)))
+            val sigma = (octWidth * ln(2.0)) / 2.355
+            val inv2s2 = 1.0 / (2.0 * sigma * sigma)
+            var wSum = 0.0
+            var acc = 0.0
+            val li = lnFreqs[i]
+            for (j in 0 until n) {
+                val d = lnFreqs[j] - li
+                if (abs(d) > 3.5 * sigma) continue
+                val w = kotlin.math.exp(-d * d * inv2s2)
+                wSum += w
+                acc += w * curve[j]
+            }
+            out[i] = if (wSum > 0.0) acc / wSum else curve[i]
+        }
+        return out
+    }
+
     /**
      * Shifts [baselineEq] (from `results/.../ParametricEQ.txt`) from [baselineCurveDb] to [targetCurveDb]
      * and fits up to [caps.bands] hardware filters within [caps].
@@ -300,6 +444,24 @@ object AutoEqTargets {
     ): RetargetResult? {
         val eq1 = retargetDesiredDb(baselineEq, baselineCurveDb, targetCurveDb) ?: return null
         return fitCurveForTarget(eq1, baselineEq.bands, target)
+    }
+
+    /**
+     * Retargets directly from the headphone's reconstructed [originalDb] (`GraphicEQ.txt`) onto [targetCurveDb],
+     * avoiding double-approximation through `ParametricEQ.txt` while still seeding [initialBands] into multi-start.
+     */
+    fun retargetFromOriginal(
+        originalDb: DoubleArray,
+        targetCurveDb: DoubleArray,
+        initialBands: List<Band>,
+        target: DeviceTarget,
+    ): RetargetResult? {
+        if (originalDb.size != GRID_POINTS || targetCurveDb.size != GRID_POINTS) return null
+        val grid = TARGET_GRID
+        val origAligned = alignToMidrangeZero(grid, originalDb)
+        val targAligned = alignToMidrangeZero(grid, targetCurveDb)
+        val desired = smoothTreble(DoubleArray(GRID_POINTS) { i -> targAligned[i] - origAligned[i] }, grid)
+        return fitCurveForTarget(desired, initialBands, target)
     }
 
     /**
@@ -330,6 +492,28 @@ object AutoEqTargets {
         return fitCurveForTarget(eqDesired, emptyList(), target)
     }
 
+    /**
+     * Cross-rig headphone simulation (e.g. GRAS 711 source -> B&K 5128 target): compares each headphone's deviation
+     * from its own rig-compatible baseline target so systematic coupler differences cancel out cleanly.
+     */
+    fun simulateHeadphoneCrossRig(
+        sourceOriginalDb: DoubleArray,
+        sourceBaselineDb: DoubleArray,
+        targetOriginalDb: DoubleArray,
+        targetBaselineDb: DoubleArray,
+        target: DeviceTarget,
+        scale: Double = 1.0,
+    ): RetargetResult? {
+        if (sourceOriginalDb.size != GRID_POINTS || sourceBaselineDb.size != GRID_POINTS ||
+            targetOriginalDb.size != GRID_POINTS || targetBaselineDb.size != GRID_POINTS) return null
+        val grid = TARGET_GRID
+        val srcErr = alignToMidrangeZero(grid, DoubleArray(GRID_POINTS) { i -> sourceOriginalDb[i] - sourceBaselineDb[i] })
+        val tgtErr = alignToMidrangeZero(grid, DoubleArray(GRID_POINTS) { i -> targetOriginalDb[i] - targetBaselineDb[i] })
+        val k = scale.coerceIn(0.0, 1.0)
+        val desired = smoothTreble(DoubleArray(GRID_POINTS) { i -> (tgtErr[i] - srcErr[i]) * k }, grid)
+        return fitCurveForTarget(desired, emptyList(), target)
+    }
+
     private fun retargetDesiredDb(
         baselineEq: ImportedEq,
         baselineCurveDb: DoubleArray,
@@ -338,13 +522,16 @@ object AutoEqTargets {
         if (baselineCurveDb.size != GRID_POINTS || targetCurveDb.size != GRID_POINTS) return null
         val grid = TARGET_GRID
         val eq0 = Dsp.responseDb(baselineEq.bands, ShelfForm.Q, grid)
-        // Keep 1 kHz level aligned across target curves that use different 1 kHz normalization offsets (e.g. JM-1 vs Diffuse Field).
-        val base1k = interpolateArrayAt(grid.freqs, baselineCurveDb, 1000.0)
-        val targ1k = interpolateArrayAt(grid.freqs, targetCurveDb, 1000.0)
-        val refShift = targ1k - base1k
-        return DoubleArray(GRID_POINTS) { i ->
-            eq0[i] + (targetCurveDb[i] - baselineCurveDb[i]) - refShift
-        }
+        // Align baseline and target curves by 300 Hz - 2 kHz midrange average (matching display curves & simulateDesiredDb).
+        val baseMid = midrangeMeanDb(grid, baselineCurveDb)
+        val targMid = midrangeMeanDb(grid, targetCurveDb)
+        val refShift = targMid - baseMid
+        return smoothTreble(
+            DoubleArray(GRID_POINTS) { i ->
+                eq0[i] + (targetCurveDb[i] - baselineCurveDb[i]) - refShift
+            },
+            grid,
+        )
     }
 
     private fun simulateDesiredDb(
@@ -357,9 +544,12 @@ object AutoEqTargets {
         val srcMid = midrangeMeanDb(grid, sourceOriginalDb)
         val tgtMid = midrangeMeanDb(grid, targetOriginalDb)
         val k = scale.coerceIn(0.0, 1.0)
-        return DoubleArray(GRID_POINTS) { i ->
-            ((targetOriginalDb[i] - tgtMid) - (sourceOriginalDb[i] - srcMid)) * k
-        }
+        return smoothTreble(
+            DoubleArray(GRID_POINTS) { i ->
+                ((targetOriginalDb[i] - tgtMid) - (sourceOriginalDb[i] - srcMid)) * k
+            },
+            grid,
+        )
     }
 
     private fun fitCurveForCaps(
@@ -367,7 +557,7 @@ object AutoEqTargets {
         initial: List<Band>,
         caps: DeviceCapabilities,
     ): RetargetResult? {
-        val fitted = EqSimplify.fitCurve(desiredDb, initial, caps.bands, caps, caps.shelfForm) ?: return null
+        val fitted = EqSimplify.fitCurve(desiredDb, initial, caps.bands, caps, caps.shelfForm, weights = AUTOEQ_WEIGHTS) ?: return null
         val maxBoost = Preamp.maxResponseDb(fitted.bands, caps.shelfForm).coerceAtLeast(0.0)
         var preampDb = Preamp.floorTo(-maxBoost, 0.1).coerceIn(Preamp.FLOOR_DB, 0.0)
         if (preampDb + maxBoost > 1e-9 && preampDb > Preamp.FLOOR_DB) {
@@ -388,7 +578,7 @@ object AutoEqTargets {
         val limits = HashMap<String, EqSimplify.BandLimit>()
         var tries = 0
         while (tries++ < MAX_TARGET_FIT_TRIES) {
-            val fitted = EqSimplify.fitCurve(desiredDb, initial, caps.bands, caps, caps.shelfForm, limits) ?: return null
+            val fitted = EqSimplify.fitCurve(desiredDb, initial, caps.bands, caps, caps.shelfForm, limits, weights = AUTOEQ_WEIGHTS) ?: return null
             val bands = normalizeFittedBands(fitted.bands, target)
             val preampDb = preampForTarget(bands, target)
             if (target.readOnly) {
@@ -417,7 +607,7 @@ object AutoEqTargets {
                 b.type.isPass -> 0.0
                 b.type == FilterType.HIGH_SHELF && shelfStep != null ->
                     (Math.round(rawGain / shelfStep) * shelfStep).coerceIn(caps.gainRange(b.type))
-                target.usesWalkPlayRules -> Preamp.floorTo(rawGain, 0.1).coerceIn(caps.gainRange(b.type))
+                target.usesWalkPlayRules -> (Math.round(rawGain * 10.0) / 10.0).coerceIn(caps.gainRange(b.type))
                 else -> rawGain
             }
             val q = b.q.coerceIn(target.qRange(b.type))

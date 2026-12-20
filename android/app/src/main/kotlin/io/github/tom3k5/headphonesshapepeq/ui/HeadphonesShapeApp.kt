@@ -144,10 +144,14 @@ import io.github.tom3k5.headphonesshapepeq.ui.dac.TestDacPage
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import io.github.tom3k5.headphonesshapepeq.R
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The page bar: a control row like any other, [Grid.SIDE] from the screen edge below and beside it, [Grid.GAP] under the content. */
 private val BAR_H = Grid.ROW
@@ -382,40 +386,119 @@ fun HeadphonesShapeApp(
             is AppModel.SentChange.Changed -> { undoable(done, onUndo = r.undo, onGone = {}); true }
         }
 
-        fun syncHeadphoneFromProfile(p: Profile) {
-            val direct = p.headphone?.toEntry()
-            if (direct != null) {
-                AutoEqRepository.setConnectedHeadphone(appContext, dacKey, direct)
-                connectedHeadphone = direct
-                pendingTargetName = null
-                pendingTargetCustomName = false
-                return
+        val dacKeyNow = rememberUpdatedState(dacKey)
+        var headphoneRecalcJob by remember { mutableStateOf<Job?>(null) }
+
+        fun resetTuneSessionUi() {
+            headphoneRecalcJob?.cancel()
+            headphoneRecalcJob = null
+            val key = dacKeyNow.value
+            AutoEqRepository.setSimulatedModel(appContext, key, null)
+            simulatedModel = null
+            AutoEqRepository.setSelectedTargetId(appContext, key, AutoEqTargets.DEFAULT.id)
+            selectedTargetId = AutoEqTargets.DEFAULT.id
+            AutoEqRepository.setMorphPct(appContext, key, 100)
+            morphPct = 100
+            pendingTargetName = null
+            pendingTargetCustomName = false
+        }
+
+        fun syncProfileUiFromProfile(p: Profile) {
+            headphoneRecalcJob?.cancel()
+            headphoneRecalcJob = null
+            val key = dacKeyNow.value
+            val cachedEntries = AutoEqRepository.cachedIndexEntries()
+
+            // 1) Connected headphone ("Your headphones")
+            val directHp = p.headphone?.toEntry()
+            var needAsyncHp = false
+            if (directHp != null) {
+                AutoEqRepository.setConnectedHeadphone(appContext, key, directHp)
+                connectedHeadphone = directHp
+            } else if (p.subtitle.isNotBlank()) {
+                val cachedHp = AutoEqCatalog.matchProfileSubtitle(cachedEntries, p.subtitle)
+                if (cachedHp != null) {
+                    AutoEqRepository.setConnectedHeadphone(appContext, key, cachedHp)
+                    connectedHeadphone = cachedHp
+                } else {
+                    needAsyncHp = true
+                }
             }
-            if (p.subtitle.isBlank()) return
-            val cached = AutoEqCatalog.matchProfileSubtitle(AutoEqRepository.cachedIndexEntries(), p.subtitle)
-            if (cached != null) {
-                AutoEqRepository.setConnectedHeadphone(appContext, dacKey, cached)
-                connectedHeadphone = cached
-                pendingTargetName = null
-                pendingTargetCustomName = false
-                return
+
+            // 2) Simulated headphone model & Target curve ("Simulate / Target")
+            val directSim = p.simulatedModel?.toEntry()
+            var needAsyncSim = false
+            if (directSim != null) {
+                AutoEqRepository.setSimulatedModel(appContext, key, directSim)
+                simulatedModel = directSim
+                AutoEqRepository.setSelectedTargetId(appContext, key, AutoEqTargets.DEFAULT.id)
+                selectedTargetId = AutoEqTargets.DEFAULT.id
+            } else if (p.targetId != null) {
+                val resolvedId = AutoEqTargets.findById(p.targetId).id
+                AutoEqRepository.setSimulatedModel(appContext, key, null)
+                simulatedModel = null
+                AutoEqRepository.setSelectedTargetId(appContext, key, resolvedId)
+                selectedTargetId = resolvedId
+            } else {
+                val inferredTarget = AutoEqTargets.matchTargetFromProfile(p.subtitle, p.name)
+                if (inferredTarget != null) {
+                    AutoEqRepository.setSimulatedModel(appContext, key, null)
+                    simulatedModel = null
+                    AutoEqRepository.setSelectedTargetId(appContext, key, inferredTarget.id)
+                    selectedTargetId = inferredTarget.id
+                } else {
+                    val cachedSim = AutoEqCatalog.matchSimulatedModelName(cachedEntries, p.name)
+                    if (cachedSim != null) {
+                        AutoEqRepository.setSimulatedModel(appContext, key, cachedSim)
+                        simulatedModel = cachedSim
+                        AutoEqRepository.setSelectedTargetId(appContext, key, AutoEqTargets.DEFAULT.id)
+                        selectedTargetId = AutoEqTargets.DEFAULT.id
+                    } else {
+                        AutoEqRepository.setSimulatedModel(appContext, key, null)
+                        simulatedModel = null
+                        AutoEqRepository.setSelectedTargetId(appContext, key, AutoEqTargets.DEFAULT.id)
+                        selectedTargetId = AutoEqTargets.DEFAULT.id
+                        needAsyncSim = AutoEqCatalog.hasSimulationArrow(p.name)
+                    }
+                }
             }
-            scope.launch {
-                val entries = AutoEqRepository.loadIndex(appContext).getOrNull()?.entries ?: return@launch
-                if (model.currentId != p.id) return@launch
-                val matched = AutoEqCatalog.matchProfileSubtitle(entries, p.subtitle) ?: return@launch
-                AutoEqRepository.setConnectedHeadphone(appContext, dacKey, matched)
-                connectedHeadphone = matched
-                pendingTargetName = null
-                pendingTargetCustomName = false
+
+            pendingTargetName = null
+            pendingTargetCustomName = false
+
+            if (needAsyncHp || needAsyncSim) {
+                scope.launch {
+                    val entries = AutoEqRepository.loadIndex(appContext).getOrNull()?.entries ?: return@launch
+                    if (model.currentId != p.id) return@launch
+                    val curKey = dacKeyNow.value
+                    if (needAsyncHp) {
+                        AutoEqCatalog.matchProfileSubtitle(entries, p.subtitle)?.let { matched ->
+                            AutoEqRepository.setConnectedHeadphone(appContext, curKey, matched)
+                            connectedHeadphone = matched
+                        }
+                    }
+                    if (needAsyncSim) {
+                        AutoEqCatalog.matchSimulatedModelName(entries, p.name)?.let { matchedSim ->
+                            AutoEqRepository.setSimulatedModel(appContext, curKey, matchedSim)
+                            simulatedModel = matchedSim
+                            AutoEqRepository.setSelectedTargetId(appContext, curKey, AutoEqTargets.DEFAULT.id)
+                            selectedTargetId = AutoEqTargets.DEFAULT.id
+                        }
+                    }
+                }
             }
         }
 
         fun applyProfileToDac(p: Profile) {
-            syncHeadphoneFromProfile(p)
+            syncProfileUiFromProfile(p)
             if (p.dacSettings.isNotEmpty()) {
                 device.applyProfileSettings(p.dacSettings)
             }
+        }
+
+        // Keep Tune's headphone/target UI aligned with the active saved profile on startup and across DAC swaps.
+        LaunchedEffect(dacKey) {
+            model.current?.let { syncProfileUiFromProfile(it) }
         }
 
         // What an import from a file did (the one-line report): shown once, in its own coroutine so that clearing the
@@ -443,6 +526,7 @@ fun HeadphonesShapeApp(
             object : LibraryActions {
                 override fun choose(p: Profile) {
                     sender.leaveAb {
+                        resetTuneSessionUi()
                         model.choose(p.id, reloadSaved = true)
                         model.byId(p.id)?.let(::applyProfileToDac)
                     }
@@ -460,11 +544,26 @@ fun HeadphonesShapeApp(
                 }
                 override fun restore(p: Profile) { model.setArchived(p.id, false) }
                 override fun restoreSent(p: Profile): Boolean {
-                    val changed = sentChange(model.restoreSent(p.id), UiText.res(R.string.library_restored_to_saved))
-                    if (changed && p.id == model.currentId) {
-                        model.byId(p.id)?.let(::applyProfileToDac)
+                    val wasCurrent = p.id == model.currentId
+                    val r = model.restoreSent(p.id)
+                    if (r is AppModel.SentChange.Changed) {
+                        undoable(UiText.res(R.string.library_restored_to_saved), onUndo = r.undo, onGone = {})
+                        sender.leaveAb {
+                            resetTuneSessionUi()
+                            model.choose(p.id, open = true, reloadSaved = false)
+                            model.byId(p.id)?.let(::applyProfileToDac)
+                        }
+                        return true
                     }
-                    return changed
+                    if (!wasCurrent) {
+                        sender.leaveAb {
+                            resetTuneSessionUi()
+                            model.choose(p.id, open = true, reloadSaved = true)
+                            model.byId(p.id)?.let(::applyProfileToDac)
+                        }
+                        return true
+                    }
+                    return sentChange(r, UiText.res(R.string.library_restored_to_saved))
                 }
                 override fun overwriteSent(p: Profile): Boolean = sentChange(model.overwriteSent(p.id), UiText.res(R.string.library_saved))
                 override fun saveEdited(p: Profile) {
@@ -510,6 +609,8 @@ fun HeadphonesShapeApp(
                                 subtitle = sub,
                                 headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
                                 dacSettings = device.currentPlaybackSettings(),
+                                targetId = if (simulatedModel != null) null else selectedTargetId,
+                                simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
                             )
                             pendingTargetName = null
                             pendingTargetCustomName = false
@@ -522,6 +623,10 @@ fun HeadphonesShapeApp(
                     } else {
                         sentChange(model.overwriteSent(p.id), UiText.res(R.string.library_saved))
                     }
+                }
+                override fun revertToSent(p: Profile) {
+                    model.revertToSent()
+                    model.byId(p.id)?.let(::applyProfileToDac)
                 }
                 override fun service() { if (Proven.channel == BuildChannel.PERF) sender.leaveAb { service = true } } // the service screen is a review tool: a release has no long-press
             }
@@ -571,8 +676,13 @@ fun HeadphonesShapeApp(
                                 flatSending = sender.sendingFlat,
                                 onResetEqToFlat = {
                                     sender.sendFlat { outcome ->
-                                        if (outcome.verified) toast(UiText.res(R.string.dac_flat_eq_done, device.protocol.caps.name))
-                                        else toast(outcome.reason ?: UiText.res(R.string.send_reason_unknown))
+                                        if (outcome.verified) {
+                                            resetTuneSessionUi()
+                                            model.resetToFlatSession()
+                                            toast(UiText.res(R.string.dac_flat_eq_done, device.protocol.caps.name))
+                                        } else {
+                                            toast(outcome.reason ?: UiText.res(R.string.send_reason_unknown))
+                                        }
                                     }
                                 },
                                 onSettingCommitted = { id, value ->
@@ -780,6 +890,8 @@ fun HeadphonesShapeApp(
                         subtitle = subtitle,
                         headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
                         dacSettings = device.currentPlaybackSettings(),
+                        targetId = if (simulatedModel != null) null else selectedTargetId,
+                        simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
                     )
                     pendingTargetName = null
                     pendingTargetCustomName = false
@@ -835,20 +947,28 @@ fun HeadphonesShapeApp(
                 forTune = s.forTune,
                 currentDacSettings = device.currentPlaybackSettings(),
                 onTargetSelected = { targetId ->
+                    headphoneRecalcJob?.cancel()
+                    headphoneRecalcJob = null
                     AutoEqRepository.setSelectedTargetId(appContext, dacKey, targetId)
                     selectedTargetId = targetId
                 },
                 onSimulatedModelSelected = { entry ->
+                    headphoneRecalcJob?.cancel()
+                    headphoneRecalcJob = null
                     AutoEqRepository.setSimulatedModel(appContext, dacKey, entry)
                     simulatedModel = entry
                 },
                 onImportedProfileHeadphone = { entry ->
+                    headphoneRecalcJob?.cancel()
+                    headphoneRecalcJob = null
                     AutoEqRepository.setConnectedHeadphone(appContext, dacKey, entry)
                     connectedHeadphone = entry
                     pendingTargetName = null
                     pendingTargetCustomName = false
                 },
                 onApplyToTune = if (s.forTune) { fittedBands, fittedPreamp, chosenName, userEditedName ->
+                    headphoneRecalcJob?.cancel()
+                    headphoneRecalcJob = null
                     AutoEqRepository.setMorphPct(appContext, dacKey, 100)
                     morphPct = 100
                     pendingTargetName = chosenName.ifBlank { null }
@@ -864,14 +984,85 @@ fun HeadphonesShapeApp(
                 dacName = model.importTarget.caps.name,
                 current = connectedHeadphone,
                 onSelect = { entry ->
-                    AutoEqRepository.setConnectedHeadphone(appContext, dacKey, entry)
+                    headphoneRecalcJob?.cancel()
+                    headphoneRecalcJob = null
+                    val prevHeadphone = connectedHeadphone
+                    val key = dacKeyNow.value
+                    AutoEqRepository.setConnectedHeadphone(appContext, key, entry)
                     connectedHeadphone = entry
                     pendingTargetName = null
                     pendingTargetCustomName = false
-                    if (model.currentId != null) {
-                        model.updateCurrentHeadphone(entry?.let(ProfileHeadphone::fromEntry))
-                    }
                     close()
+
+                    if (entry == null) {
+                        AutoEqRepository.setSimulatedModel(appContext, key, null)
+                        simulatedModel = null
+                        return@HeadphonePickerSheet
+                    }
+                    if (entry.relativeDir == prevHeadphone?.relativeDir) return@HeadphonePickerSheet
+
+                    val active = model.effectiveProfile
+                    val isSavedProfile = active != null && !model.isDraft(active)
+                    val shouldRecalculate = if (isSavedProfile) {
+                        active.headphone != null ||
+                            active.targetId != null ||
+                            active.simulatedModel != null ||
+                            active.subtitle.isNotBlank() ||
+                            AutoEqCatalog.hasSimulationArrow(active.name)
+                    } else {
+                        active != null && active.bands.isNotEmpty() && !model.draftFromDac &&
+                            (prevHeadphone != null || simulatedModel != null || selectedTargetId != AutoEqTargets.DEFAULT.id)
+                    }
+
+                    val nextSim = simulatedModel?.takeIf { it.relativeDir != entry.relativeDir }
+                    val nextTarget = if (nextSim != null) {
+                        AutoEqTargets.DEFAULT
+                    } else {
+                        AutoEqTargets.findById(selectedTargetId)
+                            .takeIf { AutoEqTargets.isFormFactorCompatible(it, entry) }
+                            ?: AutoEqTargets.DEFAULT
+                    }
+                    AutoEqRepository.setSimulatedModel(appContext, key, nextSim)
+                    simulatedModel = nextSim
+                    AutoEqRepository.setSelectedTargetId(appContext, key, nextTarget.id)
+                    selectedTargetId = nextTarget.id
+
+                    if (!shouldRecalculate) return@HeadphonePickerSheet
+
+                    val targetDevice = model.importTarget
+                    val suggestedName = suggestedProfileName(entry, nextSim, nextTarget.id, targetDevice.caps.name)
+                    headphoneRecalcJob = scope.launch {
+                        val fittedEq = if (nextSim != null) {
+                            AutoEqRepository.simulateHeadphoneModel(appContext, entry, nextSim, targetDevice)
+                                .map { res -> withContext(Dispatchers.Default) { Importer.fit(res.eq, targetDevice).first } }
+                        } else {
+                            AutoEqRepository.fetchProfile(appContext, entry).mapCatching { txt ->
+                                val base = withContext(Dispatchers.Default) { Importer.parse(txt) }
+                                    ?: throw IllegalStateException("Could not parse AutoEQ profile")
+                                if (nextTarget.isDefault) {
+                                    withContext(Dispatchers.Default) { Importer.fit(base, targetDevice).first }
+                                } else {
+                                    val retargeted = AutoEqRepository.retargetProfile(appContext, entry, base, nextTarget, targetDevice).getOrThrow()
+                                    withContext(Dispatchers.Default) { Importer.fit(retargeted.eq, targetDevice).first }
+                                }
+                            }
+                        }
+                        if (!isActive) return@launch
+                        fittedEq.onSuccess { eq ->
+                            if (eq.bands.isNotEmpty()) {
+                                sender.leaveAb {
+                                    AutoEqRepository.setMorphPct(appContext, dacKeyNow.value, 100)
+                                    morphPct = 100
+                                    pendingTargetName = suggestedName.ifBlank { null }
+                                    pendingTargetCustomName = false
+                                    model.applyFittedEq(eq.bands, eq.preampDb, targetName = suggestedName)
+                                    toast(UiText.res(R.string.autoeq_target_applied, suggestedName))
+                                }
+                            }
+                        }.onFailure { err ->
+                            toast(UiText.res(R.string.autoeq_profile_failed, err.message ?: resources.getString(R.string.autoeq_error_generic)))
+                        }
+                    }
                 },
                 onDone = close,
                 featureGate = featureGate,

@@ -331,25 +331,42 @@ object Dsp {
         return maxDiff
     }
 
-    /** Mean perceptual level delta (dB) of Custom EQ + [effectivePreampDb] vs Bypass (0 dB) over 300 Hz - 3 kHz. */
+    /** Precomputed ITU-R BS.1770-4 K-weighting + typical music spectral envelope weights on [DISPLAY_GRID]. */
+    private val LOUDNESS_WEIGHTS_DISPLAY: DoubleArray by lazy { loudnessWeightsFor(DISPLAY_GRID) }
+
+    private fun loudnessWeightsFor(grid: FreqGrid): DoubleArray {
+        val kw = DoubleArray(grid.size)
+        // ITU-R BS.1770-4 K-weighting (+4 dB high shelf @ 1681 Hz) combined with pink/music spectral roll-off (100 Hz .. 5.5 kHz).
+        addBandDb(Band("kw_hs", FilterType.HIGH_SHELF, 1_681.0, 4.0, 0.7071, enabled = true), ShelfForm.Q, grid, kw)
+        addBandDb(Band("kw_hp", FilterType.HIGH_PASS, 100.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
+        addBandDb(Band("kw_lp", FilterType.LOW_PASS, 5_500.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
+        return DoubleArray(grid.size) { i -> 10.0.pow(kw[i] / 10.0) }
+    }
+
+    /**
+     * Perceptual level delta (dB) of Custom EQ + [effectivePreampDb] vs Bypass (0 dB) using ITU-R BS.1770-4 K-weighted
+     * RMS power integration over a music spectral envelope (captures bass body, midrange, and 3-8 kHz presence/treble cuts).
+     */
     fun loudnessDeltaDb(
         bands: List<Band>,
         form: ShelfForm,
         effectivePreampDb: Double,
         grid: FreqGrid = DISPLAY_GRID,
     ): Double {
-        if (bands.none { it.enabled }) return 0.0
+        if (bands.none { it.enabled }) return effectivePreampDb
         val resp = runCatching { responseDb(bands, form, grid) }.getOrNull() ?: return effectivePreampDb
-        var sum = 0.0
-        var count = 0
+        val weights = if (grid === DISPLAY_GRID) LOUDNESS_WEIGHTS_DISPLAY else loudnessWeightsFor(grid)
+        var wSum = 0.0
+        var powerSum = 0.0
         for (i in grid.freqs.indices) {
-            val f = grid.freqs[i]
-            if (f in 300.0..3_000.0 && resp[i].isFinite()) {
-                sum += resp[i] + effectivePreampDb
-                count++
+            val r = resp[i]
+            if (r.isFinite()) {
+                val w = weights[i]
+                wSum += w
+                powerSum += w * 10.0.pow((r + effectivePreampDb) / 10.0)
             }
         }
-        return if (count > 0) sum / count else effectivePreampDb
+        return if (wSum > 0.0 && powerSum > 0.0) 10.0 * log10(powerSum / wSum) else effectivePreampDb
     }
 }
 

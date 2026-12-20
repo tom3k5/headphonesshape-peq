@@ -683,6 +683,7 @@ fun AutoEqSheet(
                                         val sameAsConnected = initialEntry != null && currentEntry.relativeDir == initialEntry.relativeDir
                                         if ((simulatingOther || (tuneTab == 0 && selectedTarget.isDefault)) && !sameAsConnected) {
                                             onSimulatedModelSelected(currentEntry)
+                                            onTargetSelected(AutoEqTargets.DEFAULT.id)
                                         } else {
                                             onSimulatedModelSelected(null)
                                             onTargetSelected(selectedTarget.id)
@@ -703,10 +704,8 @@ fun AutoEqSheet(
                                         targetShortLabel = selectedTarget.shortLabel,
                                         isDefaultTarget = selectedTarget.isDefault,
                                     )
-                                    if (initialEntry?.relativeDir == currentEntry.relativeDir) {
-                                        onSimulatedModelSelected(null)
-                                        onTargetSelected(selectedTarget.id)
-                                    }
+                                    onSimulatedModelSelected(null)
+                                    onTargetSelected(selectedTarget.id)
                                     model.create(
                                         eq.bands,
                                         eq.preampDb,
@@ -716,6 +715,8 @@ fun AutoEqSheet(
                                         open = true,
                                         headphone = ProfileHeadphone.fromEntry(currentEntry),
                                         dacSettings = currentDacSettings,
+                                        targetId = selectedTarget.id,
+                                        simulatedModel = null,
                                     )
                                     onImportedProfileHeadphone(currentEntry)
                                     val n = eq.bands.size

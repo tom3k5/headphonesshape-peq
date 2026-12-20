@@ -115,8 +115,9 @@ object EqSimplify {
     }
 
     /**
-     * Fits up to [maxBands] filters (seeded from [initial], reduced or expanded within [caps]) onto an arbitrary
-     * 128-point log frequency curve [targetDb] (20 Hz - 20 kHz) using [form].
+     * Fits up to [maxBands] filters (seeded from [initial] and multi-start residual/shelf candidates within [caps])
+     * onto an arbitrary 128-point log frequency curve [targetDb] (20 Hz - 20 kHz) using [form].
+     * Optional per-frequency [weights] (size 128, non-negative) prioritize perceptually critical bands (e.g. <= 6 kHz).
      */
     fun fitCurve(
         targetDb: DoubleArray,
@@ -125,31 +126,52 @@ object EqSimplify {
         caps: DeviceCapabilities,
         form: ShelfForm = caps.shelfForm,
         limits: Map<String, BandLimit> = emptyMap(),
+        weights: DoubleArray? = null,
     ): Result? {
         if (targetDb.size != GRID_POINTS || maxBands <= 0) return null
+        if (weights != null && weights.size != GRID_POINTS) return null
         val fLo = max(Dsp.FMIN, caps.freqMinHz)
         val fHi = min(Dsp.FMAX, caps.freqMaxHz)
         if (!(fHi > fLo)) return null
+        val seedSets = ArrayList<List<Band>>(4)
         if (initial.isNotEmpty()) {
-            val seeded = buildInitialSeed(initial, maxBands, caps, fLo, fHi) ?: return null
-            return fitToTargetGrid(seeded.withIndex().toList(), targetDb, DoubleArray(GRID_POINTS), maxBands, caps, form, limits)
+            buildInitialSeed(initial, maxBands, caps, fLo, fHi)?.let { seedSets += it }
         }
-        val seedSets = ArrayList<List<Band>>(3)
         uniformPeakSeeds(maxBands, caps, fLo, fHi)?.let { seedSets += it }
-        residualPeakSeeds(targetDb, maxBands, caps, fLo, fHi, form, includeShelves = false)?.let { seedSets += it }
+        residualPeakSeeds(targetDb, maxBands, caps, fLo, fHi, form, includeShelves = false, weights = weights)?.let { seedSets += it }
         if (FilterType.LOW_SHELF in caps.types && FilterType.HIGH_SHELF in caps.types && maxBands >= 4) {
-            residualPeakSeeds(targetDb, maxBands, caps, fLo, fHi, form, includeShelves = true)?.let { seedSets += it }
+            residualPeakSeeds(targetDb, maxBands, caps, fLo, fHi, form, includeShelves = true, weights = weights)?.let { seedSets += it }
         }
         var best: Result? = null
+        var bestScore = Double.POSITIVE_INFINITY
         for (seed in seedSets) {
-            val res = fitToTargetGrid(seed.withIndex().toList(), targetDb, DoubleArray(GRID_POINTS), maxBands, caps, form, limits) ?: continue
-            if (best == null || res.rmsErrorDb < best.rmsErrorDb - 1e-6 ||
-                (abs(res.rmsErrorDb - best.rmsErrorDb) <= 1e-6 && res.maxErrorDb < best.maxErrorDb)
+            val res = fitToTargetGrid(seed.withIndex().toList(), targetDb, DoubleArray(GRID_POINTS), maxBands, caps, form, limits, weights = weights) ?: continue
+            val score = if (weights != null) weightedRms(res.bands, targetDb, form, weights) else res.rmsErrorDb
+            if (best == null || score < bestScore - 1e-6 ||
+                (abs(score - bestScore) <= 1e-6 && res.maxErrorDb < best.maxErrorDb)
             ) {
                 best = res
+                bestScore = score
             }
         }
         return best
+    }
+
+    private fun weightedRms(bands: List<Band>, targetDb: DoubleArray, form: ShelfForm, weights: DoubleArray): Double {
+        val resp = DoubleArray(GRID_POINTS)
+        runCatching {
+            for (b in bands) if (b.enabled) Dsp.addBandDb(b, form, SIMPLIFY_GRID, resp)
+        }.onFailure { return Double.POSITIVE_INFINITY }
+        var wSum = 0.0
+        var sq = 0.0
+        for (i in 0 until GRID_POINTS) {
+            val w = weights[i].coerceAtLeast(0.0)
+            val e = resp[i] - targetDb[i]
+            if (!e.isFinite()) return Double.POSITIVE_INFINITY
+            wSum += w
+            sq += w * e * e
+        }
+        return if (wSum > 0.0) sqrt(sq / wSum) else Double.POSITIVE_INFINITY
     }
 
     private fun buildInitialSeed(
@@ -206,12 +228,13 @@ object EqSimplify {
         fHi: Double,
         form: ShelfForm,
         includeShelves: Boolean,
+        weights: DoubleArray? = null,
     ): List<Band>? {
         if (FilterType.PEAK !in caps.types) return null
         val grid = SIMPLIFY_GRID
         val rem = targetDb.copyOf()
         val seeded = ArrayList<Band>(maxBands)
-        val peakHi = min(fHi, 12_000.0).coerceAtLeast(fLo)
+        val peakHi = min(fHi, 10_000.0).coerceAtLeast(fLo)
         fun addSeed(type: FilterType, freq: Double, gain: Double, q: Double) {
             val gr = caps.gainRange(type)
             val qr = caps.qRange(type)
@@ -237,12 +260,13 @@ object EqSimplify {
         val qrPeak = caps.qRange(FilterType.PEAK)
         while (seeded.size < maxBands) {
             var bestIdx = -1
-            var bestAbs = -1.0
+            var bestScore = -1.0
             for (i in grid.freqs.indices) {
                 val f = grid.freqs[i]
                 if (f !in fLo..peakHi) continue
-                val a = abs(rem[i])
-                if (a > bestAbs) { bestAbs = a; bestIdx = i }
+                val w = weights?.get(i)?.let(::sqrt) ?: 1.0
+                val score = abs(rem[i]) * w
+                if (score > bestScore) { bestScore = score; bestIdx = i }
             }
             if (bestIdx < 0) bestIdx = grid.freqs.indices.maxByOrNull { abs(rem[it]) } ?: 0
             val f = grid.freqs[bestIdx]
@@ -287,6 +311,7 @@ object EqSimplify {
         form: ShelfForm,
         limits: Map<String, BandLimit>,
         originalBands: List<Band>? = null,
+        weights: DoubleArray? = null,
     ): Result? {
         val grid = SIMPLIFY_GRID
         val n = grid.size
@@ -297,7 +322,7 @@ object EqSimplify {
         val residual = DoubleArray(n) { target[it] - fixed[it] } // what the reducible bands have to add up to
 
         val reducible = enabled.filter { !it.value.type.isPass }
-        val fitter = Fitter(caps, form, grid, residual, fLo, fHi, reducible.size, limits)
+        val fitter = Fitter(caps, form, grid, residual, fLo, fHi, reducible.size, limits, weights)
         val wanted = maxBands - passCount
 
         var state = Slots(
@@ -338,9 +363,9 @@ object EqSimplify {
             }
             state = candidates[best]
         }
-        fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+        val finalCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
         if (originalBands == null) {
-            rescueDeadBands(state, fitter, target, fLo, fHi, caps, limits)
+            rescueDeadAndCancelingBands(state, fitter, target, fLo, fHi, caps, limits, weights, finalCost)
         }
 
         // Round: frequency 1 Hz, gain 0.1 dB, Q 0.01, kept inside the limits.
@@ -390,8 +415,11 @@ object EqSimplify {
         return Result(out, maxErr, rms, enabled.size, out.size)
     }
 
-    /** Moves negligible (~0 dB) PEAK slots onto the largest remaining residual peak and refits (up to 2 passes). */
-    private fun rescueDeadBands(
+    /**
+     * Moves negligible (~0 dB) PEAK slots onto the largest remaining weighted residual peak (up to 2 passes),
+     * then checks for canceling opposite-sign adjacent PEAK pairs and merges + redeploys the freed slot when it maintains or improves fit quality.
+     */
+    private fun rescueDeadAndCancelingBands(
         state: Slots,
         fitter: Fitter,
         target: DoubleArray,
@@ -399,35 +427,48 @@ object EqSimplify {
         fHi: Double,
         caps: DeviceCapabilities,
         limits: Map<String, BandLimit>,
+        weights: DoubleArray?,
+        initialCost: Double,
     ) {
         val grid = SIMPLIFY_GRID
-        val searchHi = min(fHi, 12_000.0).coerceAtLeast(fLo)
+        val searchHi = min(fHi, 10_000.0).coerceAtLeast(fLo)
         val bandCurve = DoubleArray(grid.size)
         val err = DoubleArray(grid.size)
+        val gr = caps.gainRange(FilterType.PEAK)
+        val qr = caps.qRange(FilterType.PEAK)
+
+        fun worstResidualIndex(jLo: Double, jHi: Double): Int {
+            var worstIdx = -1
+            var worstScore = 0.35
+            for (i in grid.freqs.indices) {
+                if (grid.freqs[i] in jLo..jHi) {
+                    val w = weights?.get(i)?.let(::sqrt) ?: 1.0
+                    val score = abs(err[i]) * w
+                    if (score > worstScore) {
+                        worstScore = score
+                        worstIdx = i
+                    }
+                }
+            }
+            return worstIdx
+        }
+
+        var currentCost = initialCost
         repeat(2) {
             val deadIdx = (0 until state.size).firstOrNull { j ->
                 state.types[j] == FilterType.PEAK && abs(state.p[3 * j + 1]) < 0.08
-            } ?: return
+            } ?: return@repeat
             for (i in err.indices) err[i] = target[i]
             for (j in 0 until state.size) {
                 if (j == deadIdx) continue
-                if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) return
+                if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) return@repeat
                 for (i in err.indices) err[i] -= bandCurve[i]
             }
             val lim = limits[state.ids[deadIdx]]
             val jLo = max(fLo, lim?.fLo ?: 0.0)
             val jHi = max(jLo, min(searchHi, lim?.fHi ?: Double.POSITIVE_INFINITY))
-            var worstIdx = -1
-            var worstAbs = 0.4
-            for (i in grid.freqs.indices) {
-                if (grid.freqs[i] in jLo..jHi && abs(err[i]) > worstAbs) {
-                    worstAbs = abs(err[i])
-                    worstIdx = i
-                }
-            }
-            if (worstIdx < 0) return
-            val gr = caps.gainRange(FilterType.PEAK)
-            val qr = caps.qRange(FilterType.PEAK)
+            val worstIdx = worstResidualIndex(jLo, jHi)
+            if (worstIdx < 0) return@repeat
             val gLo = max(gr.start, lim?.gLo ?: Double.NEGATIVE_INFINITY)
             val gHi = max(gLo, min(gr.endInclusive, lim?.gHi ?: Double.POSITIVE_INFINITY))
             val qLo = max(qr.start, lim?.qLo ?: 0.0)
@@ -435,7 +476,74 @@ object EqSimplify {
             state.p[3 * deadIdx] = ln(grid.freqs[worstIdx])
             state.p[3 * deadIdx + 1] = err[worstIdx].coerceIn(gLo, gHi)
             state.p[3 * deadIdx + 2] = ln(2.0.coerceIn(qLo, qHi))
-            fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+            currentCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+        }
+
+        // Rescue canceling opposite-sign adjacent PEAK pairs (e.g. +10 dB and -8 dB within ~1/3 octave).
+        repeat(2) {
+            var pairA = -1
+            var pairB = -1
+            var worstConflict = 0.0
+            for (a in 0 until state.size) {
+                if (state.types[a] != FilterType.PEAK) continue
+                val ga = state.p[3 * a + 1]
+                for (b in a + 1 until state.size) {
+                    if (state.types[b] != FilterType.PEAK) continue
+                    val gb = state.p[3 * b + 1]
+                    if (ga * gb >= 0.0) continue
+                    val minG = min(abs(ga), abs(gb))
+                    val maxG = max(abs(ga), abs(gb))
+                    if (minG < 2.0 || abs(ga + gb) >= 0.65 * maxG) continue
+                    if (abs(state.p[3 * a] - state.p[3 * b]) < 0.22 && minG > worstConflict) {
+                        worstConflict = minG
+                        pairA = a
+                        pairB = b
+                    }
+                }
+            }
+            if (pairA < 0) return@repeat
+            val savedP = state.p.copyOf()
+            val ga = state.p[3 * pairA + 1]
+            val gb = state.p[3 * pairB + 1]
+            val w = abs(ga) + abs(gb)
+            val mergedLnF = (abs(ga) * state.p[3 * pairA] + abs(gb) * state.p[3 * pairB]) / w
+            val mergedG = (ga + gb).coerceIn(gr.start, gr.endInclusive)
+            val mergedQ = (min(exp(state.p[3 * pairA + 2]), exp(state.p[3 * pairB + 2])) * 0.9).coerceIn(qr.start, qr.endInclusive)
+            state.p[3 * pairA] = mergedLnF
+            state.p[3 * pairA + 1] = mergedG
+            state.p[3 * pairA + 2] = ln(mergedQ)
+
+            for (i in err.indices) err[i] = target[i]
+            for (j in 0 until state.size) {
+                if (j == pairB) continue
+                if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) {
+                    System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+                    return@repeat
+                }
+                for (i in err.indices) err[i] -= bandCurve[i]
+            }
+            val limB = limits[state.ids[pairB]]
+            val jLo = max(fLo, limB?.fLo ?: 0.0)
+            val jHi = max(jLo, min(searchHi, limB?.fHi ?: Double.POSITIVE_INFINITY))
+            val worstIdx = worstResidualIndex(jLo, jHi)
+            if (worstIdx >= 0) {
+                val gLo = max(gr.start, limB?.gLo ?: Double.NEGATIVE_INFINITY)
+                val gHi = max(gLo, min(gr.endInclusive, limB?.gHi ?: Double.POSITIVE_INFINITY))
+                val qLo = max(qr.start, limB?.qLo ?: 0.0)
+                val qHi = max(qLo, min(qr.endInclusive, limB?.qHi ?: Double.POSITIVE_INFINITY))
+                state.p[3 * pairB] = ln(grid.freqs[worstIdx])
+                state.p[3 * pairB + 1] = err[worstIdx].coerceIn(gLo, gHi)
+                state.p[3 * pairB + 2] = ln(2.0.coerceIn(qLo, qHi))
+            } else {
+                state.p[3 * pairB + 1] = 0.0
+            }
+            val nextCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+            if (nextCost <= currentCost * 1.03 + 1e-6) {
+                currentCost = nextCost
+            } else {
+                System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+                return@repeat
+            }
         }
     }
 
@@ -545,7 +653,17 @@ object EqSimplify {
      * Levenberg-Marquardt over the reducible bands (ln f, gain, ln Q each), all work arrays allocated once. The Jacobian is numeric and per band (a band's parameters move only its own curve), parameters
      * are projected onto the DAC's limits after every step and a parameter that sits on a limit with the gradient pushing outward is held for that iteration.
      */
-    private class Fitter(val caps: DeviceCapabilities, val form: ShelfForm, val grid: Dsp.FreqGrid, val target: DoubleArray, fLo: Double, fHi: Double, maxK: Int, val limits: Map<String, BandLimit>) {
+    private class Fitter(
+        val caps: DeviceCapabilities,
+        val form: ShelfForm,
+        val grid: Dsp.FreqGrid,
+        val target: DoubleArray,
+        fLo: Double,
+        fHi: Double,
+        maxK: Int,
+        val limits: Map<String, BandLimit>,
+        val weights: DoubleArray? = null,
+    ) {
         private val n = grid.size
         private val lnFLo = ln(fLo)
         private val lnFHi = ln(fHi)
@@ -691,7 +809,12 @@ object EqSimplify {
 
         private fun dot(a: DoubleArray, b: DoubleArray): Double {
             var s = 0.0
-            for (i in 0 until n) s += a[i] * b[i]
+            val w = weights
+            if (w == null) {
+                for (i in 0 until n) s += a[i] * b[i]
+            } else {
+                for (i in 0 until n) s += w[i] * a[i] * b[i]
+            }
             return s
         }
 

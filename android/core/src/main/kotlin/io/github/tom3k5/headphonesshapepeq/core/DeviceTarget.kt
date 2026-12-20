@@ -139,12 +139,16 @@ data class DeviceTarget private constructor(
     /** What the preamp is called on this DAC: the Moondrop manufacturer's name for register 0x23. */
     val preampLabel: String get() = if (moondrop != null) "PRE GAIN" else "PREAMP"
 
-    val supportsAb: Boolean get() = walkplay == DeviceProtocol.MICRO
-    /** Hardware A/B bypass via slot/index switch (e.g. MOONDROP Position toggling Custom slot 7 <-> Default slot 0). */
-    val supportsSlotAb: Boolean get() = moondrop?.isPosition == true && !readOnly
+    val supportsAb: Boolean get() = walkplay == DeviceProtocol.MICRO || walkplay == DeviceProtocol.TRN
+    /** Hardware A/B bypass via slot/index switch or EQ switch (MOONDROP Position 7 <-> 0, writable FiiO/SnowSky bypass slot, writable Fosi DS3 EQ switch). */
+    val supportsSlotAb: Boolean get() = !eqReadOnly && (
+        moondrop?.isPosition == true ||
+        fiio?.let { it.bypassSlot != null && it.codecBlockers.isEmpty() } == true ||
+        (fosi != null && settings.any { it.id == io.github.tom3k5.headphonesshapepeq.core.native.FamilySettings.EQ_SWITCH && it.writeEnabled })
+    )
     /** MAX VOLUME (a fixed cut under every profile, [ProtocolMicro.trimmedRegister]): the Protocol Micro only; the Echo-A runs the Micro's planner but is not given one. */
     val takesVolumeTrim: Boolean get() = walkplay?.takesVolumeTrim == true
-    val experimental: Boolean get() = !supportsAb
+    val experimental: Boolean get() = walkplay != DeviceProtocol.MICRO
     /** Micro, Protocol Max and TRN Black Pearl: the WalkPlay targets, with their editor/import/preamp policy. */
     val stable: Boolean get() = walkplay != null
     val native: Boolean get() = walkplay == null

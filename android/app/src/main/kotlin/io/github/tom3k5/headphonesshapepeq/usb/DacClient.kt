@@ -701,6 +701,15 @@ class DacClient(private val manager: UsbManager, private val guardFor: (DacHandl
         confirmed
     }
 
+    /** Hardware A/B bypass for FiiO / SnowSky DACs: switches to the model's Close EQ / bypass slot without modifying any USER slot. */
+    suspend fun selectBypassSlot(device: DacHandle): Int = withDevice(device) { t ->
+        if (device.target.usbWritesOff) throw IOException(device.target.readOnlyIssue)
+        val start = SystemClock.elapsedRealtime()
+        val confirmed = nativeSession(device, t, target(device)).selectBypassSlot(explicitUserAction = true); t.checkSession()
+        UsbLog.line("switch: bypass slot confirmed $confirmed, ${SystemClock.elapsedRealtime() - start} ms")
+        confirmed
+    }
+
     /**
      * A setting whose write makes the DAC leave the USB bus ([io.github.tom3k5.headphonesshapepeq.core.native.DacSetting.reconnectsAfterWrite]: the JA11's in-line mic): the SET and nothing after it. The session ends with the frame (no guard after it,
      * [withDevice] without its post-guard): the controller waits for the DAC to come back and confirms the value with a settings read.
@@ -741,12 +750,12 @@ class DacClient(private val manager: UsbManager, private val guardFor: (DacHandl
         nativeSession(device, t, target(device)).renameSlot(slot, name, explicitUserAction = true).also { t.checkSession() }
     }
 
-    /** A/B: only the supplied bands + TEMP_WRITE, on the existing USB thread, through the WalkPlay session. No read-back wait. */
-    suspend fun writeTemporaryBands(device: DacHandle, bands: List<WalkPlay.BandWrite>, slot: Int) = withDevice(device) { t ->
+    /** A/B: only the supplied bands + TEMP_WRITE (+ optional equal-loudness RAM preamp), on the existing USB thread, through the WalkPlay session. No read-back wait. */
+    suspend fun writeTemporaryBands(device: DacHandle, bands: List<WalkPlay.BandWrite>, slot: Int, preampDb: Int? = null) = withDevice(device) { t ->
         if (device.target.usbWritesOff) throw IOException(device.target.readOnlyIssue)
         val t0 = SystemClock.elapsedRealtime()
-        UsbLog.line("A/B RAM: ${bands.size} changed bands, slot $slot, preamp kept")
-        walkPlaySession(device, t, target(device)).first.writeTemporary(bands, slot, explicitHold = true)
+        UsbLog.line("A/B RAM: ${bands.size} changed bands, slot $slot, ${if (preampDb != null) "preamp $preampDb dB" else "preamp kept"}")
+        walkPlaySession(device, t, target(device)).first.writeTemporary(bands, slot, explicitHold = true, preampDb = preampDb)
         UsbLog.line("A/B RAM: TEMP_WRITE sent, ${SystemClock.elapsedRealtime() - t0} ms (DSP not verified by read-back)")
     }
 
