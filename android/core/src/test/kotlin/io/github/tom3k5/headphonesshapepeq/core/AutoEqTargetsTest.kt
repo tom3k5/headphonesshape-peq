@@ -483,4 +483,29 @@ class AutoEqTargetsTest {
         assertTrue(abs(capped[idx5200] - raw[idx5200]) < 0.05, "5.2 kHz resonance cut should be untouched")
         assertTrue(capped[idx7500] < raw[idx7500] - 3.0, "7.5 kHz narrow positive notch should be shaved: ${raw[idx7500]} -> ${capped[idx7500]}")
     }
+
+    @Test fun `AutoEQ FitConfig prevents overlapping opposite-sign M-shaping PEAK pairs`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        // Synthetic curve with a 6 kHz peak inside a broad upper-mid depression (classic M-shaping trigger)
+        val raw = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val broadDip = -2.2 * kotlin.math.exp(-((kotlin.math.ln(f / 5000.0) / 0.9).let { it * it }))
+            val narrowBoost = 5.5 * kotlin.math.exp(-((kotlin.math.ln(f / 6100.0) / 0.22).let { it * it }))
+            val midDip = -2.5 * kotlin.math.exp(-((kotlin.math.ln(f / 1450.0) / 0.45).let { it * it }))
+            broadDip + narrowBoost + midDip
+        }
+        val res = assertNotNull(
+            AutoEqTargets.retargetFromOriginal(DoubleArray(grid.size) { -raw[it] }, DoubleArray(grid.size) { 0.0 }, emptyList(), DeviceTarget.TRN),
+        )
+        val bands = res.eq.bands
+        for (a in bands.indices) for (b in a + 1 until bands.size) {
+            val ba = bands[a]; val bb = bands[b]
+            if (ba.type == FilterType.PEAK && bb.type == FilterType.PEAK && ba.gainDb * bb.gainDb < 0.0) {
+                val lnDiff = abs(kotlin.math.ln(ba.freqHz / bb.freqHz))
+                val minG = kotlin.math.min(abs(ba.gainDb), abs(bb.gainDb))
+                assertFalse(lnDiff < 0.16 && minG >= 1.5, "Unexpected overlapping M-shaping pair: $ba vs $bb")
+            }
+        }
+        assertTrue(res.rmsErrorDb < 0.25, "Expected clean RMS 20-10 kHz, got ${res.rmsErrorDb}")
+    }
 }

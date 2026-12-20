@@ -63,6 +63,9 @@ object EqSimplify {
         val gainPenaltyThresholdDb: Double = 7.5,
         /** Mild sharpness penalty on high-Q PEAK gain (`gain * max(0, Q - 2.5)`) to avoid ringing spikes. */
         val sharpnessPenalty: Double = 0.015,
+        /** Penalty on overlapping opposite-sign PEAK pairs (M-shaping wide+narrow fight at nearly the same fc). */
+        val cancelPairPenalty: Double = 0.15,
+        val cancelPairSigmaLn: Double = 0.14,
         /** Prune negligible (< pruneGainDb) bands at the end of AutoEQ fitting when dropping them barely changes 20–10 kHz RMS. */
         val pruneGainDb: Double = 0.25,
     )
@@ -300,6 +303,24 @@ object EqSimplify {
                 if (b.type == FilterType.PEAK && b.q > 2.5) {
                     val u = (b.q - 2.5) / 3.5
                     sq += config.sharpnessPenalty * b.gainDb * b.gainDb * u * u
+                }
+            }
+            if (config.cancelPairPenalty > 0.0) {
+                val inv2s2 = 1.0 / (2.0 * config.cancelPairSigmaLn * config.cancelPairSigmaLn)
+                for (a in bands.indices) {
+                    val ba = bands[a]
+                    if (!ba.enabled || ba.type != FilterType.PEAK || ba.gainDb == 0.0) continue
+                    val lna = ln(ba.freqHz)
+                    for (b in a + 1 until bands.size) {
+                        val bb = bands[b]
+                        if (!bb.enabled || bb.type != FilterType.PEAK || ba.gainDb * bb.gainDb >= 0.0) continue
+                        val d = lna - ln(bb.freqHz)
+                        val k = exp(-d * d * inv2s2)
+                        if (k < 1e-4) continue
+                        val denom = sqrt(ba.gainDb * ba.gainDb + bb.gainDb * bb.gainDb + 1.0)
+                        val r = k * (-ba.gainDb * bb.gainDb) / denom
+                        sq += config.cancelPairPenalty * r * r
+                    }
                 }
             }
         }
@@ -677,8 +698,10 @@ object EqSimplify {
                     if (ga * gb >= 0.0) continue
                     val minG = min(abs(ga), abs(gb))
                     val maxG = max(abs(ga), abs(gb))
-                    if (minG < 2.0 || abs(ga + gb) >= 0.75 * maxG) continue
-                    if (abs(state.p[3 * a] - state.p[3 * b]) < cancelLnSpan && minG > worstConflict) {
+                    val lnDiff = abs(state.p[3 * a] - state.p[3 * b])
+                    val closeOverlap = config != null && lnDiff < 0.16 && minG >= 1.5
+                    val wideCancel = lnDiff < cancelLnSpan && minG >= 2.0 && abs(ga + gb) < 0.75 * maxG
+                    if ((closeOverlap || wideCancel) && minG > worstConflict) {
                         worstConflict = minG
                         pairA = a
                         pairB = b
@@ -894,6 +917,26 @@ object EqSimplify {
                     }
                 }
             }
+            if (cfg.cancelPairPenalty > 0.0) {
+                val inv2s2 = 1.0 / (2.0 * cfg.cancelPairSigmaLn * cfg.cancelPairSigmaLn)
+                for (a in 0 until k) {
+                    if (types[a] != FilterType.PEAK) continue
+                    val ga = p[3 * a + 1]
+                    if (ga == 0.0) continue
+                    val fa = p[3 * a]
+                    for (b in a + 1 until k) {
+                        if (types[b] != FilterType.PEAK) continue
+                        val gb = p[3 * b + 1]
+                        if (ga * gb >= 0.0) continue
+                        val d = fa - p[3 * b]
+                        val prox = exp(-d * d * inv2s2)
+                        if (prox < 1e-4) continue
+                        val denom = sqrt(ga * ga + gb * gb + 1.0)
+                        val r = prox * (-ga * gb) / denom
+                        acc += cfg.cancelPairPenalty * r * r
+                    }
+                }
+            }
             return acc
         }
 
@@ -922,6 +965,45 @@ object EqSimplify {
                         jtj[ig][ig] += lam * drDg * drDg
                         jtj[iq][iq] += lam * drDq * drDq
                         jtj[iq][ig] += lam * drDq * drDg
+                    }
+                }
+            }
+            if (cfg.cancelPairPenalty > 0.0) {
+                val s2 = cfg.cancelPairSigmaLn * cfg.cancelPairSigmaLn
+                val inv2s2 = 1.0 / (2.0 * s2)
+                val lam = cfg.cancelPairPenalty
+                val idxs = IntArray(4)
+                val dr = DoubleArray(4)
+                for (a in 0 until k) {
+                    if (types[a] != FilterType.PEAK) continue
+                    val ga = p[3 * a + 1]
+                    if (ga == 0.0) continue
+                    val fa = p[3 * a]
+                    for (b in a + 1 until k) {
+                        if (types[b] != FilterType.PEAK) continue
+                        val gb = p[3 * b + 1]
+                        if (ga * gb >= 0.0) continue
+                        val d = fa - p[3 * b]
+                        val prox = exp(-d * d * inv2s2)
+                        if (prox < 1e-4) continue
+                        val denom2 = ga * ga + gb * gb + 1.0
+                        val denom = sqrt(denom2)
+                        val denom3 = denom2 * denom
+                        val r = prox * (-ga * gb) / denom
+                        val drDfa = r * (-d / s2)
+                        idxs[0] = 3 * a; dr[0] = drDfa
+                        idxs[1] = 3 * a + 1; dr[1] = prox * (-gb * (gb * gb + 1.0)) / denom3
+                        idxs[2] = 3 * b; dr[2] = -drDfa
+                        idxs[3] = 3 * b + 1; dr[3] = prox * (-ga * (ga * ga + 1.0)) / denom3
+                        for (u in 0..3) {
+                            val iu = idxs[u]
+                            grad[iu] += lam * r * dr[u]
+                            for (v in 0..u) {
+                                val iv = idxs[v]
+                                // b > a guarantees idxs[0] < idxs[1] < idxs[2] < idxs[3], so iu >= iv (lower triangle).
+                                jtj[iu][iv] += lam * dr[u] * dr[v]
+                            }
+                        }
                     }
                 }
             }
