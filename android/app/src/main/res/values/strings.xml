@@ -905,7 +905,10 @@
     </plurals>
     <string name="autoeq_curve_target_label">Sound target</string>
     <string name="autoeq_retargeting">Fitting to %1$s…</string>
-    <string name="autoeq_fit_rms">RMS %.1f dB</string>
+    <string name="autoeq_fit_rms">RMS %.2f dB (20–10k)</string>
+    <string name="autoeq_fit_rms_hi">&gt;10k: %.1f dB</string>
+    <string name="autoeq_rig_mismatch_tag">different rig</string>
+    <string name="autoeq_rig_mismatch_note">Target uses a different measurement rig — treble above 3 kHz may differ.</string>
     <string name="autoeq_refresh">Refresh AutoEQ index</string>
     <string name="autoeq_search_label">Headphone or IEM model</string>
     <string name="autoeq_search_hint">e.g. HD 600, Blessing 3, Chu II</string>

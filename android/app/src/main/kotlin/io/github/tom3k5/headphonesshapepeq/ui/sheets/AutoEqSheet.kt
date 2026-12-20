@@ -294,6 +294,7 @@ fun AutoEqSheet(
     var profileError by remember { mutableStateOf<String?>(null) }
     var fitted by remember { mutableStateOf<Pair<ImportedEq, UiText?>?>(null) }
     var fitRmsDb by remember { mutableStateOf<Double?>(null) }
+    var fitRmsHiDb by remember { mutableStateOf<Double?>(null) }
     var autoSuggestedName by remember { mutableStateOf("") }
     var profileName by remember { mutableStateOf("") }
     var nameEditedByUser by remember { mutableStateOf(false) }
@@ -310,6 +311,7 @@ fun AutoEqSheet(
         baselineEq = null
         fitted = null
         fitRmsDb = null
+        fitRmsHiDb = null
         val sourceModel = initialEntry?.takeIf { simulatingOther }
         val suggested = AutoEqCatalog.profileName(
             sourceHeadphoneName = sourceModel?.name ?: entry.name,
@@ -330,6 +332,7 @@ fun AutoEqSheet(
             )
             res.onSuccess { sim ->
                 fitRmsDb = sim.rmsErrorDb
+                fitRmsHiDb = sim.rmsAbove10kDb
                 fitted = withContext(Dispatchers.Default) { Importer.fit(sim.eq, model.importTarget) }
                 profileLoading = false
             }.onFailure {
@@ -371,6 +374,7 @@ fun AutoEqSheet(
         profileLoading = true
         profileError = null
         fitRmsDb = null
+        fitRmsHiDb = null
         if (selectedTarget.isDefault) {
             fitted = withContext(Dispatchers.Default) { Importer.fit(base, target) }
             profileLoading = false
@@ -384,6 +388,7 @@ fun AutoEqSheet(
             )
             res.onSuccess { retargeted ->
                 fitRmsDb = retargeted.rmsErrorDb
+                fitRmsHiDb = retargeted.rmsAbove10kDb
                 fitted = withContext(Dispatchers.Default) { Importer.fit(retargeted.eq, target) }
                 profileLoading = false
             }.onFailure {
@@ -490,7 +495,9 @@ fun AutoEqSheet(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(spec.shortLabel, style = Type.rowName, color = if (active) c.accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                                    Text(spec.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    val rigMatch = AutoEqTargets.isRigCompatible(spec, initialEntry)
+                                    val detailText = if (rigMatch) spec.label else "${spec.label} · ${stringResource(R.string.autoeq_rig_mismatch_tag)}"
+                                    Text(detailText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
@@ -602,6 +609,9 @@ fun AutoEqSheet(
                                 }
                             }
                             Text(selectedTarget.label, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (!AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)) {
+                                Text(stringResource(R.string.autoeq_rig_mismatch_note), style = Type.small, color = c.accent)
+                            }
                         }
 
                         when {
@@ -629,10 +639,11 @@ fun AutoEqSheet(
                                 ResponseThumb(eq.bands, model.protocol.shelfForm, c.accent, Modifier.fillMaxWidth().height(56.dp))
                                 val preampPart = eq.preampDb?.let { " · ${stringResource(R.string.param_preamp)} ${oneDecimalDb(it)} dB" }.orEmpty()
                                 val rmsPart = fitRmsDb?.let { " · ${stringResource(R.string.autoeq_fit_rms, it)}" }.orEmpty()
+                                val rmsHiPart = fitRmsHiDb?.takeIf { it >= 0.05 }?.let { " · ${stringResource(R.string.autoeq_fit_rms_hi, it)}" }.orEmpty()
                                 val targetBands = model.importTarget.caps.bands
                                 val simplifyPart = if (eq.bands.size > targetBands) " · ${pluralStringResource(R.plurals.autoeq_simplified_on_send, targetBands, eq.bands.size, targetBands)}" else ""
                                 Text(
-                                    pluralStringResource(R.plurals.new_paste_filters, eq.bands.size, eq.bands.size) + preampPart + rmsPart + simplifyPart,
+                                    pluralStringResource(R.plurals.new_paste_filters, eq.bands.size, eq.bands.size) + preampPart + rmsPart + rmsHiPart + simplifyPart,
                                     style = Type.label,
                                     color = c.text,
                                 )

@@ -796,7 +796,10 @@
     </plurals>
     <string name="autoeq_curve_target_label">Krzywa docelowa</string>
     <string name="autoeq_retargeting">Dopasowywanie do %1$s…</string>
-    <string name="autoeq_fit_rms">RMS %.1f dB</string>
+    <string name="autoeq_fit_rms">RMS %.2f dB (20–10k)</string>
+    <string name="autoeq_fit_rms_hi">&gt;10k: %.1f dB</string>
+    <string name="autoeq_rig_mismatch_tag">inny rig</string>
+    <string name="autoeq_rig_mismatch_note">Cel pochodzi z innego rigu pomiarowego — góra powyżej 3 kHz może się różnić.</string>
     <string name="autoeq_refresh">Odśwież katalog AutoEQ</string>
     <string name="autoeq_search_label">Model słuchawek lub IEM</string>
     <string name="autoeq_search_hint">np. HD 600, Blessing 3, Chu II</string>

@@ -153,7 +153,8 @@ class AutoEqTargetsTest {
             bass + dip
         }
         val res = assertNotNull(AutoEqTargets.simulateHeadphone(src, tgt, caps, scale = 1.0))
-        assertEquals(caps.bands, res.eq.bands.size)
+        assertTrue(res.eq.bands.size in 2..caps.bands, "Expected 2..${caps.bands} active bands (dead bands pruned), got ${res.eq.bands.size}")
+        assertTrue(res.eq.bands.none { abs(it.gainDb) < 0.25 }, "Expected dead bands to be pruned: ${res.eq.bands}")
         val simDb = Dsp.responseDb(res.eq.bands, caps.shelfForm, grid)
         val idx80 = grid.freqs.indices.minBy { abs(grid.freqs[it] - 80.0) }
         val idx4k = grid.freqs.indices.minBy { abs(grid.freqs[it] - 4000.0) }
@@ -447,5 +448,39 @@ class AutoEqTargetsTest {
         assertEquals(ew300, AutoEqCatalog.matchSimulatedModelName(entries, "Deva Pro -> EW300"))
         assertEquals(hd600, AutoEqCatalog.matchSimulatedModelName(entries, "Deva Pro → HD 600"))
         assertEquals(null, AutoEqCatalog.matchSimulatedModelName(entries, "Deva Pro (HMS Harman OE)"))
+    }
+
+    @Test fun `AEQ-11 rig compatibility excludes 5128 DF from 711 and HMS targets and adds LMG 5128 for 5128 OE`() {
+        val ie711 = AutoEqCatalog.Entry("KZ ZSN Pro X", "oratory1990", null, "in-ear", "oratory1990/in-ear/KZ ZSN Pro X")
+        val oe711 = AutoEqCatalog.Entry("Sennheiser HD 600", "oratory1990", "GRAS 43AG-7", "over-ear", "oratory1990/over-ear/Sennheiser HD 600")
+        val ie5128 = AutoEqCatalog.Entry("Moondrop Aria", "crinacle", "Bruel & Kjaer 4620", "in-ear", "crinacle/in-ear/Moondrop Aria")
+        val oe5128 = AutoEqCatalog.Entry("Hifiman Sundara", "Rtings", "Bruel & Kjaer 5128", "over-ear", "Rtings/over-ear/Hifiman Sundara")
+        val ieHms = AutoEqCatalog.Entry("Test IEM", "Innerfidelity", null, "in-ear", "Innerfidelity/in-ear/Test IEM")
+
+        assertFalse(AutoEqTargets.isRigCompatible(AutoEqTargets.DF_5128_TILT, ie711))
+        assertFalse(AutoEqTargets.isRigCompatible(AutoEqTargets.DF_5128_TILT, oe711))
+        assertFalse(AutoEqTargets.isRigCompatible(AutoEqTargets.DF_5128_TILT, ieHms))
+        assertTrue(AutoEqTargets.isRigCompatible(AutoEqTargets.HARMAN_IE_2019, ie711))
+        assertTrue(AutoEqTargets.isRigCompatible(AutoEqTargets.JM1_HARMAN, ie5128))
+        assertTrue(AutoEqTargets.isRigCompatible(AutoEqTargets.DF_5128_TILT, ie5128))
+        assertTrue(AutoEqTargets.isRigCompatible(AutoEqTargets.LMG_5128, oe5128))
+    }
+
+    @Test fun `AEQ-9 protectNarrowDips caps steep narrow treble dip boosts without distorting ear-gain or cuts`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        val raw = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val earGain = 6.5 * kotlin.math.exp(-((kotlin.math.ln(f / 3500.0) / 0.35).let { it * it }))
+            val narrowNotch = 9.0 * kotlin.math.exp(-((kotlin.math.ln(f / 7500.0) / 0.05).let { it * it }))
+            val resonanceCut = -7.0 * kotlin.math.exp(-((kotlin.math.ln(f / 5200.0) / 0.08).let { it * it }))
+            earGain + narrowNotch + resonanceCut
+        }
+        val capped = AutoEqTargets.protectNarrowDips(raw, grid)
+        val idx3500 = grid.freqs.indices.minBy { abs(grid.freqs[it] - 3500.0) }
+        val idx5200 = grid.freqs.indices.minBy { abs(grid.freqs[it] - 5200.0) }
+        val idx7500 = grid.freqs.indices.minBy { abs(grid.freqs[it] - 7500.0) }
+        assertTrue(abs(capped[idx3500] - raw[idx3500]) < 0.05, "3.5 kHz ear-gain should be untouched")
+        assertTrue(abs(capped[idx5200] - raw[idx5200]) < 0.05, "5.2 kHz resonance cut should be untouched")
+        assertTrue(capped[idx7500] < raw[idx7500] - 3.0, "7.5 kHz narrow positive notch should be shaved: ${raw[idx7500]} -> ${capped[idx7500]}")
     }
 }

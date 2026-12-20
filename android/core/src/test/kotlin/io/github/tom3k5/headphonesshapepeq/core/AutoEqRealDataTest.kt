@@ -47,4 +47,69 @@ class AutoEqRealDataTest {
         assertTrue(headroom >= 0.0, "headroom $headroom dB < 0 (clipping)")
         assertEquals(emptyList(), DeviceFit.block(pos, Profile("zsn", "ZSN->EW300", bands = bands, preampDb = pre, createdAt = 0, updatedAt = 0)).issues)
     }
+
+    @Test fun `AEQ-8 through AEQ-15 real-data audit matrix across Position, TRN, KA15, DS3, and 5-band JM12`() {
+        val src = original(AutoEqCatalog.Entry("KZ ZSN Pro X", "oratory1990", null, "in-ear", "oratory1990/in-ear/KZ ZSN Pro X"), "kz-zsn-pro-x-oratory1990")
+        val tgt = original(AutoEqCatalog.Entry("Simgot Audio EW300 (silver)", "Filk", null, "in-ear", "Filk/in-ear/Simgot Audio EW300 (silver)"), "simgot-ew300-silver-filk")
+        val grid = AutoEqTargets.TARGET_GRID
+        val rawDesired = DoubleArray(grid.size) { i ->
+            (tgt[i] - AutoEqTargets.midrangeMeanDb(grid, tgt)) - (src[i] - AutoEqTargets.midrangeMeanDb(grid, src))
+        }
+
+        val devices = listOf(
+            "Position (8)" to DeviceTarget.MOONDROP_POSITION,
+            "TRN (10)" to DeviceTarget.TRN,
+            "KA15 (10)" to DeviceTarget.KA15,
+            "DS3 (32->10)" to DeviceTarget.FOSI_DS3,
+            "JM12 (5)" to DeviceTarget.JCALLY_JM12,
+        )
+        for ((label, dev) in devices) {
+            val r = assertNotNull(AutoEqTargets.simulateHeadphone(src, tgt, dev, scale = 1.0), "$label returned null")
+            val bands = r.eq.bands
+            val resp = Dsp.responseDb(bands, dev.shelfForm, grid)
+            var sq6 = 0.0; var n6 = 0; var max6 = 0.0; var maxF = 0.0; var maxE = 0.0
+            for (i in grid.freqs.indices) {
+                val e = abs(resp[i] - rawDesired[i])
+                if (grid.freqs[i] <= 6_000.0) {
+                    sq6 += e * e; n6++
+                    if (e > max6) max6 = e
+                }
+                if (grid.freqs[i] <= 10_000.0 && e > maxE) { maxE = e; maxF = grid.freqs[i] }
+            }
+            val rms6 = kotlin.math.sqrt(sq6 / n6)
+            println("AUDIT $label: bands=${bands.size} rms20-6k=${"%.3f".format(rms6)} max20-6k=${"%.3f".format(max6)} rms20-10k=${"%.3f".format(r.rmsErrorDb)} max20-10k=${"%.3f".format(r.maxErrorDb)}@${maxF.toInt()}Hz rms>10k=${"%.3f".format(r.rmsAbove10kDb)} preamp=${r.eq.preampDb}")
+            bands.forEach { b -> println("   ${b.type} ${b.freqHz} Hz ${b.gainDb} dB Q=${b.q}") }
+
+            assertTrue(bands.size <= minOf(dev.caps.bands, AutoEqTargets.AUTOEQ_MAX_BANDS), "$label exceeded AutoEQ band cap: ${bands.size}")
+            // AEQ-8: no PEAK above 10 kHz
+            assertTrue(bands.none { it.type == FilterType.PEAK && it.freqHz > 10_000.0 }, "$label had PEAK > 10 kHz: $bands")
+            // AEQ-10: shelves stay within AutoEQ acoustic corner & Q ranges
+            for (b in bands) {
+                if (b.type == FilterType.LOW_SHELF) {
+                    assertTrue(b.freqHz in 40.0..300.0, "$label LS out of 40..300 Hz: $b")
+                    assertTrue(b.q in 0.40..0.76, "$label LS Q out of 0.40..0.75: $b")
+                }
+                if (b.type == FilterType.HIGH_SHELF) {
+                    assertTrue(b.freqHz in 5_000.0..12_000.0, "$label HS out of 5..12 kHz: $b")
+                    assertTrue(b.q in 0.40..0.76, "$label HS Q out of 0.40..0.75: $b")
+                }
+                if (b.type == FilterType.PEAK) {
+                    assertTrue(b.q <= 6.01, "$label PEAK Q > 6.0: $b")
+                }
+            }
+            // DeviceFit passes cleanly
+            val pre = r.eq.preampDb
+            assertEquals(emptyList(), DeviceFit.block(dev, Profile("audit", label, bands = bands, preampDb = pre, createdAt = 0, updatedAt = 0)).issues, "$label blocked by DeviceFit")
+            // AEQ-14: 5-band JM12 eliminates the 2.083 dB @ 5.1 kHz local minimum (now <0.85 dB in 20-6 kHz, <1.2 dB in 20-10 kHz)
+            if (dev == DeviceTarget.JCALLY_JM12) {
+                assertTrue(rms6 < 0.30, "JM12 rms 20-6 kHz $rms6 dB >= 0.30 dB")
+                assertTrue(max6 < 0.85, "JM12 max 20-6 kHz $max6 dB >= 0.85 dB (was 2.083 dB @ 5.1 kHz)")
+                assertTrue(r.maxErrorDb < 1.2, "JM12 max 20-10 kHz error ${r.maxErrorDb} dB >= 1.2 dB")
+            }
+            // AEQ-15: DS3 capped to 10 bands
+            if (dev == DeviceTarget.FOSI_DS3) {
+                assertTrue(bands.size <= 10, "DS3 overfitted with ${bands.size} bands")
+            }
+        }
+    }
 }
