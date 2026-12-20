@@ -1,0 +1,344 @@
+package io.github.tom3k5.headphonesshapepeq.core
+
+import io.github.tom3k5.headphonesshapepeq.core.native.WalkPlayProfiles
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+class AutoEqTargetsTest {
+    private val kzZsnProX = """
+        Preamp: -4.0 dB
+        Filter 1: ON LSC Fc 105 Hz Gain 0.5 dB Q 0.70
+        Filter 2: ON PK Fc 159 Hz Gain -3.5 dB Q 0.70
+        Filter 3: ON PK Fc 828 Hz Gain 4.2 dB Q 0.92
+        Filter 4: ON PK Fc 2251 Hz Gain -2.9 dB Q 1.09
+        Filter 5: ON PK Fc 3425 Hz Gain 5.0 dB Q 3.70
+        Filter 6: ON PK Fc 4059 Hz Gain 1.7 dB Q 6.00
+        Filter 7: ON PK Fc 5036 Hz Gain -4.1 dB Q 5.22
+        Filter 8: ON PK Fc 6582 Hz Gain 3.3 dB Q 5.82
+        Filter 9: ON PK Fc 9134 Hz Gain 3.4 dB Q 3.15
+        Filter 10: ON HSC Fc 10000 Hz Gain -5.2 dB Q 0.70
+    """.trimIndent()
+
+    @Test fun `compatibleTargets and baselineFor map in-ear 711 vs 5128 vs over-ear accurately`() {
+        val kzEntry = AutoEqCatalog.Entry("KZ ZSN Pro X", "crinacle", "711", "in-ear", "crinacle/711%20in-ear/KZ%20ZSN%20Pro%20X")
+        val kzBase = AutoEqTargets.baselineFor(kzEntry)
+        assertEquals("AutoEq in-ear.csv", kzBase.csvFile)
+        assertEquals(8.0, kzBase.bassGainDb)
+        val kzTargets = AutoEqTargets.compatibleTargets(kzEntry)
+        assertTrue(AutoEqTargets.HARMAN_IE_2019 in kzTargets)
+        assertTrue(AutoEqTargets.ORATORY_IE in kzTargets)
+        assertTrue(AutoEqTargets.FLAT in kzTargets)
+
+        val aria5128 = AutoEqCatalog.Entry("Moondrop Aria", "crinacle", "Bruel & Kjaer 4620", "in-ear", "crinacle/Bruel%20&%20Kjaer%204620%20in-ear/Moondrop%20Aria")
+        assertEquals("JM-1 with Harman treble filter.csv", AutoEqTargets.baselineFor(aria5128).csvFile)
+        assertEquals(6.5, AutoEqTargets.baselineFor(aria5128).bassGainDb)
+
+        val hd600 = AutoEqCatalog.Entry("Sennheiser HD 600", "oratory1990", null, "over-ear", "oratory1990/over-ear/Sennheiser%20HD%20600")
+        assertEquals("Harman over-ear 2018 without bass.csv", AutoEqTargets.baselineFor(hd600).csvFile)
+        assertEquals(6.0, AutoEqTargets.baselineFor(hd600).bassGainDb)
+        assertTrue(AutoEqTargets.ORATORY_OE in AutoEqTargets.compatibleTargets(hd600))
+    }
+
+    @Test fun `availableTargets keeps all reference curves selectable while prioritizing compatible targets`() {
+        assertEquals(AutoEqTargets.ALL_TARGETS, AutoEqTargets.availableTargets(null))
+
+        val aria5128 = AutoEqCatalog.Entry("Moondrop Aria", "crinacle", "Bruel & Kjaer 4620", "in-ear", "crinacle/Bruel%20&%20Kjaer%204620%20in-ear/Moondrop%20Aria")
+        val ariaTargets = AutoEqTargets.availableTargets(aria5128)
+        assertEquals(AutoEqTargets.DEFAULT, ariaTargets.first())
+        assertEquals(AutoEqTargets.FLAT, ariaTargets.last())
+        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), ariaTargets.toSet())
+        assertTrue(AutoEqTargets.HARMAN_IE_2019 in ariaTargets)
+        assertTrue(ariaTargets.indexOf(AutoEqTargets.JM1_HARMAN_NB) < ariaTargets.indexOf(AutoEqTargets.HARMAN_IE_2019))
+
+        val hd600 = AutoEqCatalog.Entry("Sennheiser HD 600", "oratory1990", null, "over-ear", "oratory1990/over-ear/Sennheiser%20HD%20600")
+        val hd600Targets = AutoEqTargets.availableTargets(hd600)
+        assertEquals(AutoEqTargets.DEFAULT, hd600Targets.first())
+        assertEquals(AutoEqTargets.FLAT, hd600Targets.last())
+        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), hd600Targets.toSet())
+        assertTrue(hd600Targets.indexOf(AutoEqTargets.ORATORY_OE) < hd600Targets.indexOf(AutoEqTargets.HARMAN_IE_2019))
+    }
+
+    @Test fun `retarget fits KZ ZSN Pro X onto 8 bands of MOONDROP Position with low RMS error and non-positive preamp`() {
+        val eq0 = ApoText.parseImport(kzZsnProX)
+        assertEquals(10, eq0.bands.size)
+
+        val grid = Dsp.FreqGrid(Dsp.logFreqs(128, Dsp.FMIN, Dsp.FMAX))
+        val baseCsv = """
+            frequency,raw
+            20,-1.60
+            100,-1.60
+            1000,0.00
+            3000,7.80
+            10000,3.00
+            20000,0.00
+        """.trimIndent()
+        val harmanCsv = """
+            frequency,raw
+            20,7.60
+            100,2.80
+            1000,0.00
+            3000,9.30
+            10000,3.50
+            20000,0.00
+        """.trimIndent()
+
+        val baseCurve = AutoEqTargets.evaluateTargetOnGrid(AutoEqTargets.parseTargetCsv(baseCsv), bassGainDb = 8.0, grid = grid)
+        val harmanCurve = AutoEqTargets.evaluateTargetOnGrid(AutoEqTargets.parseTargetCsv(harmanCsv), bassGainDb = 0.0, grid = grid)
+
+        val caps = DeviceTarget.MOONDROP_POSITION.caps
+        val result = assertNotNull(AutoEqTargets.retarget(eq0, baseCurve, harmanCurve, caps))
+        assertEquals(8, result.eq.bands.size)
+        assertTrue(result.rmsErrorDb < 0.75, "Unexpectedly high RMS error: ${result.rmsErrorDb}")
+        val pre = assertNotNull(result.eq.preampDb)
+        assertTrue(pre <= 0.0)
+
+        // Switching to a higher 3 kHz target (+1.5 dB over baseline) should raise the equalized 3 kHz response relative to eq0.
+        val eq0Db = Dsp.responseDb(eq0.bands, ShelfForm.Q, grid)
+        val newDb = Dsp.responseDb(result.eq.bands, caps.shelfForm, grid)
+        val idx3k = grid.freqs.indices.minBy { abs(grid.freqs[it] - 3000.0) }
+        assertTrue(newDb[idx3k] > eq0Db[idx3k] + 0.8, "Expected 3 kHz boost vs baseline (${newDb[idx3k]} vs ${eq0Db[idx3k]})")
+        assertTrue((newDb.max() + pre) <= 0.1, "Preamp $pre does not cover peak ${newDb.max()}")
+    }
+
+    @Test fun `parseGraphicEq and reconstructOriginalCurve satisfy Original plus EQ approximates Target`() {
+        val kzEntry = AutoEqCatalog.Entry("KZ ZSN Pro X", "crinacle", "711", "in-ear", "crinacle/711%20in-ear/KZ%20ZSN%20Pro%20X")
+        assertEquals(
+            "${AutoEqCatalog.BASE_RESULTS_URL}crinacle/711%20in-ear/KZ%20ZSN%20Pro%20X/KZ%20ZSN%20Pro%20X%20GraphicEQ.txt",
+            kzEntry.graphicEqUrl,
+        )
+
+        val eq0 = ApoText.parseImport(kzZsnProX)
+        val grid = Dsp.DISPLAY_GRID
+        val basePoints = listOf(20.0 to -1.60, 100.0 to -1.60, 1000.0 to 1.20, 3000.0 to 9.00, 10000.0 to 4.20, 20000.0 to 1.20)
+        val alignedTarget = AutoEqTargets.evaluateCurveAt1kAligned(basePoints, bassGainDb = 0.0, grid = grid)
+        val idx1k = grid.freqs.indices.minBy { abs(grid.freqs[it] - 1000.0) }
+        assertTrue(abs(alignedTarget[idx1k]) < 0.05)
+
+        // Build synthetic GraphicEQ.txt matching eq0 shifted down by max boost (exactly as AutoEq writes GraphicEQ.txt)
+        val peqDb = Dsp.responseDb(eq0.bands, ShelfForm.Q, grid)
+        val shift = (peqDb.max() + 0.2)
+        val geqText = "GraphicEQ: " + grid.freqs.indices.step(2).joinToString("; ") { i ->
+            "${grid.freqs[i].toInt()} ${"%.2f".format(java.util.Locale.ROOT, peqDb[i] - shift)}"
+        }
+        val parsedGeq = AutoEqTargets.parseGraphicEq(geqText)
+        assertTrue(parsedGeq.size >= 100)
+
+        val original = AutoEqTargets.reconstructOriginalCurve(basePoints, 0.0, parsedGeq, eq0, grid)
+        assertEquals(grid.size, original.size)
+        for (i in 0 until grid.size) {
+            val equalized = original[i] + peqDb[i]
+            assertTrue(abs(equalized - alignedTarget[i]) < 0.15, "Mismatch at ${grid.freqs[i]} Hz: $equalized vs ${alignedTarget[i]}")
+        }
+    }
+
+    @Test fun `simulateHeadphone matches target headphone delta and scaleBands scales proportionally`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        val caps = DeviceTarget.MOONDROP_POSITION.caps
+        // Source headphone flat (0 dB); target headphone has +4 dB bass bump around 80 Hz and -3 dB dip around 4 kHz
+        val src = DoubleArray(grid.size) { 0.0 }
+        val tgt = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val bassDist = kotlin.math.ln(f / 80.0) / 0.8
+            val dipDist = kotlin.math.ln(f / 4000.0) / 0.4
+            val bass = 4.0 * kotlin.math.exp(-(bassDist * bassDist))
+            val dip = -3.0 * kotlin.math.exp(-(dipDist * dipDist))
+            bass + dip
+        }
+        val res = assertNotNull(AutoEqTargets.simulateHeadphone(src, tgt, caps, scale = 1.0))
+        assertEquals(caps.bands, res.eq.bands.size)
+        val simDb = Dsp.responseDb(res.eq.bands, caps.shelfForm, grid)
+        val idx80 = grid.freqs.indices.minBy { abs(grid.freqs[it] - 80.0) }
+        val idx4k = grid.freqs.indices.minBy { abs(grid.freqs[it] - 4000.0) }
+        assertTrue(simDb[idx80] > 2.5, "Expected bass boost near 80 Hz, got ${simDb[idx80]}")
+        assertTrue(simDb[idx4k] < -1.5, "Expected dip near 4 kHz, got ${simDb[idx4k]}")
+
+        val half = AutoEqTargets.scaleBands(res.eq.bands, 0.5, caps)
+        for (i in res.eq.bands.indices) {
+            assertEquals(Math.round(res.eq.bands[i].gainDb * 5.0) / 10.0, half[i].gainDb, 0.06)
+        }
+    }
+
+    @Test fun `simulateHeadphone aligns curves by midrange mean so Original plus EQ matches Target without 1kHz offset bias`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        // Replicate KZ ZSN Pro X (-1.4 dB midrange mean, -3.2 dB dip at 1 kHz) -> EW300 Silver (-0.2 dB midrange, -0.5 dB @ 1 kHz)
+        val src = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val dip1k = -2.2 * kotlin.math.exp(-((kotlin.math.ln(f / 1000.0) / 0.35).let { it * it }))
+            -1.1 + dip1k
+        }
+        val tgt = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val tilt = 1.5 * kotlin.math.exp(-((kotlin.math.ln(f / 3000.0) / 0.6).let { it * it }))
+            -0.3 + tilt
+        }
+        val res = assertNotNull(AutoEqTargets.simulateHeadphone(src, tgt, DeviceTarget.MOONDROP_POSITION, scale = 1.0))
+        val eqDb = Dsp.responseDb(res.eq.bands, DeviceTarget.MOONDROP_POSITION.shelfForm, grid)
+        val srcAligned = AutoEqTargets.alignToMidrangeZero(grid, src)
+        val tgtAligned = AutoEqTargets.alignToMidrangeZero(grid, tgt)
+        val equalized = DoubleArray(grid.size) { i -> srcAligned[i] + eqDb[i] }
+        val midMeanErr = AutoEqTargets.midrangeMeanDb(grid, DoubleArray(grid.size) { i -> equalized[i] - tgtAligned[i] })
+        assertTrue(abs(midMeanErr) < 0.35, "Expected midrange-aligned Original + EQ to match Target, got offset $midMeanErr dB")
+        val idx100 = grid.freqs.indices.minBy { abs(grid.freqs[it] - 100.0) }
+        assertTrue(abs(equalized[idx100] - tgtAligned[idx100]) < 0.6, "Expected 100 Hz alignment within 0.6 dB, got ${equalized[idx100]} vs ${tgtAligned[idx100]}")
+    }
+
+    @Test fun `evaluateCurveMidrangeAligned zeros mean over 300-2000 Hz and preserves Original plus EQ match`() {
+        val grid = Dsp.DISPLAY_GRID
+        val basePoints = listOf(20.0 to 2.0, 200.0 to 1.0, 1000.0 to 0.0, 3000.0 to 9.0, 10000.0 to 4.0)
+        val aligned = AutoEqTargets.evaluateCurveMidrangeAligned(basePoints, bassGainDb = 4.0, grid = grid)
+        val mean = AutoEqTargets.midrangeMeanDb(grid, aligned)
+        assertTrue(abs(mean) < 1e-6, "Expected 300-2000 Hz mean near 0 dB, got $mean")
+
+        val eq0 = ApoText.parseImport(kzZsnProX)
+        val peqDb = Dsp.responseDb(eq0.bands, ShelfForm.Q, grid)
+        val geqText = "GraphicEQ: " + grid.freqs.indices.step(2).joinToString("; ") { i ->
+            "${grid.freqs[i].toInt()} ${"%.2f".format(java.util.Locale.ROOT, peqDb[i] - 8.0)}"
+        }
+        val original = AutoEqTargets.reconstructOriginalCurve(basePoints, 4.0, AutoEqTargets.parseGraphicEq(geqText), eq0, grid, midrangeAlign = true)
+        for (i in 0 until grid.size) {
+            assertTrue(abs((original[i] + peqDb[i]) - aligned[i]) < 0.15)
+        }
+    }
+
+    @Test fun `retarget to FLAT across all writable DeviceTargets produces sendable EQ`() {
+        val eq0 = ApoText.parseImport(kzZsnProX)
+        val highShelfEq = ApoText.parseImport("""
+            Preamp: -6.5 dB
+            Filter 1: ON LSC Fc 105 Hz Gain 5.5 dB Q 0.70
+            Filter 2: ON PK Fc 220 Hz Gain -2.4 dB Q 1.10
+            Filter 3: ON PK Fc 1800 Hz Gain 4.0 dB Q 1.80
+            Filter 4: ON PK Fc 3200 Hz Gain -4.5 dB Q 2.50
+            Filter 5: ON HSC Fc 8000 Hz Gain 6.0 dB Q 0.70
+        """.trimIndent())
+        val grid = AutoEqTargets.TARGET_GRID
+        val baseCsv = """
+            frequency,raw
+            20,-1.60
+            100,-1.60
+            1000,0.00
+            3000,7.80
+            10000,3.00
+            20000,0.00
+        """.trimIndent()
+        val zeroCsv = "frequency,raw\n20,0.0\n20000,0.0\n"
+        val baseCurve = AutoEqTargets.evaluateTargetOnGrid(AutoEqTargets.parseTargetCsv(baseCsv), bassGainDb = 8.0, grid = grid)
+        val flatCurve = AutoEqTargets.evaluateTargetOnGrid(AutoEqTargets.parseTargetCsv(zeroCsv), bassGainDb = 0.0, grid = grid)
+
+        val targets = listOf(
+            "MICRO" to DeviceTarget.MICRO,
+            "MAX" to DeviceTarget.MAX,
+            "TRN" to DeviceTarget.TRN,
+            "KA15" to DeviceTarget.KA15,
+            "K13" to DeviceTarget.K13,
+            "MELODY" to DeviceTarget.MELODY,
+            "TINY_A" to DeviceTarget.TINY_A,
+            "RETRO_NANO" to DeviceTarget.RETRO_NANO,
+            "FIIO_JIEZI" to DeviceTarget.FIIO_JIEZI,
+            "DAWN_PRO_2" to DeviceTarget.DAWN_PRO_2,
+            "MOONDROP_POSITION" to DeviceTarget.MOONDROP_POSITION,
+            "ALLEGRO_MINI" to DeviceTarget.ALLEGRO_MINI,
+            "JCALLY_JM12" to DeviceTarget.JCALLY_JM12,
+            "KIWI_EARS_AD1" to DeviceTarget.KIWI_EARS_AD1,
+            "MOONDROP_CHU_II_DSP" to DeviceTarget.MOONDROP_CHU_II_DSP,
+            "SPACE_2" to DeviceTarget.SPACE_2,
+            "EPZ_TP65" to DeviceTarget.EPZ_TP65,
+            "AFUL_EMBER_01" to DeviceTarget.AFUL_EMBER_01,
+            "ECHO_A_WRITABLE" to DeviceTarget.forEcho(WalkPlayProfiles.echoA.copy(hardwareVerified = true)),
+            "MOONDROP_DUSK" to DeviceTarget.MOONDROP_DUSK,
+            "FOSI_DS3" to DeviceTarget.FOSI_DS3,
+            "NICEHCK_OCTAVE" to DeviceTarget.NICEHCK_OCTAVE,
+            "HI_MAX" to DeviceTarget.HI_MAX,
+            "TRUTHEAR_KEYX" to DeviceTarget.TRUTHEAR_KEYX,
+            "LETSHUOER_LC01" to DeviceTarget.LETSHUOER_LC01,
+        )
+        val failures = mutableListOf<String>()
+        for ((name, t) in targets) {
+            if (t.readOnly) continue
+            for ((caseName, eqIn) in listOf("kzZsnProX" to eq0, "highShelf" to highShelfEq)) {
+                val res = AutoEqTargets.retarget(eqIn, baseCurve, flatCurve, t)
+                if (res == null) {
+                    failures += "$name ($caseName): retarget returned null"
+                    continue
+                }
+                val profile = Profile("test", "Flat", bands = res.eq.bands, preampDb = res.eq.preampDb, createdAt = 0, updatedAt = 0)
+                val issues = DeviceFit.block(t, profile).issues
+                if (issues.isNotEmpty()) {
+                    failures += "$name ($caseName): ${issues.joinToString("; ")}"
+                }
+            }
+            val sim = AutoEqTargets.simulateHeadphone(baseCurve, flatCurve, t)
+            if (sim == null) {
+                failures += "$name (simulate): simulateHeadphone returned null"
+            } else {
+                val profile = Profile("sim", "Sim", bands = sim.eq.bands, preampDb = sim.eq.preampDb, createdAt = 0, updatedAt = 0)
+                val issues = DeviceFit.block(t, profile).issues
+                if (issues.isNotEmpty()) {
+                    failures += "$name (simulate): ${issues.joinToString("; ")}"
+                }
+            }
+        }
+        assertTrue(failures.isEmpty(), "Failures:\n${failures.joinToString("\n")}")
+    }
+
+    @Test fun `MOONDROP Position floors preamp to 0_5 dB step and dense grid prevents narrow peak clipping`() {
+        val pos = DeviceTarget.MOONDROP_POSITION
+        assertEquals(0.5, pos.preampStep)
+
+        val grid = AutoEqTargets.TARGET_GRID
+        // Pick a frequency midway between two 128-point TARGET_GRID samples with a narrow Q=8 peak (+6 dB),
+        // matching the EW300 / ZSN narrow-peak scenario flagged in F-077 and F-078.
+        val fMid = kotlin.math.sqrt(grid.freqs[85] * grid.freqs[86])
+        val eqNarrow = ImportedEq(
+            listOf(
+                Band("b1", FilterType.LOW_SHELF, 105.0, 2.0, 0.7),
+                Band("b2", FilterType.PEAK, fMid, 6.0, 8.0),
+                Band("b3", FilterType.PEAK, 5055.0, -5.5, 3.0),
+            ),
+            preampDb = -6.0,
+        )
+        val flat = DoubleArray(grid.size) { 0.0 }
+        val res = assertNotNull(AutoEqTargets.retarget(eqNarrow, flat, flat, pos))
+        val pre = assertNotNull(res.eq.preampDb)
+        // Must sit strictly on a 0.5 dB step so firmware 0.5 never rounds UP toward 0 dB.
+        assertEquals(Math.round(pre * 2.0) / 2.0, pre, 1e-9, "Expected 0.5 dB preamp step on Position, got $pre")
+        val denseMax = Preamp.maxResponseDb(res.eq.bands, pos.shelfForm)
+        assertTrue(pre + denseMax <= 1e-6, "Preamp $pre must cover dense max boost $denseMax on Position")
+    }
+
+    @Test fun `simulateHeadphone with sharp 5 kHz peak on Position avoids local minimum and dead bands`() {
+        val grid = AutoEqTargets.TARGET_GRID
+        // Model the real-world ZSN Pro X (excess energy around 5 kHz & 3.5 kHz, scooped 1 kHz) -> EW300 Silver shape.
+        val src = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val gauss = { fc: Double, w: Double, a: Double ->
+                a * kotlin.math.exp(-((kotlin.math.ln(f / fc) / w).let { it * it }))
+            }
+            6.2 * (1.0 / (1.0 + Math.pow(f / 140.0, 2.0))) +
+                gauss(1000.0, 0.35, -1.8) +
+                gauss(3500.0, 0.16, 4.0) +
+                gauss(5055.0, 0.12, 6.0) +
+                gauss(8500.0, 0.25, 3.5)
+        }
+        val tgt = DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val gauss = { fc: Double, w: Double, a: Double ->
+                a * kotlin.math.exp(-((kotlin.math.ln(f / fc) / w).let { it * it }))
+            }
+            4.2 * (1.0 / (1.0 + Math.pow(f / 140.0, 2.0))) +
+                gauss(3100.0, 0.28, 7.2) +
+                gauss(10000.0, 0.35, -1.5)
+        }
+        val pos = DeviceTarget.MOONDROP_POSITION
+        val res = assertNotNull(AutoEqTargets.simulateHeadphone(src, tgt, pos, scale = 1.0))
+        assertTrue(res.rmsErrorDb < 0.45, "Expected improved RMS on multi-feature target, got ${res.rmsErrorDb}")
+        assertTrue(res.maxErrorDb < 1.5, "Expected no stuck local-minimum spike, got max=${res.maxErrorDb}")
+        assertTrue(res.eq.bands.none { it.type == FilterType.PEAK && abs(it.gainDb) < 0.05 }, "Unexpected dead band: ${res.eq.bands}")
+        val pre = assertNotNull(res.eq.preampDb)
+        assertEquals(Math.round(pre * 2.0) / 2.0, pre, 1e-9)
+        assertTrue(pre + Preamp.maxResponseDb(res.eq.bands, pos.shelfForm) <= 1e-6)
+        assertEquals(emptyList(), DeviceFit.block(pos, Profile("zsn", "ZSN->EW300", bands = res.eq.bands, preampDb = pre, createdAt = 0, updatedAt = 0)).issues)
+    }
+}

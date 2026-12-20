@@ -1,0 +1,1094 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every word the person reads in the app. Keys name their screen (tune_, library_, dac_, reset_, ...); core_* are the messages of :core that a build can show in its own words. -->
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Name of the app under its icon. The cn edition replaces this file (src/cn/res/values/strings.xml) -->
+    <string name="app_name">HeadphonesShape PEQ</string>
+    <!-- Whether the messages of :core (English) are shown from the resources below (core_*) instead of as they are. False here: the English build shows the text of :core exactly as it is -->
+    <bool name="translate_core_text">false</bool>
+    <!-- What stands between the items of a list of notes ("a; b; c"); the quotes keep the space -->
+    <string name="list_separator">"; "</string>
+
+    <!-- Import report (a file or the clipboard fitted to the connected DAC): notes joined by the list separator -->
+    <string name="import_preserved_send_blocked">Preserved unchanged; send blocked: %1$s</string>
+    <plurals name="import_empty_filters_skipped">
+        <item quantity="one">%d empty filter skipped</item>
+        <item quantity="other">%d empty filters skipped</item>
+    </plurals>
+    <plurals name="import_disabled_filters_skipped">
+        <item quantity="one">%d disabled filter skipped</item>
+        <item quantity="other">%d disabled filters skipped</item>
+    </plurals>
+    <plurals name="import_unsupported_filters_dropped">
+        <item quantity="one">%d unsupported filter dropped</item>
+        <item quantity="other">%d unsupported filters dropped</item>
+    </plurals>
+    <plurals name="import_bands_over_dropped">
+        <item quantity="one">%1$d band over %2$d dropped</item>
+        <item quantity="other">%1$d bands over %2$d dropped</item>
+    </plurals>
+    <plurals name="import_bands_clamped">
+        <item quantity="one">%d band rounded or clamped to the device ranges</item>
+        <item quantity="other">%d bands rounded or clamped to the device ranges</item>
+    </plurals>
+    <string name="import_preamp_kept">preamp %1$s dB is outside the device range and was kept; sending is blocked until it is replaced</string>
+
+    <!-- Importing an EQ text from a file (picked, opened with HeadphonesShape PEQ or shared to it): errors and the notice after it -->
+    <string name="import_error_unreadable">Could not read that file.</string>
+    <string name="import_error_not_content">HeadphonesShape PEQ only opens files handed over by the system (content://), not file paths.</string>
+    <string name="import_error_too_big">That file is too big for an EQ text (over 256 KB).</string>
+    <string name="import_error_no_filters">No EQ filters found in that file. HeadphonesShape PEQ reads .txt from squig.link, graph.hangout.audio, AutoEQ and Equalizer APO.</string>
+    <string name="import_error_is_backup">That file is a HeadphonesShape PEQ backup. Use RESTORE FROM BACKUP under OPEN FILE.</string>
+    <string name="import_nothing">NOTHING TO IMPORT</string>
+    <string name="import_nothing_report">NOTHING TO IMPORT - %1$s</string>
+    <plurals name="import_imported">
+        <item quantity="one">IMPORTED %d FILTER</item>
+        <item quantity="other">IMPORTED %d FILTERS</item>
+    </plurals>
+    <plurals name="import_imported_report">
+        <item quantity="one">IMPORTED %1$d FILTER - %2$s</item>
+        <item quantity="other">IMPORTED %1$d FILTERS - %2$s</item>
+    </plurals>
+
+    <!-- Names a new profile starts with (stored in the profile when it is made) -->
+    <string name="seed_bass_boost">BASS BOOST</string>
+    <string name="seed_softer_vocals">SOFTER VOCALS</string>
+    <string name="seed_treble_boost">TREBLE BOOST</string>
+    <!-- %1$d = the number of the new profile (PROFILE 4) -->
+    <string name="profile_default_name">PROFILE %1$d</string>
+    <!-- The headphones line (under the name in the Library) of a profile made from what the DAC holds -->
+    <string name="profile_from_dac">FROM DAC</string>
+
+    <!-- The typed preamp value is refused (shown under the number editor) -->
+    <string name="preamp_enter_number">Enter a number</string>
+    <string name="preamp_enter_in_range">Enter a value within the range above</string>
+    <!-- %1$s = the reason (a sentence), %2$s = the closest value the DAC takes (-3) -->
+    <string name="preamp_refusal_nearest">%1$s Nearest accepted: %2$s.</string>
+
+    <!-- Profile made from what the DAC holds (FROM DAC): the line on the graph for a moment. %1$s = the slot name when it has one, then the number of filters, then a warning of the DAC -->
+    <plurals name="from_dac_notice">
+        <item quantity="one">FROM DAC: %1$d FILTER</item>
+        <item quantity="other">FROM DAC: %1$d FILTERS</item>
+    </plurals>
+    <plurals name="from_dac_notice_name">
+        <item quantity="one">FROM DAC %1$s: %2$d FILTER</item>
+        <item quantity="other">FROM DAC %1$s: %2$d FILTERS</item>
+    </plurals>
+    <plurals name="from_dac_notice_warning">
+        <item quantity="one">FROM DAC: %1$d FILTER - %2$s</item>
+        <item quantity="other">FROM DAC: %1$d FILTERS - %2$s</item>
+    </plurals>
+    <plurals name="from_dac_notice_name_warning">
+        <item quantity="one">FROM DAC %1$s: %2$d FILTER - %3$s</item>
+        <item quantity="other">FROM DAC %1$s: %2$d FILTERS - %3$s</item>
+    </plurals>
+    <!-- Snackbar when what the DAC holds cannot be made into a profile. %1$s = the reason -->
+    <string name="from_dac_rejected">FROM DAC: %1$s</string>
+    <!-- Reason shown in a release when what the DAC holds cannot be opened exactly (also the detail line of FROM DAC in the NEW PROFILE sheet) -->
+    <string name="dac_import_not_exact">This EQ on the DAC uses filters HeadphonesShape PEQ can\'t edit exactly, so it is only shown.</string>
+
+    <!-- What a failed USB operation says in a release (a review build shows the technical reason instead) -->
+    <string name="failure_no_answer">The DAC didn\'t answer. Unplug it, plug it back in and try again.</string>
+    <string name="failure_mismatch">The DAC reads back something different from what was sent. Send again.</string>
+    <string name="failure_gone">The DAC was unplugged or changed. Plug it in and try again.</string>
+    <string name="failure_slot">The DAC switched to a different slot than expected. Try again.</string>
+    <!-- The same failure when the DAC said which slot it is on: %1$d = the slot the DAC reports, %2$d = the slot HeadphonesShape PEQ asked for (numbers as the DAC uses them, e.g. 8 or 161) -->
+    <string name="failure_slot_numbers">The DAC reports slot %1$d, not slot %2$d. Try again.</string>
+    <string name="failure_generic">Couldn\'t talk to the DAC. Unplug it, plug it back in and try again.</string>
+    <!-- A note with a send that was verified -->
+    <string name="failure_note_slot_name">The EQ is on the DAC, but the DAC didn\'t confirm the slot name.</string>
+    <string name="failure_note_small_difference">The EQ is on the DAC, but the DAC reported a small difference in what it read back.</string>
+
+    <!-- A DAC operation failed (shown under the controls, native DACs). %1$s = the reason (one of the sentences above) -->
+    <string name="error_switch_failed">switch failed: %1$s</string>
+    <string name="error_rename_failed">rename failed: %1$s</string>
+    <string name="error_read_failed">read failed: %1$s</string>
+    <string name="error_test_write_failed">test write failed: %1$s</string>
+    <string name="error_restore_flat_failed">restore flat failed: %1$s</string>
+
+    <!-- Why a send or an A/B switch did not happen (the details sheet of FAILED - HOLD TO RETRY, the line under the controls) -->
+    <string name="send_reason_unknown">Unknown reason</string>
+    <string name="reason_no_dac">NO DAC</string>
+    <string name="reason_no_permission">NO PERMISSION</string>
+    <string name="reason_dac_busy">DAC BUSY</string>
+    <string name="reason_dac_detached">DAC DETACHED</string>
+    <string name="reason_dac_state_unknown">DAC STATE UNKNOWN</string>
+    <!-- %1$s = the DAC\'s name -->
+    <string name="ab_unavailable">A/B unavailable on %1$s</string>
+    <string name="ab_blocked">A/B blocked: a band on the DAC does not fit its filter format, so A could not be restored. Nothing was changed.</string>
+    <!-- A send that ended at SAVE (the DAC leaves the bus) and could not be proven in time. %1$d = seconds waited -->
+    <string name="reason_not_confirmed_timeout">NOT CONFIRMED: the DAC did not come back within %1$d s; unplug it, plug it back in, then tap to read it</string>
+    <string name="reason_not_confirmed_permission">NOT CONFIRMED: the DAC was not let in: the USB permission was not given within %1$d s; unplug it, plug it back in, then tap to read it</string>
+    <!-- A KT Micro DAC (Kiwi Ears Allegro Mini, JCally JM12) is back on USB after SAVE but does not answer its reads -->
+    <string name="reason_not_confirmed_silent">NOT CONFIRMED: the DAC is back on USB but does not answer; unplug it, plug it back in, then tap to read it</string>
+
+    <!-- Factory reset: why it stopped (shown in the FACTORY RESET STOPPED sheet) -->
+    <string name="reset_failure_busy_nothing_sent">HeadphonesShape PEQ is still working on the DAC. Nothing was sent.</string>
+    <string name="reset_failure_no_dac">NO DAC. Nothing was sent.</string>
+    <string name="reset_failure_no_permission">NO PERMISSION. Nothing was sent.</string>
+    <string name="reset_failure_not_replugged">The DAC was not unplugged and plugged back in. Unplug it, plug it in again, then write the saved copy back.</string>
+    <string name="reset_failure_not_replugged_kept">The DAC was not unplugged and plugged back in. Unplug it, plug it in again, then write the saved copy back; the copy is kept.</string>
+    <string name="reset_failure_read_after">The DAC could not be read after the reset. Unplug it, plug it back in and read it again.</string>
+    <string name="reset_failure_not_connected_kept">The DAC is not connected. Plug it in and try again; the copy is kept.</string>
+    <string name="reset_failure_busy_kept">HeadphonesShape PEQ is still working on the DAC. Try again in a moment; the copy is kept.</string>
+    <string name="reset_failure_copy_inexact_names">The copy of the DAC cannot be written down exactly (a slot name with a space or an odd character).</string>
+    <string name="reset_failure_copy_inexact">The copy of the DAC cannot be written down exactly.</string>
+    <string name="reset_failure_copy_unsaved">The copy of the DAC could not be saved on the phone.</string>
+
+    <!-- The status pill of the Library: what the DAC link is (the pill is as wide as CLEAR EQ for NO DAC) -->
+    <string name="status_busy">BUSY</string>
+    <string name="status_tap_to_connect">TAP TO CONNECT</string>
+    <string name="status_no_dac">NO DAC</string>
+    <string name="status_connected">CONNECTED</string>
+    <!-- The same pill for a DAC the person added after a passed TEST EQ: it works like a supported one until a HeadphonesShape PEQ version supports it itself -->
+    <string name="status_test">TEST</string>
+    <!-- The same pill with no supported DAC but a USB audio device HeadphonesShape PEQ does not know: NEW DAC (it looks like a DAC with an EQ channel, a filled accent dot) or USB AUDIO (a plain adapter); a tap opens REPORT THIS DAC -->
+    <string name="status_new_dac">NEW DAC</string>
+    <string name="status_usb_audio">USB AUDIO</string>
+    <!-- Report a DAC HeadphonesShape PEQ does not support: the card of the Library (title = the USB name of the device), the sheet and its snackbars. Opens a pre-filled issue on github.com/tom3k5/headphonesshape-peq -->
+    <string name="rejected_title">HEADPHONESSHAPE PEQ CAN\'T ADD THIS DAC</string>
+    <string name="rejected_prompt">Found an app that changes its EQ? Send details in an issue:</string>
+    <string name="rejected_link" translatable="false">github.com/tom3k5/headphonesshape-peq/issues/new</string>
+    <string name="rejected_url" translatable="false">https://github.com/tom3k5/headphonesshape-peq/issues/new</string>
+    <string name="report_card_status">NOT SUPPORTED BY HEADPHONESSHAPE PEQ YET</string>
+    <string name="report_card_action">ADD</string>
+    <!-- The same card when a test left its band on the DAC and the backup is owed: the tap opens the sheet, which puts the EQ back first -->
+    <string name="report_card_owed">TEST DID NOT FINISH</string>
+    <string name="report_card_restore">RESTORE EQ</string>
+    <string name="report_title">REPORT THIS DAC</string>
+    <string name="report_row_name">NAME</string>
+    <string name="report_row_maker">MAKER</string>
+    <string name="report_row_usb_id">USB ID</string>
+    <string name="report_row_usb_name">USB NAME</string>
+    <string name="report_row_eq_control">EQ CONTROL</string>
+    <string name="report_row_phone">PHONE</string>
+    <string name="report_row_app">HEADPHONESSHAPE PEQ</string>
+    <!-- Words of the EQ CONTROL row. The report itself always carries the English words; %1$d = the largest interrupt report of the device, in bytes -->
+    <string name="report_eq_hid_reports">HID · %1$d-byte reports</string>
+    <string name="report_eq_hid">HID</string>
+    <string name="report_eq_buttons">Buttons only</string>
+    <string name="report_eq_none">No HID interface</string>
+    <!-- The CHIP row of the sheet: CHECK asks for the USB permission and reads (never writes) what chip family the device answers as; %1$s = the family (WalkPlay, KT Micro, FiiO, Moondrop gen 1), %2$s = a version -->
+    <string name="report_row_chip">CHIP</string>
+    <string name="report_check">CHECK</string>
+    <string name="report_chip_not_checked">Not checked</string>
+    <string name="report_chip_answers">%1$s · answers</string>
+    <string name="report_chip_version">%1$s · version %2$s</string>
+    <string name="report_chip_shape">%1$s shape · no answer</string>
+    <string name="report_chip_none">Not a chip HeadphonesShape PEQ knows</string>
+    <string name="report_send">SEND REPORT</string>
+    <string name="report_copy">COPY</string>
+    <string name="report_copied">Report copied</string>
+    <string name="report_no_browser">No browser found. Use COPY instead.</string>
+    <string name="report_link_shared">The report page did not open. The link is in the share menu.</string>
+    <!-- The ADD sheet of a DAC that looks like it has an EQ channel (title = the USB name of the device): it asks for the USB permission and reads at once, shows the curve the DAC holds, TEST EQ writes one band and puts it back (the tap is the consent), SEND REPORT opens the page. %1$s = the chip family (WalkPlay, KT Micro, FiiO, Moondrop gen 1) -->
+    <string name="add_reading">READING THE EQ ON YOUR DAC</string>
+    <plurals name="add_bands">
+        <item quantity="one">%1$d BAND</item>
+        <item quantity="other">%1$d BANDS</item>
+    </plurals>
+    <string name="add_test">TEST EQ</string>
+    <!-- The three steps of the test, a checklist: the same words before, during and after each step -->
+    <string name="add_step_saved">SAVE YOUR EQ</string>
+    <string name="add_step_sent">SEND A TEST EQ</string>
+    <string name="add_step_back">PUT YOUR EQ BACK</string>
+    <string name="add_works">EQ WORKS</string>
+    <string name="add_row_bands">BANDS</string>
+    <string name="add_read_dac">TRY AGAIN</string>
+    <string name="add_to_app">ADD TO HEADPHONESSHAPE PEQ</string>
+    <!-- The risk notice under TEST EQ and ADD TO HEADPHONESSHAPE PEQ and on the DAC page of an added DAC (maintainer 03.12.2026): a whole sentence, not a label -->
+    <string name="add_own_risk">Experimental protocol profile for this USB DAC. It may stop working or play too loud, so start with low volume. You use it at your own risk and, as far as the law allows, the developer is not liable for any damage.</string>
+    <string name="add_restore">RESTORE EQ</string>
+    <string name="add_details">DETAILS</string>
+    <!-- The card of the Library after an added (TEST) DAC was unplugged and plugged in again: whether its EQ stayed. REPORT opens the report page with that result -->
+    <string name="test_card_kept">EQ STAYED AFTER UNPLUGGING</string>
+    <string name="test_card_lost">EQ LOST AFTER UNPLUGGING</string>
+    <string name="test_card_action">REPORT</string>
+    <string name="test_card_not_opened">The report page did not open.</string>
+    <!-- The sheet of the same test (maintainer 07.12.2026): after a verified send on a DAC under test it asks for the unplug (title reset_step_replug, button reset_stop_waiting), then shows the result (title test_card_kept / test_card_lost, button test_card_action); whole sentences, not captions -->
+    <string name="test_guide_unplug">The EQ is on the DAC. Unplug it now and plug it back in, and allow USB access if Android asks. HeadphonesShape PEQ reads it again and shows whether the EQ stayed.</string>
+    <string name="test_guide_report_kept">Tap REPORT and send the report on the page that opens, so this DAC can join the supported list.</string>
+    <string name="test_guide_report_lost">Tap REPORT and send the report on the page that opens, so the developer can see what the DAC did.</string>
+    <!-- The DAC page of an added (TEST) DAC: SEND REPORT and this one, held; it forgets the added DAC and touches nothing on it -->
+    <string name="test_dac_remove">REMOVE FROM HEADPHONESSHAPE PEQ</string>
+    <!-- The tester's answers for the report (maintainer 09.12.2026): two optional fields on every screen that sends a report (the ADD sheet, REPORT THIS DAC, the sheet after unplugging, the TEST DAC page); they go into the public report -->
+    <string name="answer_model_label">MODEL (as on the box)</string>
+    <string name="answer_maker_label">MAKER APP WITH EQ</string>
+    <string name="answer_maker_placeholder">App name or website</string>
+    <!-- The tone check in the sheet after unplugging (only when the EQ stayed and the band sent was the tone-check band): the tones play through the DAC, the tester picks the one that got quieter -->
+    <string name="tone_text">Turn the volume down. Tap each tone and pick the one that is clearly quieter.</string>
+    <string name="tone_play_500">500</string>
+    <string name="tone_play_1000">1000</string>
+    <string name="tone_play_2000">2000</string>
+    <string name="tone_choice_500">500 Hz</string>
+    <string name="tone_choice_1000">1000 Hz</string>
+    <string name="tone_choice_2000">2000 Hz</string>
+    <string name="tone_choice_none">NO DIFFERENCE</string>
+    <!-- The steps of the TEST DAC page after ADD TO HEADPHONESSHAPE PEQ: a checklist, the same words before and after each step -->
+    <string name="test_step_read">READ THE EQ</string>
+    <string name="test_step_test">TEST EQ</string>
+    <string name="test_step_send">SEND A PROFILE WITH HOLD TO SEND</string>
+    <string name="test_step_replug">UNPLUG AND PLUG BACK IN</string>
+    <string name="test_step_report">SEND THE REPORT</string>
+    <string name="add_unknown_chip">HEADPHONESSHAPE PEQ DOES NOT KNOW THIS CHIP YET</string>
+    <string name="add_no_answer">THIS DAC DID NOT ANSWER</string>
+    <string name="add_not_read_back">EQ TEST FAILED</string>
+    <string name="add_no_access">HEADPHONESSHAPE PEQ NEEDS USB ACCESS TO THIS DAC</string>
+    <string name="add_not_back">THE TEST DID NOT FINISH.\nHEADPHONESSHAPE PEQ STILL HAS YOUR EQ.</string>
+    <string name="add_unreadable">HEADPHONESSHAPE PEQ COULD NOT READ THIS DAC</string>
+    <!-- GitHub issues URL that receives pre-filled device reports and feedback. Empty in the cn edition when device reporting is disabled -->
+    <string name="report_url" translatable="false">https://github.com/tom3k5/headphonesshape-peq/issues/new</string>
+    <!-- Button that sets the EQ back to one flat band (Tune header, EDIT PROFILE sheet) -->
+    <string name="action_clear_eq">CLEAR EQ</string>
+
+    <!-- Names of the band values and the preamp (the row label, the slider\'s accessibility name, the number editor title) -->
+    <string name="param_freq">FREQ</string>
+    <string name="param_gain">GAIN</string>
+    <string name="param_q">Q</string>
+    <string name="param_preamp">PREAMP</string>
+    <!-- Accessibility name of a value slider. %1$s = FREQ, GAIN, Q or PREAMP -->
+    <string name="slider_description">%1$s slider</string>
+
+    <!-- The action button at the foot of EQ Studio (hold to flash EQ to the DAC) -->
+    <string name="hold_send">SEND TO DAC</string>
+    <string name="hold_saving">SENDING…</string>
+    <string name="hold_on_dac">SENT TO DAC</string>
+    <string name="hold_failed">RETRY SEND</string>
+    <string name="hold_tap_to_connect">CONNECT DAC</string>
+    <string name="hold_tap_to_read">READ DAC</string>
+    <string name="hold_no_dac">NO DAC</string>
+    <string name="hold_choose_slot">PICK SLOT</string>
+
+    <!-- Tune: header and empty state -->
+    <string name="tune_title">TUNE</string>
+    <!-- Small orange line under the profile name while the DAC plays this profile -->
+    <string name="tune_on_dac_marker">ON DAC</string>
+    <!-- Accessibility name of the UNDO button -->
+    <string name="tune_undo">undo</string>
+    <!-- Accessibility names of the + and - cells at the end of the band strip -->
+    <string name="tune_add_band">add band</string>
+    <string name="tune_delete_band">delete selected band</string>
+
+    <!-- Filter types (the type bar, the accessibility names of its icons) -->
+    <string name="filter_peak">PEAK</string>
+    <string name="filter_low_shelf">LOW SHELF</string>
+    <string name="filter_high_shelf">HIGH SHELF</string>
+    <string name="filter_high_pass">HIGH PASS</string>
+    <string name="filter_low_pass">LOW PASS</string>
+    <string name="filter_band_pass">BAND PASS</string>
+    <string name="filter_all_pass">ALL PASS</string>
+
+    <!-- The preamp bar: MANUAL / AUTO switch (and slider), and its text when the EQ is invalid -->
+    <string name="tune_preamp_auto">AUTO</string>
+    <string name="tune_preamp_invalid_eq">INVALID EQ</string>
+    <!-- %1$s = why AUTO cannot work (a sentence about the DAC) -->
+    <string name="tune_auto_preamp_refusal">AUTO PREAMP: %1$s</string>
+    <!-- %1$s = PREAMP or PRE GAIN (the DAC\'s name for it), %2$s = the value without its unit (-3) -->
+    <string name="tune_preamp_outside_range">%1$s %2$s dB is outside the device range. Tap the number to type a new value, or switch to AUTO.</string>
+
+    <!-- A send that did not finish stays on the page until a send is verified or it is tapped away. %1$s = the reason -->
+    <string name="tune_send_interrupted_read_again">SEND INTERRUPTED - the DAC was read again and shows what it holds now; it may hold a partial EQ. Tap to dismiss. (%1$s)</string>
+    <string name="tune_send_interrupted">SEND INTERRUPTED - the DAC may hold a partial EQ. Plug it back in; it will be read again. Tap to dismiss. (%1$s)</string>
+    <!-- The RETRO NANO over Bluetooth refused control (BtDac.refused): the unit ended the channel before any reply, which is also what HeadphonesShape PEQ gets while FiiO Control holds it (run 2026-12-11-snowsky-retro-nano-bt-ondemand, F); switching the unit off clears both. Shown with TAP TO CONNECT. %1$s = the DAC name. Draft, owner approves before the Beta. -->
+    <string name="bt_refused">%1$s is not accepting control over Bluetooth: FiiO Control may be connected to it, or it is stuck. Turn it off, wait a minute and turn it on again - HeadphonesShape PEQ connects by itself.</string>
+    <!-- Under the controls when HOLD TO SEND is blocked. %1$s = the first problem of the EQ -->
+    <string name="tune_send_blocked">SEND BLOCKED: %1$s (saved values unchanged)</string>
+
+    <!-- The chosen USER slot of a DAC that stores no names: its label, then the profile last sent there. %1$s = USER1, %2$s = the profile name -->
+    <string name="tune_slot_remembered">%1$s: %2$s</string>
+    <!-- Slot label when the DAC\'s record has none. %1$d = the slot number -->
+    <string name="tune_slot_fallback_label">SLOT %1$d</string>
+    <!-- Small word under the chosen slot number (the row shows only numbers: USER1-10) -->
+    <string name="tune_slot_user">USER</string>
+    <!-- Renaming a USER slot (long press). %1$s = the slot label, %2$d = the longest name -->
+    <string name="tune_rename_title">RENAME %1$s</string>
+    <string name="tune_rename_field_label">NAME, UP TO %1$d: A&#8211;Z 0&#8211;9</string>
+    <string name="action_rename">RENAME</string>
+    <!-- Intentional uppercase style across all dialog actions (RENAME, OK, RETRY, CANCEL). -->
+    <string name="action_cancel" tools:ignore="ButtonCase">CANCEL</string>
+
+    <!-- Notes about the 1.6 family DACs under the controls -->
+    <string name="tune_returned_note">Sent to EQ index %1$d. The DAC was on EQ index %2$d.</string>
+    <string name="tune_return_to_index">RETURN TO INDEX %1$d</string>
+    <string name="tune_allegro_note" formatted="false">HeadphonesShape PEQ tunes this DAC for 48 kHz; at 44.1 kHz every band sounds about 8 % lower.</string>
+    <string name="tune_verifying_save">Saved. Waiting for the DAC to reconnect, then reading it back.</string>
+
+    <!-- Shell: while the library loads or when it cannot -->
+    <string name="app_loading_library">LOADING LIBRARY…</string>
+    <string name="app_library_load_error">LIBRARY COULD NOT BE READ. YOUR FILES WERE NOT CHANGED.</string>
+    <string name="app_retry_loading">RETRY LOADING</string>
+    <!-- Strip at the top of the screen while a save or a delete is being written -->
+    <string name="app_not_saved">NOT SAVED - CHECK STORAGE</string>
+    <string name="app_saving_delete">SAVING DELETE…</string>
+
+    <!-- Words of buttons used on several screens -->
+    <string name="action_undo">UNDO</string>
+    <string name="action_retry">RETRY</string>
+    <string name="action_ok">OK</string>
+
+    <!-- Page bar at the bottom: the three pages and their accessibility names -->
+    <string name="page_dac">DAC</string>
+    <string name="page_eq">EQ</string>
+    <string name="page_library">PROFILES</string>
+    <string name="page_description_dac">page dac</string>
+    <string name="page_description_tune">page tune</string>
+    <string name="page_description_library">page library</string>
+
+    <!-- Snackbars of the Library (profile names are the person\'s own words) -->
+    <string name="library_no_saved_version">NO SAVED VERSION YET</string>
+    <string name="library_already_saved">ALREADY SAVED</string>
+    <string name="library_deleted">DELETED %1$s</string>
+    <string name="library_archived">ARCHIVED %1$s</string>
+    <string name="library_restored_to_saved">RESTORED TO SAVED</string>
+    <string name="library_saved">SAVED</string>
+    <!-- The dialog behind the SAVE ALL swipe of the new-profile card -->
+    <string name="library_save_all_title">SAVE ALL PROFILES?</string>
+    <string name="library_save_all_text">You are about to save all current profiles as their SAVED versions. This replaces their previous saved versions. There is no Undo button. Are you sure?</string>
+    <string name="library_save_all">SAVE ALL</string>
+    <!-- %d = how many (the English wording is "PROFILES" for one as well) -->
+    <plurals name="library_profiles_saved">
+        <item quantity="one">%d PROFILES SAVED</item>
+        <item quantity="other">%d PROFILES SAVED</item>
+    </plurals>
+    <plurals name="library_offline_profiles">
+        <item quantity="one">%d LOCAL PROFILE · OFFLINE</item>
+        <item quantity="other">%d LOCAL PROFILES · OFFLINE</item>
+    </plurals>
+
+    <!-- Dialog when a .txt is opened with HeadphonesShape PEQ or shared to it -->
+    <string name="incoming_title">IMPORT EQ FILE?</string>
+    <string name="incoming_title_cannot">CANNOT IMPORT</string>
+    <string name="incoming_import">IMPORT</string>
+    <!-- Name used when the file has none -->
+    <string name="incoming_default_name">New profile</string>
+    <!-- %1$s = the profile name, %2$d = how many filters, %3$s = the import report (what had to be changed to fit the DAC) -->
+    <plurals name="incoming_summary">
+        <item quantity="one">%1$s: %2$d filter. It is added as a new profile; your other profiles stay as they are.</item>
+        <item quantity="other">%1$s: %2$d filters. It is added as a new profile; your other profiles stay as they are.</item>
+    </plurals>
+    <plurals name="incoming_summary_report">
+        <item quantity="one">%1$s: %2$d filter - %3$s. It is added as a new profile; your other profiles stay as they are.</item>
+        <item quantity="other">%1$s: %2$d filters - %3$s. It is added as a new profile; your other profiles stay as they are.</item>
+    </plurals>
+
+    <!-- Library: the buttons behind a swipe (the label under the icon) and their accessibility names -->
+    <string name="library_action_archive">ARCHIVE</string>
+    <string name="library_action_archive_description">Archive profile</string>
+    <string name="library_action_edit">EDIT</string>
+    <string name="library_action_edit_description">Edit profile</string>
+    <string name="library_action_delete">DELETE</string>
+    <string name="library_action_delete_description">Delete profile</string>
+    <string name="library_action_unarchive">UNARCHIVE</string>
+    <string name="library_action_unarchive_description">Unarchive profile</string>
+    <string name="library_action_save">SAVE</string>
+    <string name="library_action_save_description">Save profile</string>
+    <string name="library_action_restore">RESTORE</string>
+    <string name="library_action_restore_description">Restore profile to its saved version</string>
+    <!-- Header of the collapsible list of archived profiles (a count follows it) -->
+    <string name="library_archive_header">ARCHIVE</string>
+    <!-- Small orange words under the name of a profile the DAC holds -->
+    <string name="library_on_dac">ON DAC</string>
+    <!-- Under the LIBRARY title while a DAC is connected: "TANCHJIM SPACE II · NIGHTFALL ON DAC"; this is the orange part. %1$s = the profile's name, %2$s = library_on_dac -->
+    <string name="library_header_on_dac">%1$s %2$s</string>
+    <!-- After ON DAC (library row, EQ page) when the DAC holds a simplified version of the profile (EQ simplified): "ON DAC · SIMPLIFIED 10 TO 8 BANDS". %1$d = the profile's enabled bands, %2$d = the bands on the DAC (the count chooses the form) -->
+    <plurals name="on_dac_simplified_bands">
+        <item quantity="one">SIMPLIFIED %1$d TO %2$d BAND</item>
+        <item quantity="other">SIMPLIFIED %1$d TO %2$d BANDS</item>
+    </plurals>
+    <!-- After ON DAC when the simplified version has as many bands as the profile (a shelf the DAC lacks became a PEAK, a frequency moved into the DAC's range) -->
+    <string name="on_dac_simplified">SIMPLIFIED</string>
+    <!-- On the EQ graph while ON DAC is held (preview of EQ simplified): the largest difference between the profile's curve and the curve the DAC plays. %1$s = dB with one decimal ("0.6") -->
+    <string name="simplified_preview_max">MAX DIFFERENCE %1$s dB</string>
+    <!-- Two settings rows at the foot of the Library (the label, OFF | ON beside it; HAPTIC FEEDBACK has four levels under it) -->
+    <string name="usb_attach_label">OPEN HEADPHONESSHAPE PEQ WHEN A DAC IS PLUGGED IN</string>
+    <string name="haptics_label">HAPTIC FEEDBACK</string>
+    <string name="switch_on">ON</string>
+    <string name="switch_off">OFF</string>
+    <!-- The strength of HAPTIC FEEDBACK: OFF | LOW | MEDIUM | HIGH -->
+    <string name="haptics_low">LOW</string>
+    <string name="haptics_medium">MEDIUM</string>
+    <string name="haptics_high">HIGH</string>
+    <!-- The two rows at the foot of the Library: the whole library to one file, and back from such a file -->
+    <string name="library_backup">BACKUP</string>
+    <string name="library_restore_backup">RESTORE FROM BACKUP</string>
+    <!-- Under the LIBRARY title while the profiles can be dragged -->
+    <string name="library_drag_to_reorder">DRAG TO REORDER</string>
+    <!-- Accessibility actions of a profile row: one place up or down in the library -->
+    <string name="library_move_up">Move up</string>
+    <string name="library_move_down">Move down</string>
+    <!-- Last row of the foot of the Library: the about, privacy and licences screen (the app version stands at the other end of the row) -->
+    <string name="library_about">ABOUT · PRIVACY · LICENCES</string>
+    <!-- Accessibility description of a profile row (%1$s = the profile\'s name) and of the empty card that creates one -->
+    <string name="library_row_new">New profile; swipe left to save all profiles</string>
+    <string name="library_row_archived">%1$s, archived</string>
+    <string name="library_row_archived_edited">%1$s, archived, edited</string>
+    <string name="library_row_normal">%1$s. Swipe left: archive, delete. Swipe right: save, restore to saved.</string>
+    <string name="library_row_normal_edited">%1$s, edited. Swipe left: archive, delete. Swipe right: save, restore to saved.</string>
+    <!-- The same on a phone whose language is written right to left (Arabic, Hebrew): the row is mirrored, so are its swipes -->
+    <string name="library_row_new_rtl">New profile; swipe right to save all profiles</string>
+    <string name="library_row_normal_rtl">%1$s. Swipe right: archive, delete. Swipe left: save, restore to saved.</string>
+    <string name="library_row_normal_edited_rtl">%1$s, edited. Swipe right: archive, delete. Swipe left: save, restore to saved.</string>
+    <string name="library_row_create">Create profile</string>
+    <string name="library_row_select">Select profile</string>
+
+    <!-- About, privacy and licences screen -->
+    <string name="licences_title">ABOUT, PRIVACY &amp; LICENCES</string>
+    <string name="action_close">CLOSE</string>
+    <!-- Shown where a licence or the privacy file is not in the APK -->
+    <string name="licences_not_found">(not found in this build)</string>
+    <!-- Four lines. %1$s = the app version, %2$s = the address of the source code -->
+    <string name="licences_about">HeadphonesShape PEQ %1$s · Apache License 2.0\nCopyright 2026 tom3k5\n\nStandalone headphone sound shaping, model simulation, and USB DAC studio.\n\nUnofficial app — not affiliated with or endorsed by CrinEar, Moondrop, FiiO, or any other hardware brand.</string>
+    <!-- Addresses (not translated, but a build can give another one): the source code, the privacy policy page and the way it is written on the link -->
+    <string name="website_url">https://innovibe.pl/en/headphonesshape-peq/</string>
+    <string name="website_url_label">PROJECT WEBSITE · INNOVIBE.PL</string>
+    <string name="source_code_url" translatable="false">https://github.com/tom3k5/headphonesshape-peq</string>
+    <string name="privacy_url" translatable="false">https://github.com/tom3k5/headphonesshape-peq/blob/main/PRIVACY.md</string>
+    <string name="privacy_url_label">PRIVACY POLICY · GITHUB</string>
+    <string name="feedback_url" translatable="false">https://github.com/tom3k5/headphonesshape-peq/issues/new</string>
+    <string name="feedback_url_label">REPORT BUG OR SEND FEEDBACK</string>
+    <string name="source_code_label">SOURCE CODE · GITHUB</string>
+    <string name="privacy_section_title">PRIVACY (OFFLINE-FIRST · APACHE-2.0)</string>
+    <string name="privacy_minimal_body">No personal data, analytics, ads, or telemetry are collected.\n\n• Profiles, headphone pairings, and settings stay strictly on your device.\n• USB access is used only for the connected DAC; network requests run only on your action (AutoEQ fetch or external links).</string>
+    <string name="licences_section_title">LICENCES &amp; NOTICES</string>
+    <string name="licences_tap_expand">Tap to read full text</string>
+    <string name="licences_tap_collapse">Tap to collapse</string>
+    <string name="licence_doc_notice">Copyright &amp; Attribution Notices</string>
+    <string name="licence_doc_third_party">Third-Party Licences</string>
+    <string name="licence_doc_apache">Apache License 2.0</string>
+
+    <!-- DAC Settings page. The names of the settings and of their options come from the device records and stay as the records have them -->
+    <string name="dac_settings_header">DAC SETTINGS</string>
+    <!-- Value of a setting the DAC did not answer for -->
+    <string name="dac_no_reply">NO REPLY</string>
+    <string name="dac_read_only">READ ONLY</string>
+    <!-- Balance: the side the sound moves to, like FiiO Control. %1$d = how far -->
+    <string name="dac_balance_center">CENTER</string>
+    <string name="dac_balance_left">L %1$d</string>
+    <string name="dac_balance_right">R %1$d</string>
+    <!-- The one small line at the foot of the page -->
+    <string name="dac_footer_tap_to_connect">TAP TO CONNECT</string>
+    <string name="dac_footer_reading">READING THE DAC</string>
+    <!-- Snackbars. %1$s = the setting, %2$s = its value as the DAC reads it, %1$s of the others = the DAC\'s name -->
+    <string name="dac_not_sent_read_only">Not sent - %1$s is read only in HeadphonesShape PEQ</string>
+    <string name="dac_not_set_reads">Not set - %1$s reads %2$s</string>
+    <string name="dac_not_set_no_reply">Not set - no reply from %1$s</string>
+    <string name="dac_not_set_busy">Not set - %1$s is busy</string>
+    <!-- %1$s = the setting's name (FILTER): the DAC plays a moment at full volume after it changes, so the app writes it over an inaudible sound that goes out as an alarm; with the alarm volume off, or Do Not Disturb silencing alarms, it cannot -->
+    <string name="dac_not_set_not_quiet">Not set - close other players, turn the alarm volume up and Do Not Disturb off, then change %1$s</string>
+    <!-- The same on a phone that has no alarm volume to set (a FiiO JM21 music player): FILTER is written with the music paused and the stream closed, so only a player that keeps playing stops it -->
+    <string name="dac_not_set_not_quiet_no_alarm">Not set - close other players, then change %1$s</string>
+    <string name="dac_max_volume_send_first">Not set - send a profile to %1$s first</string>
+    <!-- The line under MAX VOLUME on the Protocol Micro's DAC page (a fixed cut under every profile, kept in the DAC) -->
+    <string name="dac_max_volume_note">UNDER EVERY PROFILE · STORED IN THE DAC</string>
+    <!-- The factory reset row of the page -->
+    <string name="dac_factory_reset">FACTORY RESET</string>
+    <string name="dac_factory_reset_detail">SAVES A COPY, THEN RESETS</string>
+    <string name="dac_factory_reset_status">Saves backup</string>
+    <string name="dac_factory_reset_action">RESET DAC</string>
+    <string name="dac_factory_reset_hold_hint">Hold to start factory reset</string>
+    <!-- Single-slot DAC flat/bypass curve row (TRN Black Pearl, etc.) -->
+    <string name="dac_flat_eq_title">DAC SOUND</string>
+    <string name="dac_flat_eq_active">EQ Active</string>
+    <string name="dac_flat_eq_off_action">BYPASS EQ</string>
+    <string name="dac_flat_eq_off_pill">BYPASSED</string>
+    <string name="dac_flat_eq_clearing">BYPASSING…</string>
+    <string name="dac_flat_eq_already">Bypassed</string>
+    <string name="dac_flat_eq_hold_hint">Hold to bypass EQ on DAC</string>
+    <string name="dac_flat_eq_done">EQ bypassed on %1$s (0 dB)</string>
+
+    <!-- EDIT PROFILE sheet -->
+    <string name="edit_title">EDIT PROFILE</string>
+    <string name="edit_name">NAME</string>
+    <string name="edit_headphones">HEADPHONES</string>
+    <string name="edit_icon">ICON</string>
+    <string name="edit_share">SHARE</string>
+    <string name="edit_save_txt">SAVE .TXT</string>
+    <string name="edit_save_easyeffects">EASYEFFECTS .JSON</string>
+    <string name="edit_save_biquad">BIQUAD SOS</string>
+    <string name="edit_cannot_share">Cannot share: AUTO preamp unavailable for invalid EQ</string>
+    <string name="edit_duplicate">DUPLICATE</string>
+    <!-- Accessibility names of the profile icons (the English words are the icon ids) -->
+    <string name="profile_icon_moon">moon</string>
+    <string name="profile_icon_in_ear">in-ear</string>
+    <string name="profile_icon_headphones">headphones</string>
+    <string name="profile_icon_wave">wave</string>
+    <string name="profile_icon_leaf">leaf</string>
+    <string name="profile_icon_mountain">mountain</string>
+    <string name="profile_icon_sun">sun</string>
+    <string name="profile_icon_flame">flame</string>
+    <string name="profile_icon_drop">drop</string>
+    <string name="profile_icon_star">star</string>
+    <string name="profile_icon_bolt">bolt</string>
+    <string name="profile_icon_note">note</string>
+    <string name="profile_icon_speaker">speaker</string>
+    <string name="profile_icon_snowflake">snowflake</string>
+    <string name="profile_icon_coffee">coffee</string>
+    <string name="profile_icon_anchor">anchor</string>
+    <!-- The Bryla icons added 16.11.2026 (40 in all; legacy circle, triangle, eye and spiral map to vinyl, bolt and film in code) -->
+    <string name="profile_icon_earbuds">earbuds</string>
+    <string name="profile_icon_mic">mic</string>
+    <string name="profile_icon_jack">jack</string>
+    <string name="profile_icon_car">car</string>
+    <string name="profile_icon_phone">phone</string>
+    <string name="profile_icon_computer">computer</string>
+    <string name="profile_icon_tuning_fork">tuning fork</string>
+    <string name="profile_icon_vinyl">vinyl</string>
+    <string name="profile_icon_guitar">guitar</string>
+    <string name="profile_icon_keys">keys</string>
+    <string name="profile_icon_cassette">cassette</string>
+    <string name="profile_icon_drum">drum</string>
+    <string name="profile_icon_trumpet">trumpet</string>
+    <string name="profile_icon_metronome">metronome</string>
+    <string name="profile_icon_radio">radio</string>
+    <string name="profile_icon_game">game</string>
+    <string name="profile_icon_film">film</string>
+    <string name="profile_icon_train">train</string>
+    <string name="profile_icon_plane">plane</string>
+    <string name="profile_icon_dumbbell">dumbbell</string>
+    <string name="profile_icon_book">book</string>
+    <string name="profile_icon_heart">heart</string>
+    <string name="profile_icon_cloud">cloud</string>
+    <string name="profile_icon_gem">gem</string>
+
+    <!-- NEW PROFILE sheet: four options, each a title and a line under it -->
+    <string name="new_title">NEW PROFILE</string>
+    <string name="new_flat">FLAT</string>
+    <string name="new_flat_detail">One flat band at 1 kHz - drag it or add more</string>
+    <string name="new_paste">PASTE</string>
+    <string name="new_paste_empty">No APO, AutoEQ or EQ by Ear text on the clipboard</string>
+    <plurals name="new_paste_filters">
+        <item quantity="one">%d filter from the clipboard</item>
+        <item quantity="other">%d filters from the clipboard</item>
+    </plurals>
+    <!-- %2$s = the import report (what had to be changed to fit the DAC) -->
+    <plurals name="new_paste_filters_report">
+        <item quantity="one">%1$d filter from the clipboard - %2$s</item>
+        <item quantity="other">%1$d filters from the clipboard - %2$s</item>
+    </plurals>
+    <string name="new_open_file">OPEN FILE</string>
+    <string name="new_open_file_reading">Reading the file…</string>
+    <string name="new_open_file_detail">A .txt from squig.link, graph.hangout.audio or AutoEQ</string>
+    <string name="new_restore_backup_detail">Every profile from a HeadphonesShape PEQ BACKUP file, added to the library</string>
+    <string name="new_from_dac">FROM DAC</string>
+    <!-- %1$s = the DAC\'s warning -->
+    <string name="new_from_dac_warning">WARNING: %1$s</string>
+    <string name="new_from_dac_detail">Copies the EQ the DAC holds now. Small rounding is possible.</string>
+    <string name="new_from_dac_connect">Connect the DAC first</string>
+
+    <!-- The number editor (FREQ, GAIN, Q, PREAMP). Ranges: the numbers are written in the code in a fixed format -->
+    <string name="value_auto_unavailable">AUTO preamp unavailable for invalid EQ. Fix the shelf settings first.</string>
+    <!-- %1$d = the band number, %2$s = FREQ, GAIN or Q -->
+    <string name="value_title_band">BAND %1$d - %2$s</string>
+    <string name="value_range_freq">20 &#8211; 20 000 Hz</string>
+    <!-- %1$s = the lowest gain (-12.0), %2$s = the highest -->
+    <string name="value_range_gain">%1$s - +%2$s dB</string>
+    <!-- A shelf of a DAC that was measured narrower: %1$s - %2$s = the lowest and the highest Q -->
+    <string name="value_range_q_shelf">%1$s - %2$s</string>
+    <!-- %1$s = the lowest preamp (-30), %2$s = the highest with its sign (+6 or 0) -->
+    <string name="value_range_preamp_whole">%1$s - %2$s dB, whole dB</string>
+    <!-- %3$s = the step (1 or 0.1) -->
+    <string name="value_range_preamp_step">%1$s - +%2$s dB, step %3$s</string>
+    <string name="value_enter_valid_number">Enter a valid number</string>
+    <!-- Under the preamp field of a DAC that keeps whole dB, when the typed fraction is saved rounded down. %1$s = the saved value with its unit, e.g. -4 dB -->
+    <string name="value_saved_as_whole_db">Saved as %1$s - this DAC keeps whole dB, so HeadphonesShape PEQ rounds down (never louder).</string>
+    <!-- The button that flips the sign of the typed number -->
+    <string name="value_sign">+/-</string>
+    <string name="action_done">DONE</string>
+
+    <!-- Sheet of a band (long press on its number) -->
+    <string name="band_title">BAND %1$d</string>
+    <string name="band_bypass">BYPASS</string>
+    <string name="band_enable">ENABLE</string>
+    <string name="band_delete">DELETE</string>
+
+    <!-- Details of FAILED - HOLD TO RETRY (the reason follows as its own text) -->
+    <string name="send_failed_title">SEND FAILED</string>
+
+    <!-- FACTORY RESET sheet -->
+    <string name="reset_erase_note_walkplay">A factory reset puts the EQ back to the manufacturer\'s flat bands and 0 dB, and may erase more. HeadphonesShape PEQ saves a copy of all bands, the preamp and every setting it can read first and offers to write them back afterwards.</string>
+    <string name="reset_erase_note_fiio">A factory reset may erase the USER slots with their names and the DAC\'s settings. HeadphonesShape PEQ saves a copy of all of them first and offers to write them back afterwards.</string>
+    <string name="reset_keep_plugged_walkplay">Keep the DAC plugged in until HeadphonesShape PEQ says the reset is done.</string>
+    <string name="reset_keep_plugged_fiio">Keep the DAC plugged in until HeadphonesShape PEQ asks you to unplug it and plug it back in after the reset.</string>
+    <string name="reset_confirm">SAVE A COPY AND RESET</string>
+    <!-- The step in progress -->
+    <string name="reset_step_copy">READING THE DAC AND SAVING A COPY</string>
+    <string name="reset_step_send">SENDING THE RESET</string>
+    <string name="reset_step_replug">UNPLUG THE DAC AND PLUG IT BACK IN</string>
+    <string name="reset_step_wait">WAITING FOR THE DAC TO COME BACK</string>
+    <string name="reset_step_read">READING THE DAC AFTER THE RESET</string>
+    <string name="reset_replug_note">The reset was sent. Unplug the DAC now and plug it back in; HeadphonesShape PEQ goes on when it sees it come back.</string>
+    <string name="reset_do_not_unplug">Do not unplug the DAC.</string>
+    <string name="reset_stop_waiting">STOP WAITING</string>
+    <!-- After the reset -->
+    <string name="reset_sent_title">RESET SENT</string>
+    <string name="reset_unchanged">The DAC reads the same as the saved copy: the reset may not have run, or it erased nothing.</string>
+    <string name="reset_changed">The reset changed:</string>
+    <!-- %1$s = the name of the file with the copy -->
+    <string name="reset_copy_saved_before">The copy from before the reset is saved on the phone (%1$s).</string>
+    <string name="reset_copy_saved">The copy of the DAC is saved on the phone (%1$s).</string>
+    <string name="reset_write_back">WRITE THE SAVED COPY BACK</string>
+    <string name="reset_restoring_title">WRITING THE SAVED COPY BACK</string>
+    <string name="reset_restoring_walkplay">Bands, preamp and settings, one after another. Do not unplug the DAC.</string>
+    <string name="reset_restoring_fiio">Slot names, slot EQs and settings, one after another. Do not unplug the DAC.</string>
+    <string name="reset_restored_title">SAVED COPY WRITTEN BACK</string>
+    <string name="reset_restored_partial_title">SAVED COPY NOT FULLY WRITTEN</string>
+    <string name="reset_restored_ok">Every slot and setting reads back as saved.</string>
+    <string name="reset_restored_partial">Something did not read back as saved:</string>
+    <string name="reset_stopped_title">FACTORY RESET STOPPED</string>
+    <string name="reset_stopped_sent">The reset command had been sent.</string>
+    <string name="reset_stopped_nothing_sent">Nothing was sent to the DAC.</string>
+
+    <!-- Toast after SAVE .TXT (the system file dialog) -->
+    <string name="save_txt_saved">FILE SAVED</string>
+    <string name="save_txt_failed">COULD NOT SAVE THE FILE</string>
+
+    <!-- Toast after BACKUP (the system file dialog) -->
+    <plurals name="backup_saved">
+        <item quantity="one">BACKUP SAVED: %d PROFILE</item>
+        <item quantity="other">BACKUP SAVED: %d PROFILES</item>
+    </plurals>
+    <string name="backup_failed">COULD NOT SAVE THE BACKUP</string>
+    <string name="backup_too_big">LIBRARY IS TOO LARGE TO BACK UP</string>
+
+    <!-- What RESTORE FROM BACKUP says in the snackbar: %1$d = profiles added, %2$s = the report (already in the library, could not be read) -->
+    <plurals name="restore_added">
+        <item quantity="one">ADDED %d PROFILE FROM THE BACKUP</item>
+        <item quantity="other">ADDED %d PROFILES FROM THE BACKUP</item>
+    </plurals>
+    <plurals name="restore_added_report">
+        <item quantity="one">ADDED %1$d PROFILE FROM THE BACKUP - %2$s</item>
+        <item quantity="other">ADDED %1$d PROFILES FROM THE BACKUP - %2$s</item>
+    </plurals>
+    <plurals name="restore_already">
+        <item quantity="one">%d already in the library</item>
+        <item quantity="other">%d already in the library</item>
+    </plurals>
+    <plurals name="restore_unreadable">
+        <item quantity="one">%d could not be read</item>
+        <item quantity="other">%d could not be read</item>
+    </plurals>
+    <string name="restore_nothing_new">NOTHING NEW: EVERY PROFILE IN THE BACKUP IS ALREADY IN THE LIBRARY</string>
+    <string name="restore_nothing_report">NOTHING ADDED - %1$s</string>
+    <string name="restore_empty">THE BACKUP HAS NO PROFILES</string>
+    <string name="restore_not_backup">That file is not a HeadphonesShape PEQ backup.</string>
+    <string name="restore_too_big">That file is too big for a HeadphonesShape PEQ backup (over 8 MB).</string>
+
+    <!-- ===== Messages of :core that reach the screen. :core stays English; when `translate_core_text` is true the app finds each message (or its pattern) and shows these instead.
+         The English words below equal the messages of :core exactly. %1$s, %2$s ... are the numbers and names that stand in the message (bands, Hz, dB, the DAC\'s name). ===== -->
+    <!-- Labels of HOLD TO SEND when the EQ cannot be sent, and the headline the graph shows for an EQ it cannot draw -->
+    <string name="core_label_read_dac_first">READ DAC</string>
+    <string name="core_label_preamp_out_of_range">FIX PREAMP</string>
+    <string name="core_label_invalid_eq_edit_band">EDIT BANDS</string>
+    <string name="core_label_invalid_adjust_band_count">FIX BAND COUNT</string>
+    <string name="core_label_invalid_adjust_shelf">FIX SHELF EQ</string>
+    <string name="core_label_invalid_adjust_preamp">FIX PREAMP</string>
+    <string name="core_label_invalid_adjust_frequency">FIX FREQ</string>
+    <string name="core_label_invalid_adjust_gain">FIX GAIN</string>
+    <string name="core_label_invalid_adjust_q">FIX Q</string>
+    <!-- A DAC only read by the app -->
+    <string name="core_label_read_only">READ ONLY</string>
+    <!-- %1$s = how many bands the EQ has, %2$s = how many the DAC takes -->
+    <string name="core_label_bands_max">%1$s → MAX %2$s</string>
+    <!-- Short action label per blocked band -->
+    <string name="core_label_band_type_edit">B%1$s: FIX TYPE</string>
+    <string name="core_label_band_type">B%1$s: TYPE</string>
+    <string name="core_label_band_freq_edit">B%1$s: FIX HZ</string>
+    <string name="core_label_band_freq">B%1$s: %2$s HZ</string>
+    <string name="core_label_band_gain_edit">B%1$s: FIX DB</string>
+    <string name="core_label_band_gain">B%1$s: %2$s DB</string>
+    <string name="core_label_band_q_edit">B%1$s: FIX Q</string>
+    <string name="core_label_band_q">B%1$s: Q %2$s</string>
+    <string name="core_label_band_shelf_q_edit">B%1$s: FIX SHELF Q</string>
+    <string name="core_label_band_shelf_q">B%1$s: SHELF Q %2$s</string>
+    <string name="core_label_band_peak_q_edit">B%1$s: FIX PEAK Q</string>
+    <string name="core_label_band_peak_q">B%1$s: PEAK Q %2$s</string>
+    <!-- What the DAC calls the preamp (the label of the row; PRE GAIN is Moondrop\'s name for it) -->
+    <string name="core_label_preamp">PREAMP</string>
+    <string name="core_label_pre_gain">PRE GAIN</string>
+
+    <!-- Why an EQ cannot be sent (the line "SEND BLOCKED: ..." under the controls, the report of an import) -->
+    <string name="core_issue_read_dac_first">Read the DAC first</string>
+    <!-- %1$s = the DAC\'s name -->
+    <string name="core_issue_read_only">%1$s is read only in HeadphonesShape PEQ</string>
+    <!-- %1$s = the DAC\'s name -->
+    <string name="core_issue_uac2_only">%1$s takes an EQ only in UAC 2.0: set UAC version to UAC 2.0 in FiiO Control</string>
+    <string name="core_issue_added_uac2_only">%1$s takes an EQ from HeadphonesShape PEQ only in UAC 2.0</string>
+    <!-- %1$s = the band number, %2$s = the value, %3$s - %4$s = the range the DAC takes -->
+    <string name="core_issue_band_type_unsupported">Band %1$s: type unsupported</string>
+    <string name="core_issue_band_freq_outside">Band %1$s: freq %2$s Hz outside %3$s-%4$s Hz</string>
+    <string name="core_issue_band_gain_outside">Band %1$s: gain %2$s dB outside %3$s..%4$s dB</string>
+    <string name="core_issue_band_q_outside">Band %1$s: Q %2$s outside %3$s-%4$s</string>
+    <string name="core_issue_band_shelf_q_outside">Band %1$s: shelf Q %2$s outside %3$s-%4$s</string>
+    <string name="core_issue_band_peak_q_outside">Band %1$s: peak Q %2$s outside %3$s-%4$s</string>
+    <!-- A shelf of a DAC whose shelves were measured within narrower limits. %5$s = the DAC\'s name -->
+    <string name="core_issue_band_gain_outside_shelf">Band %1$s: gain %2$s dB outside %3$s..%4$s dB (a shelf on the %5$s is limited to what was measured)</string>
+    <string name="core_issue_band_q_outside_shelf">Band %1$s: Q %2$s outside %3$s-%4$s (a shelf on the %5$s is limited to what was measured)</string>
+    <!-- A shelf whose gain and Q have no real response on the Moondrop DUSK-SP -->
+    <string name="core_issue_band_shelf_no_response">Band %1$s: shelf gain/Q has no real response</string>
+    <!-- %2$s = the DAC\'s name, %3$s = the filter types it takes, written by the code in English ("PEAK bands", "PEAK, LOW_SHELF and HIGH_SHELF bands") -->
+    <string name="core_issue_band_takes_only">Band %1$s: %2$s takes %3$s only</string>
+    <!-- KT Micro DACs (Kiwi Ears Allegro Mini, AD1, JCally JM12). %1$s = bands the DAC takes -->
+    <string name="core_issue_kt_bands_over">KT supports %1$s bands; no truncation</string>
+    <!-- %2$s = the filter type as the code names it (HIGH_PASS), %3$s = the DAC\'s name -->
+    <string name="core_issue_band_type_not_supported">Band %1$s: %2$s is not supported by %3$s</string>
+    <string name="core_issue_band_hz_outside">Band %1$s: %2$s Hz outside %3$s-%4$s Hz</string>
+    <string name="core_issue_band_db_outside">Band %1$s: %2$s dB outside %3$s..%4$s dB</string>
+    <!-- %1$s = the preamp, %2$s..%3$s = the range the DAC takes -->
+    <string name="core_issue_pregain_outside">Pregain %1$s outside %2$s..%3$s dB</string>
+    <string name="core_issue_preamp_range">Preamp %1$s dB outside %2$s..%3$s dB range</string>
+    <!-- %1$s = bands in the EQ, %2$s = the DAC\'s name, %3$s = bands the DAC takes -->
+    <string name="core_issue_bands_over">%1$s bands; %2$s accepts %3$s; no truncation</string>
+    <string name="core_issue_enabled_bands_over">%1$s enabled bands; %2$s has %3$s</string>
+    <!-- %1$s = the DAC\'s name, %2$s = the band number -->
+    <string name="core_issue_band_unsafe_shelf">%1$s band %2$s cannot be represented safely. Reduce the boost, raise the shelf frequency or adjust Q.</string>
+    <string name="core_issue_band_unsafe">%1$s band %2$s cannot be represented safely. Reduce the boost or adjust frequency/Q.</string>
+    <!-- AUTO preamp needs more than the DAC takes. %1$s = the dB it needs, %2$s = the lowest the DAC takes -->
+    <string name="core_issue_auto_needs">this EQ needs %1$s dB; HeadphonesShape PEQ supports down to %2$s dB for this device. Reduce the combined boosts.</string>
+    <string name="core_issue_auto_no_band">these boosts would distort loud music, and all %1$s bands are in use. Turn one band off or reduce the boosts.</string>
+    <!-- %1$s = the DAC\'s name -->
+    <string name="core_issue_auto_no_response">AUTO preamp: no finite response; cannot send to %1$s</string>
+    <!-- EPZ TP65: HeadphonesShape PEQ sends no preamp frame to it, so a profile whose preamp is not 0 dB is refused. %1$s = the preamp the profile asks for, in whole dB -->
+    <string name="core_issue_tp65_preamp">HeadphonesShape PEQ does not write the EPZ TP65 preamp yet, so it stays at 0 dB; this EQ asks for %1$s dB. Reduce the boosts, or set the preamp to 0 dB (boosts may then clip).</string>
+    <!-- Moondrop FreeDSP Mini: the line of the DAC page and the EQ page, what HeadphonesShape PEQ writes to it -->
+    <string name="core_note_freedsp_mini_write">HeadphonesShape PEQ writes to Custom EQ (slot 7) only</string>
+    <!-- Moondrop FreeDSP Mini refuses a send when the unit is on another EQ slot. %1$s = the slot\'s name as the unit calls it (Default, Bass Enhance ... kept in English), %2$s = the slot number -->
+    <string name="core_issue_freedsp_mini_other_slot">The FreeDSP Mini is on %1$s (slot %2$s). Switch it to Custom EQ in the Moondrop app first. Nothing was sent.</string>
+    <!-- Moondrop FreeDSP Mini: the unit did not read back the PRE GAIN a send wrote, so nothing was saved. %1$s = the pre-gain sent in dB, %2$s = the pre-gain the unit reads in dB (one decimal, two when the raw value is off the 0.1 dB grid); PRE GAIN is the DAC page row -->
+    <string name="core_issue_freedsp_mini_pre_gain">The FreeDSP Mini did not take PRE GAIN (sent %1$s dB, reads %2$s dB), so nothing was saved. Unplug and replug it to go back to its saved EQ.</string>
+    <string name="core_issue_freedsp_mini_pre_gain_no_reply">The FreeDSP Mini did not answer the PRE GAIN read, so nothing was saved. Unplug and replug it to go back to its saved EQ.</string>
+    <string name="core_issue_freedsp_mini_incomplete_read">The FreeDSP Mini did not answer every read. Nothing was sent. Unplug and replug it, then try again.</string>
+    <!-- Moondrop FreeDSP Mini: what the DAC page shows of the unit, one line each. The lines with two spaces are in quotes so that Android keeps the spaces. %1$s = the firmware as the unit says it, %2$s = the slot name as the unit calls it (kept in English), %3$s = the slot number -->
+    <string name="core_freedsp_mini_firmware">Firmware %1$s</string>
+    <string name="core_freedsp_mini_firmware_not_read">Firmware not read</string>
+    <string name="core_freedsp_mini_slot_named">EQ slot %1$s %2$s</string>
+    <string name="core_freedsp_mini_slot">EQ slot %1$s</string>
+    <string name="core_freedsp_mini_slot_not_read">EQ slot not read</string>
+    <!-- %1$s = the pre-gain with its sign and one decimal (+0.0, -2.0), then " dB" is part of the line -->
+    <string name="core_freedsp_mini_pre_gain_read">Pre-gain %1$s dB</string>
+    <string name="core_freedsp_mini_pre_gain_not_read">Pre-gain not read</string>
+    <!-- One line per band, in quotes (two spaces). %1$s = the band number, %2$s = the filter type as the unit shows it (PK, LS, HS, LP, HP, or "code N" for a type HeadphonesShape PEQ has no name for), %3$s = the frequency in whole Hz, %4$s = the gain with its sign and one decimal, %5$s = Q with two decimals -->
+    <string name="core_freedsp_mini_band">"%1$s  %2$s  %3$s Hz  %4$s dB  Q %5$s"</string>
+    <!-- A band the unit did not answer. %1$s = the band number -->
+    <string name="core_freedsp_mini_band_no_reply">"%1$s  no reply"</string>
+    <!-- %1$s = the band numbers as the EQ page numbers them (1, 2), separated by commas -->
+    <string name="core_issue_freedsp_mini_not_taken">The FreeDSP Mini did not take the bands (%1$s), so nothing was saved. Unplug and replug it to go back to its saved EQ.</string>
+    <!-- KT Micro DACs (Allegro Mini, JM12, AD1, CHU II DSP): a send is blocked while the channel layout is unknown -->
+    <string name="core_issue_kt_channels_unknown">Can\'t send: HeadphonesShape PEQ can\'t tell how this DAC\'s channels are set up.</string>
+    <!-- Note of a Moondrop Dawn Pro 2 that is on one of its own presets. %1$s = the EQ index it is on, %2$s = the index (or "7 or 9") HeadphonesShape PEQ writes -->
+    <string name="core_note_dawn_bank">The DAC is on EQ index %1$s, one of its own presets. Switch the DAC to its PEQ mode (EQ index %2$s): HOLD TO SEND writes the EQ the DAC is on.</string>
+    <!-- Import report: a filter line of the file whose values could not be read was left out. %1$s = its number in the file -->
+    <string name="core_import_filter_unreadable">filter %1$s unreadable, skipped</string>
+    <!-- Import report: several such lines. %1$s = their numbers, "2, 5, 7" -->
+    <string name="core_import_filters_unreadable">filters %1$s unreadable, skipped</string>
+    <!-- Import report: the file's preamp line could not be read and was left out -->
+    <string name="core_import_preamp_unreadable">preamp unreadable, skipped</string>
+
+    <!-- ===== Words of the DAC Settings page that come from :core and the device records: row labels, section headers, option words. The key is core_setting_<word>; the English text is exactly what the code has.
+         Shown from here only where translate_core_text is true. Entries marked "keep as is" are a manufacturer's name or a standard: translate only where a Chinese term is the usual one. ===== -->
+    <string name="core_setting_volume">VOLUME</string>
+    <string name="core_setting_volume_steps">VOLUME STEPS</string>
+    <string name="core_setting_balance">BALANCE</string>
+    <string name="core_setting_in_line_mic">IN-LINE MIC</string>
+    <string name="core_setting_light">LIGHT</string>
+    <string name="core_setting_usb_audio">USB AUDIO</string>
+    <string name="core_setting_filter">FILTER</string>
+    <string name="core_setting_gain">GAIN</string>
+    <string name="core_setting_output">OUTPUT</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_dre">DRE</string>
+    <string name="core_setting_buttons">BUTTONS</string>
+    <string name="core_setting_brightness">BRIGHTNESS</string>
+    <string name="core_setting_screen_off">SCREEN OFF</string>
+    <string name="core_setting_rotation">ROTATION</string>
+    <string name="core_setting_language">LANGUAGE</string>
+    <string name="core_setting_mic_gain">MIC GAIN</string>
+    <string name="core_setting_eq_index">EQ INDEX</string>
+    <string name="core_setting_global_gain">GLOBAL GAIN</string>
+    <string name="core_setting_pre_gain">PRE GAIN</string>
+    <string name="core_setting_max_volume">MAX VOLUME</string>
+    <string name="core_setting_preset">PRESET</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_eq">EQ</string>
+    <string name="core_setting_section_device">DEVICE</string>
+    <string name="core_setting_section_screen">SCREEN</string>
+    <string name="core_setting_section_sound">SOUND</string>
+    <string name="core_setting_off">OFF</string>
+    <string name="core_setting_on">ON</string>
+    <string name="core_setting_high">HIGH</string>
+    <string name="core_setting_low">LOW</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_class_ab">CLASS AB</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_class_h">CLASS H</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_mode_a">MODE A</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_mode_b">MODE B</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_uac_1">UAC 1.0</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_uac_2">UAC 2.0</string>
+    <string name="core_setting_min_phase_fast">MINIMUM PHASE FAST</string>
+    <string name="core_setting_lin_phase_fast">LINEAR PHASE FAST</string>
+    <string name="core_setting_min_phase_slow">MINIMUM PHASE SLOW</string>
+    <string name="core_setting_lin_phase_slow">LINEAR PHASE SLOW</string>
+    <string name="core_setting_non_oversampling">NON OVER-SAMPLING</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_min_f">MIN F</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_lin_f">LIN F</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_min_s">MIN S</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_lin_s">LIN S</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_nos">NOS</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_fast_ll">FAST-LL</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_fast_pc">FAST-PC</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_slow_ll">SLOW-LL</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_slow_pc">SLOW-PC</string>
+    <!-- keep as is unless a Chinese term is standard -->
+    <string name="core_setting_non_os">NON-OS</string>
+    <string name="core_setting_t_15s">15 S</string>
+    <string name="core_setting_t_30s">30 S</string>
+    <string name="core_setting_t_1min">1 MIN</string>
+    <string name="core_setting_t_2min">2 MIN</string>
+    <string name="core_setting_t_5min">5 MIN</string>
+    <string name="core_setting_t_10min">10 MIN</string>
+    <string name="core_setting_t_30min">30 MIN</string>
+    <string name="core_setting_chinese">CHINESE</string>
+    <string name="core_setting_english">ENGLISH</string>
+    <string name="core_setting_no_reply">no reply</string>
+    <string name="core_setting_upsampling">UPSAMPLING</string>
+    <string name="core_setting_usb_mode">USB MODE</string>
+    <string name="core_setting_game_effect">GAME EFFECT</string>
+    <string name="core_setting_led_colour">LED COLOUR</string>
+    <string name="core_setting_sample_format">SAMPLE FORMAT</string>
+    <string name="core_setting_none">NONE</string>
+    <string name="core_setting_fps">FPS</string>
+    <string name="core_setting_virtual_7_1">VIRTUAL 7.1</string>
+    <string name="core_setting_min_phase">MINIMUM PHASE</string>
+    <string name="core_setting_lin_phase_apodizing_fast">LINEAR PHASE APODIZING FAST ROLL-OFF</string>
+    <string name="core_setting_lin_phase_fast_low_ripple">LINEAR PHASE FAST ROLL-OFF LOW RIPPLE</string>
+    <string name="core_setting_min_phase_fast_low_dispersion">MINIMUM PHASE FAST ROLL-OFF LOW DISPERSION</string>
+    <string name="core_setting_min">MIN</string>
+    <string name="core_setting_lin_apod">LIN APOD</string>
+    <string name="core_setting_lin_fast">LIN FAST</string>
+    <string name="core_setting_lin_fast_lr">LIN FAST LR</string>
+    <string name="core_setting_lin_slow">LIN SLOW</string>
+    <string name="core_setting_min_fast">MIN FAST</string>
+    <string name="core_setting_min_slow">MIN SLOW</string>
+    <string name="core_setting_min_fast_ld">MIN FAST LD</string>
+    <!-- Firmware line of the page header. %1$s = the version (1.2.0, or 2.20 on a DAC with a two-part version) -->
+    <string name="core_setting_firmware">FW %1$s</string>
+    <!-- Lines of the factory reset result and of the write-back list. %1$s = a setting\'s name, %2$s and %3$s = values -->
+    <string name="core_reset_diff_line">%1$s: %2$s -> %3$s</string>
+    <string name="core_reset_restored">%1$s: restored</string>
+    <string name="core_reset_unchanged">%1$s: unchanged</string>
+    <string name="core_reset_read_only">%1$s: read only, not written back</string>
+    <string name="core_reset_session_ended">%1$s: not restored (the DAC session ended)</string>
+    <string name="core_reset_no_reply">%1$s: NOT restored: no reply</string>
+    <string name="core_reset_reads">%1$s: NOT restored: the DAC reads %2$s, saved %3$s</string>
+    <string name="send_eq_simplified">EQ simplified</string>
+
+    <!-- Headphone AutoEQ profile downloader (Library + NEW PROFILE sheet) -->
+    <string name="library_autoeq">AUTOEQ PROFILES</string>
+    <string name="new_autoeq">AUTOEQ PROFILES</string>
+    <string name="new_autoeq_detail">Download EQ for a headphone or IEM model</string>
+    <string name="autoeq_title">AUTOEQ PROFILES</string>
+    <plurals name="autoeq_target_line">
+        <item quantity="one">DAC: %1$s · %2$d band</item>
+        <item quantity="other">DAC: %1$s · %2$d bands</item>
+    </plurals>
+    <string name="autoeq_curve_target_label">Sound target</string>
+    <string name="autoeq_retargeting">Fitting to %1$s…</string>
+    <string name="autoeq_fit_rms">RMS %.1f dB</string>
+    <string name="autoeq_refresh">Refresh AutoEQ index</string>
+    <string name="autoeq_search_label">Headphone or IEM model</string>
+    <string name="autoeq_search_hint">e.g. HD 600, Blessing 3, Chu II</string>
+    <string name="autoeq_clear_search">Clear search</string>
+    <string name="autoeq_source_all">ALL</string>
+    <string name="autoeq_loading_index">Downloading AutoEQ catalogue…</string>
+    <string name="autoeq_loading_profile">Downloading ParametricEQ profile…</string>
+    <string name="autoeq_index_failed">Could not load AutoEQ catalogue: %1$s</string>
+    <string name="autoeq_profile_failed">Could not load profile: %1$s</string>
+    <string name="autoeq_error_generic">network error</string>
+    <string name="autoeq_no_results">No matching headphone profiles found</string>
+    <plurals name="autoeq_simplified_on_send">
+        <item quantity="one">fitted from %1$d to %2$d band on send</item>
+        <item quantity="other">fitted from %1$d to %2$d bands on send</item>
+    </plurals>
+    <string name="autoeq_all_models">ALL MODELS</string>
+    <string name="autoeq_connected_on_dac">Connected on DAC · %1$s</string>
+    <string name="autoeq_import">ADD TO LIBRARY</string>
+    <string name="autoeq_credit">Profiles fetched on demand from jaakkopasanen/AutoEq (MIT); Original curves above ~6 kHz are AutoEq-smoothed</string>
+
+    <!-- Connected headphones selector on DAC tab -->
+    <string name="dac_headphones">HEADPHONES</string>
+    <string name="dac_headphones_default_short">DEFAULT</string>
+    <string name="dac_headphones_default_detail">Default: %1$s (choose headphones from AutoEQ)</string>
+    <string name="headphones_picker_title">CONNECTED HEADPHONES</string>
+    <string name="headphones_picker_clear">RESET TO DEFAULT (%1$s)</string>
+    <string name="filter_notch">NOTCH</string>
+    <string name="filter_band_stop">BAND STOP</string>
+    <string name="ds3_on_no_eq">ON · NO EQ</string>
+    <string name="ds3_upsampling">TURNS THE EQ OFF · MAY DISTORT</string>
+    <string name="ds3_enable_upsampling">Turn upsampling on? The DS3 turns its EQ off while upsampling is on. On our test unit the sound also distorted with upsampling on.</string>
+    <string name="ds3_enable_eq">Turn the EQ on? The DS3 turns upsampling off first, because it can\'t use both at once.</string>
+    <string name="ds3_turn_on">TURN ON</string>
+    <string name="ds3_uac1_eq">UAC 1.0 KEEPS ITS OWN EQ · 8 BANDS</string>
+    <string name="ds3_bandwidth">Band %1$s has no width set, so HeadphonesShape PEQ can only show this slot. Send an EQ from HeadphonesShape PEQ to replace it.</string>
+    <string name="ds3_centre">Band %1$s is set too high for the current sample rate, so HeadphonesShape PEQ can only show this slot. Send an EQ from HeadphonesShape PEQ to replace it.</string>
+    <string name="ds3_band_q">Band %1$s has a width HeadphonesShape PEQ can\'t convert, so it can only show this slot. Send an EQ from HeadphonesShape PEQ to replace it.</string>
+    <string name="ds3_usb_restart">Switch to %1$s? The DS3 will restart as another USB device. Unplugging and plugging it back in restores UAC 2.0.</string>
+    <string name="ds3_game_disconnect">Change the game effect to %1$s? The DS3 may disconnect from USB.</string>
+    <string name="ds3_switch">SWITCH TO %1$s</string>
+
+    <!-- EQ response graph curve legend and target picker -->
+    <string name="graph_curve_target">TARGET</string>
+    <string name="graph_curve_original">ORIGINAL</string>
+    <string name="graph_curve_custom">CUSTOM</string>
+    <string name="graph_target_picker_desc">Select target curve</string>
+    <string name="graph_original_toggle_desc">Toggle original headphone response</string>
+    <string name="graph_custom_mode_desc">Custom frequency response</string>
+
+    <!-- Hybrid Studio UI: Pair cards, Assist bar, Mixer, Hold +/- band strip, Offline DAC, Unified AutoEQ -->
+    <string name="tune_your_headphones">YOUR HEADPHONES</string>
+    <string name="tune_pick_headphones_short">Select model</string>
+    <string name="tune_simulate_target">SIMULATE / TARGET</string>
+    <string name="tune_strength_label">Strength</string>
+    <string name="tune_preamp_auto_chip">Auto %1$s dB</string>
+    <string name="tune_preamp_manual_chip">Pre %1$s dB</string>
+    <string name="tune_preamp_clip_chip">Clip +%1$s</string>
+    <string name="tune_mode_mixer">Mixer (%1$d)</string>
+    <string name="tune_mode_peq">Precision PEQ</string>
+    <string name="tune_mixer_double_tap">2× tap = 0 dB</string>
+    <string name="tune_band_muted">Muted</string>
+    <string name="tune_band_active">On</string>
+    <string name="tune_hold_minus_hint">Hold − to delete band</string>
+    <string name="tune_hold_plus_hint">Hold + to add band</string>
+    <string name="tune_quick_save">Save profile</string>
+    <string name="tune_dac_offline_pill">Offline</string>
+    <string name="dac_offline_header">HARDWARE &amp; HEADPHONES</string>
+    <string name="dac_offline_title">No USB DAC connected</string>
+    <string name="dac_offline_detail">Your headphones remain active offline — shape curves and simulate models now, then send when you connect your DAC.</string>
+    <string name="autoeq_tab_models">Simulate model</string>
+    <string name="autoeq_tab_targets">Target curves</string>
+    <string name="autoeq_simulate_apply">APPLY TO EQ</string>
+    <string name="autoeq_simulate_need_source">Select YOUR HEADPHONES first to simulate another model</string>
+    <string name="autoeq_simulate_fitting">Simulating %1$s on %2$s…</string>
+    <string name="autoeq_target_applied">Applied %1$s</string>
+    <string name="tune_session_dac_custom">Loaded from DAC Custom</string>
+    <string name="tune_session_target_unsaved">Unsaved target · tap save icon</string>
+    <string name="tune_session_headphone_only">No EQ profile · pick target or edit</string>
+    <string name="tune_empty_bands_title">Headphone reference loaded</string>
+    <string name="tune_empty_bands_detail">Choose a target curve or model to simulate, or add bands manually.</string>
+    <string name="tune_empty_bands_add">+ Add band</string>
+    <string name="tune_saved_to_library">Saved \"%1$s\" to Profiles</string>
+    <string name="tune_save_need_eq">Pick a target or edit bands before saving</string>
+    <string name="hold_no_eq">SET EQ / TARGET</string>
+    <string name="onboarding_title">Welcome to HeadphonesShape PEQ</string>
+    <string name="onboarding_dac_connected">Connected DAC: %1$s</string>
+    <string name="onboarding_dac_permission">USB DAC detected — grant USB access to read device settings.</string>
+    <string name="onboarding_dac_none">No USB DAC detected right now — you can set up headphones offline.</string>
+    <string name="onboarding_body">1. Select the headphones plugged into your DAC on the DAC tab.\n2. Open EQ to pick a target curve or simulate another headphone model.\n3. Fine-tune, Hold to Send to DAC, and save profiles to Profiles.</string>
+    <string name="onboarding_grant_usb">GRANT USB ACCESS</string>
+    <string name="onboarding_pick_headphones">PICK HEADPHONES</string>
+    <string name="tune_save_dialog_title">Save EQ profile</string>
+    <string name="tune_save_dialog_hint">Name this profile so you can easily tell it apart in Profiles.</string>
+    <string name="tune_save_name_label">Profile name</string>
+    <string name="action_save">SAVE</string>
+    <string name="tune_ab_custom">A/B · CUSTOM</string>
+    <string name="tune_ab_original">A/B · ORIGINAL</string>
+    <string name="tune_ab_bypass">A/B · OFF</string>
+    <string name="tune_axis_lock_free">XY</string>
+    <string name="tune_axis_lock_freq">Hz</string>
+    <string name="tune_axis_lock_gain">dB</string>
+    <string name="tune_axis_lock_desc">Lock drag axis (%1$s)</string>
+    <string name="tune_axis_lock_notice_freq">Graph drag locked: frequency only (Hz)</string>
+    <string name="tune_axis_lock_notice_gain">Graph drag locked: gain only (dB)</string>
+    <string name="tune_axis_lock_notice_free">Graph drag unlocked (XY)</string>
+    <string name="tune_step_decrease">Decrease %1$s</string>
+    <string name="tune_step_increase">Increase %1$s</string>
+    <string name="library_new_profile">NEW PROFILE</string>
+
+    <!-- Project support / Buy me a coffee card (matching desktop companion logic) -->
+    <string name="support_group">Support the project</string>
+    <string name="support_body">Support the development of the app on the InnoVibe website. Choose an amount and payment method there.</string>
+    <string name="support_coffee_button">☕ BUY ME A COFFEE…</string>
+    <string name="support_coffee_url">https://innovibe.pl/en/ko-fi/</string>
+    <string name="support_open_failed">Could not open browser. Link copied to clipboard: %1$s</string>
+
+    <!-- Etap 2: Tone Tilt, Equal-Loudness A/B, Nyquist cramping, and Hardware limits -->
+    <string name="dac_specs_title">HARDWARE LIMITS</string>
+    <plurals name="dac_specs_summary_line">
+        <item quantity="one">%1$d band · %2$s · %3$d kHz</item>
+        <item quantity="other">%1$d bands · %2$s · %3$d kHz</item>
+    </plurals>
+    <string name="dac_specs_bands">PEQ bands</string>
+    <string name="dac_specs_filters">Filter types</string>
+    <string name="dac_specs_gain">Band gain</string>
+    <string name="dac_specs_preamp">Preamp</string>
+    <string name="dac_specs_rate">DSP rate</string>
+    <string name="dac_specs_slots">EQ slots</string>
+    <string name="dac_specs_firmware">Firmware</string>
+    <string name="dac_specs_rename_yes"> · renameable</string>
+    <string name="dac_specs_read_only_badge">READ ONLY</string>
+    <string name="dac_specs_uac1_badge">UAC 1.0</string>
+    <string name="tune_tone_chip">Tone</string>
+    <string name="tune_tone_bass">Bass</string>
+    <string name="tune_tone_vocals">Vocals</string>
+    <string name="tune_tone_air">Air</string>
+    <string name="tune_tone_reset">Reset</string>
+    <string name="tune_ab_level_delta">Level %1$s dB</string>
+    <string name="tune_nyquist_chip">%1$dk</string>
+    <string name="tune_nyquist_chip_diff">%1$dk · Δ%2$.1fdB</string>
+    <string name="tune_nyquist_desc">Toggle Nyquist cramping preview (%1$d kHz vs ideal)</string>
+    <string name="tune_nyquist_notice_diff">48 kHz (orange) vs ideal 384 kHz (teal) · Δ%1$.1f dB</string>
+    <string name="tune_nyquist_notice_flat">48 kHz ≈ 384 kHz (Δ &lt; 0.1 dB with current bands)</string>
+
+    <!-- MY headphones quick filter & profile DAC settings sync -->
+    <string name="autoeq_source_my">MY</string>
+    <string name="autoeq_my_recent">Recent</string>
+    <string name="autoeq_my_profile">Profile: %1$s</string>
+    <string name="autoeq_my_empty">No recent headphones or headphone profiles yet</string>
+    <string name="autoeq_search_in_all">Search all AutoEQ models</string>
+    <string name="save_changes_title">Save profile changes</string>
+    <string name="save_changes_summary">Changed: %1$s</string>
+    <string name="save_changes_part_eq">EQ</string>
+    <string name="save_changes_part_headphones">Headphones</string>
+    <string name="save_changes_part_dac">DAC settings</string>
+    <string name="save_changes_overwrite">HOLD TO OVERWRITE “%1$s”</string>
+    <string name="save_changes_hold_hint">Press and hold to overwrite</string>
+    <string name="save_changes_new_hint">Or save as a new profile:</string>
+    <string name="save_changes_save_as_new">SAVE AS NEW</string>
+
+    <!-- Google Play Pro Lifetime upgrade & billing -->
+    <string name="pro_sheet_title">PRO LIFETIME</string>
+    <string name="pro_sheet_owned_title">PRO LIFETIME · ACTIVE</string>
+    <string name="pro_sheet_subtitle">Keep the full DSP engine, DAC control, and AutoEQ free. Unlock the full library and exports forever with a single purchase.</string>
+    <string name="pro_sheet_owned_body">Thank you! All Pro Lifetime features are unlocked on this Google Play account.</string>
+    <string name="pro_benefit_profiles">Unlimited saved EQ profiles, duplication, and library organization</string>
+    <string name="pro_benefit_headphones">Unlimited saved headphones in the MY quick switcher</string>
+    <string name="pro_benefit_export">Multi-format export: Equalizer APO .txt, EasyEffects .json, Biquad SOS, and text share</string>
+    <string name="pro_benefit_backup">Full JSON library backup and restore</string>
+    <string name="pro_purchase_pending_banner">Payment is pending in Google Play. Pro Lifetime will unlock automatically once confirmed.</string>
+    <string name="pro_one_time_note">One-time lifetime purchase tied to your Google Play account. No subscription and no recurring fees.</string>
+    <string name="pro_buy_with_price">UNLOCK PRO · %1$s</string>
+    <string name="pro_buy_loading">UNLOCK PRO LIFETIME</string>
+    <string name="pro_buy_pending">PAYMENT PENDING…</string>
+    <string name="pro_restore_button">RESTORE PURCHASES</string>
+    <string name="pro_unlock_cta">UNLOCK PRO LIFETIME</string>
+    <string name="pro_status_active">PRO LIFETIME · ACTIVE</string>
+    <string name="pro_my_limit_title">UNLOCK MORE HEADPHONES IN MY</string>
+    <string name="pro_my_limit_detail">Free keeps 1 model in MY. Upgrade to Pro Lifetime for unlimited quick switching.</string>
+    <string name="pro_msg_purchased">Pro Lifetime unlocked</string>
+    <string name="pro_msg_pending">Payment pending in Google Play</string>
+    <string name="pro_msg_restored">Pro Lifetime purchase restored</string>
+    <string name="pro_msg_nothing_to_restore">No Pro Lifetime purchase found on this Google Play account</string>
+    <string name="pro_msg_unavailable">Google Play Billing is currently unavailable</string>
+    <string name="pro_msg_failed">Could not complete the purchase. Please try again.</string>
+</resources>

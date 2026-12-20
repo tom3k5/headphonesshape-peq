@@ -1,0 +1,18 @@
+HeadphonesShape PEQ zamienia smartfon z Androidem w niezależne studio akustyczne słuchawek oraz precyzyjny sterownik DAC/AMP USB-C.
+
+Najważniejsze funkcje:
+- Studio parametrycznego korektora PEQ (5–32 pasma): edytuj częstotliwość, dobroć Q i wzmocnienie z ochroną przed przesterowaniem (preamp i headroom), przeciągaj węzły na wykresie z blokadą osi XY/Hz/dB i kontroluj podgląd zawijania Nyquista (48 kHz vs 384 kHz).
+- Ponad 8 850 modeli AutoEQ i symulacja brzmienia: błyskawicznie przełączaj ostatnie słuchawki oraz modele z aktywnych profili w zakładce MOJE, porównuj sygnatury i symuluj brzmienie jednych słuchawek na drugich — a następnie zastosuj wynik bezpośrednio w zakładce EQ.
+- Narzędzia Sound Studio: szybka regulacja barwy Tone Tilt (Bas, Wokal, Powietrze), suwak siły korekcji (Morph) oraz natychmiastowe porównanie A/B z wyrównaniem głośności.
+- Sprzętowe sterowanie DAC/AMP USB-C: bezpośrednio przetestowane, dopracowane i zweryfikowane przez autora na MOONDROP Position oraz TRN Black Pearl (w tym filtry LP/HP, sloty A/B i pełne ustawienia DAC). Pozostałe 29 przetworników ze wspólnej bazy urządzeń Contour (m.in. CrinEar Protocol Max i Micro, FiiO KA15 / K13 R2R / JA11 / Air Link, SnowSky RETRO NANO i Melody, TANCHJIM SPACE II, Fosi Audio DS3, JCally JM12 / PJ3, Kiwi Ears AD1 / Allegro Mini, LETSHUOER LC01, EPZ TP65 i inne) powinno działać poprawnie, choć nie było testowane osobiście przez autora — feedback użytkowników jest bardzo mile widziany! Z kartą limitów sprzętu i weryfikacją odczytu zwrotnego.
+- Spójna synchronizacja profili i DAC: wybór profilu ustawia podłączone słuchawki i przywraca zapisane ustawienia DAC (klasa wyjścia, filtr cyfrowy, wzmocnienie, DRE, balans); zmiana na zakładce DAC oznacza profil jako zmodyfikowany (nadpisanie lub zapis pod nową nazwą).
+- Eksport wieloformatowy i praca offline: eksport do Equalizer APO (.txt), PipeWire / EasyEffects (.json) oraz RBJ Biquad SOS; własne profile, zakładka MOJE i obsługa USB działają bez dostępu do internetu.
+- Interfejs w języku polskim, angielskim i chińskim uproszczonym.
+
+Prywatność i otwarty kod:
+- Zero telemetrii, zero reklam i zero trackerów.
+- Połączenie sieciowe służy wyłącznie do pobierania danych AutoEQ na żądanie użytkownika.
+- Otwarte oprogramowanie na licencji Apache 2.0.
+
+Strona projektu: https://innovibe.pl/headphonesshape-peq/
+Kod źródłowy i lista urządzeń: https://github.com/tom3k5/headphonesshape-peq

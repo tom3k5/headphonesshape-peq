@@ -1,0 +1,80 @@
+package io.github.tom3k5.headphonesshapepeq.core
+
+import kotlin.math.abs
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
+
+class Etap2CoreTest {
+    @Test fun `responseDbAtRate captures Nyquist cramping at 48 kHz vs 384 kHz for high treble peaks`() {
+        val treblePeak = listOf(Band("b1", FilterType.PEAK, 12_000.0, 6.0, 1.4, enabled = true))
+        val c48 = Dsp.responseDbAtRate(treblePeak, ShelfForm.Q, 48_000.0)
+        val c384 = Dsp.responseDbAtRate(treblePeak, ShelfForm.Q, Dsp.OVERSAMPLED_FS)
+        val maxDiff = Dsp.maxCrampingDb(treblePeak, ShelfForm.Q, 48_000.0, minFreqHz = 2_000.0)
+
+        assertTrue(maxDiff > 0.5, "Expected significant 48 kHz cramping above 2 kHz, got $maxDiff dB")
+        val bassOnly = listOf(Band("b2", FilterType.PEAK, 200.0, 4.0, 1.0, enabled = true))
+        val bassDiff = Dsp.maxCrampingDb(bassOnly, ShelfForm.Q, 48_000.0, minFreqHz = 2_000.0)
+        assertTrue(bassDiff < 0.05, "Low frequency filter should have negligible cramping above 2 kHz: $bassDiff")
+        assertTrue(c384.last() > c48.last(), "Uncramped reference stays higher near 20 kHz than 48 kHz RBJ")
+    }
+
+    @Test fun `loudnessDeltaDb accounts for preamp and midrange EQ gain`() {
+        val bassBoostOnly = listOf(Band("b1", FilterType.LOW_SHELF, 80.0, 4.0, 0.7, enabled = true))
+        val bassDelta = Dsp.loudnessDeltaDb(bassBoostOnly, ShelfForm.Q, effectivePreampDb = -4.0)
+        // Low shelf at 80 Hz barely touches 300-3000 Hz, so -4 dB preamp makes custom ~4 dB quieter than bypass.
+        assertTrue(bassDelta in -4.1..-3.5, "Expected around -4.0 dB, got $bassDelta")
+
+        val flat = listOf(Band("b2", FilterType.PEAK, 1_000.0, 2.0, 0.7, enabled = true))
+        val flatDelta = Dsp.loudnessDeltaDb(flat, ShelfForm.Q, effectivePreampDb = -2.0)
+        assertTrue(abs(flatDelta) < 1.2, "Mid boost roughly offsets preamp: $flatDelta")
+    }
+
+    @Test fun `ToneTilt returns identical bands at zero and shares clustered bass boost without double counting`() {
+        val base = listOf(
+            Band("1", FilterType.LOW_SHELF, 80.0, 1.0, 0.7, enabled = true),
+            Band("2", FilterType.PEAK, 110.0, 0.0, 1.2, enabled = true),
+            Band("3", FilterType.PEAK, 1_000.0, -1.0, 1.0, enabled = true),
+            Band("4", FilterType.HIGH_SHELF, 8_000.0, 0.5, 0.7, enabled = true),
+        )
+        val caps = DeviceTarget.MICRO.caps
+
+        assertSame(base, ToneTilt.applyToBands(base, 0.0, 0.0, 0.0, caps))
+
+        val bassUp = ToneTilt.applyToBands(base, bassDb = 3.0, vocalsDb = 0.0, airDb = 0.0, caps = caps)
+        val bassRespBase = Dsp.responseDb(base, caps.shelfForm, AutoEqTargets.TARGET_GRID)
+        val bassRespAfter = Dsp.responseDb(bassUp, caps.shelfForm, AutoEqTargets.TARGET_GRID)
+        val lowShift = bassRespAfter[4] - bassRespBase[4]
+        assertTrue(lowShift in 1.5..4.2, "Expected smooth ~3 dB sub-bass rise without double counting, got $lowShift")
+        assertTrue(abs((bassUp[2].gainDb) - base[2].gainDb) <= 1.2, "1 kHz band stays controlled: ${bassUp[2].gainDb}")
+
+        val airUp = ToneTilt.applyToBands(base, bassDb = 0.0, vocalsDb = 0.0, airDb = 4.0, caps = caps)
+        assertTrue(airUp[3].gainDb > base[3].gainDb + 1.5, "Air tilt boosts high-shelf band: ${airUp[3].gainDb}")
+    }
+
+    @Test fun `DeviceSpecs summarizes hardware capabilities accurately`() {
+        val microSpec = DeviceSpecs.summarize(DeviceTarget.MICRO)
+        assertEquals(8, microSpec.bandCount)
+        assertTrue("PK" in microSpec.filterCodes && "LS" in microSpec.filterCodes && "HS" in microSpec.filterCodes)
+        assertTrue(microSpec.supportsAb)
+        assertEquals("1 dB", microSpec.preampStepLabel)
+
+        val position = DeviceTarget.findDevice(0x35D8, 0x0123, "MOONDROP Position")!!
+        val posSpec = DeviceSpecs.summarize(position)
+        assertEquals(8, posSpec.bandCount)
+        assertEquals("0.5 dB", posSpec.preampStepLabel)
+        assertTrue(!posSpec.readOnly)
+        assertTrue(position.supportsSlotAb)
+        assertTrue(posSpec.supportsAb)
+
+        val ds3 = DeviceSpecs.summarize(DeviceTarget.FOSI_DS3, reportedRateHz = 96_000)
+        assertEquals(32, ds3.bandCount)
+        assertEquals(96_000, ds3.sampleRateHz)
+        assertTrue(!ds3.uac1Only)
+
+        val ds3Uac1 = DeviceSpecs.summarize(DeviceTarget.FOSI_DS3_UAC1, reportedRateHz = 48_000)
+        assertEquals(48_000, ds3Uac1.sampleRateHz)
+        assertTrue(ds3Uac1.uac1Only)
+    }
+}

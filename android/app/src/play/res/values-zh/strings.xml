@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_url">https://innovibe.pl/en/headphonesshape-peq/play/</string>
+    <string name="privacy_url_label">隐私政策 · INNOVIBE.PL</string>
+    <string name="privacy_minimal_body">本应用不收集广告、统计信息或遥测。\n\n• 配置、耳机配对与偏好设置仅保存在本地设备。\n• USB 权限仅用于已连接的 DAC；仅在您按需下载 AutoEQ、通过 Google Play Billing 处理或恢复 Pro 终身版购买，以及打开链接时访问网络。</string>
+    <string name="support_coffee_url" />
+</resources>

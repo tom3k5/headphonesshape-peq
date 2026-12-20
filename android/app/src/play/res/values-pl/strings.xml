@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="website_url">https://innovibe.pl/headphonesshape-peq/play/</string>
+    <string name="privacy_url_label">POLITYKA PRYWATNOŚCI · INNOVIBE.PL</string>
+    <string name="privacy_minimal_body">Aplikacja nie zbiera statystyk, reklam ani telemetrii.\n\n• Profile, wybrane słuchawki i ustawienia pozostają wyłącznie na urządzeniu.\n• Dostęp USB dotyczy tylko podłączonego DAC-a; sieć działa wyłącznie na żądanie przy pobieraniu AutoEQ, obsłudze zakupu Google Play Billing (Pro Lifetime) oraz otwieraniu linków.</string>
+    <string name="support_coffee_url" />
+</resources>

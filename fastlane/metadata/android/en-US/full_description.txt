@@ -1,0 +1,18 @@
+HeadphonesShape PEQ turns your Android phone into a standalone headphone acoustic studio and USB-C DAC/AMP controller.
+
+Features:
+- 5–32 band Parametric EQ Studio: edit frequency, Q factor, and gain with preamp & headroom clipping protection, drag bands on a logarithmic chart with XY/Hz/dB axis lock, and verify every curve visually (including 48 kHz vs 384 kHz Nyquist cramping preview).
+- 8,850+ AutoEQ models & target simulation: browse headphones from AutoEQ, switch instantly between recent models and active profiles in the MY tab, compare sound signatures, and simulate one headphone's frequency response on another — then apply directly to EQ for your DAC.
+- Built-in Sound Studio helpers: quick Tone Tilt controls (Bass, Vocals, and Air), strength morph slider, and instant A/B level-matched comparison.
+- Precision USB-C DAC/AMP hardware control: directly tested, refined, and verified by the author on MOONDROP Position and TRN Black Pearl (including LP/HP filters, slot A/B, and full DAC settings). Another 29 USB-C DACs from the shared upstream Contour device catalog (CrinEar Protocol Max & Micro, FiiO KA15 / K13 R2R / JA11 / Air Link, SnowSky RETRO NANO & Melody, TANCHJIM SPACE II, Fosi Audio DS3, JCally JM12 / PJ3, Kiwi Ears AD1 / Allegro Mini, LETSHUOER LC01, EPZ TP65, and more) should work out of the box, though not personally tested by the author — user feedback is warmly welcome! Includes a Hardware Limits card and verified read-back.
+- Unified Profile & DAC Sync: selecting a profile updates your connected headphones and restores saved DAC playback settings (amp class, digital filter, gain, DRE, balance); editing DAC settings marks the profile modified so you can overwrite it or save under a new name.
+- Multi-format export & offline reliability: export to Equalizer APO (.txt), PipeWire / EasyEffects (.json), and normalized RBJ Biquad SOS; built-in presets, MY headphones, and USB tuning work completely without internet access.
+- Multi-language UI: English, Polish, and Simplified Chinese.
+
+Privacy & Open Source:
+- Zero telemetry, zero ads, and zero analytics SDKs.
+- Network access is used only when you request AutoEQ data.
+- Apache 2.0 open-source license.
+
+Official website: https://innovibe.pl/en/headphonesshape-peq/
+Source code & supported hardware list: https://github.com/tom3k5/headphonesshape-peq
