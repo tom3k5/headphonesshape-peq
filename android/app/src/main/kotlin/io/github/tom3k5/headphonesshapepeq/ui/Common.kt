@@ -6,6 +6,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -14,12 +15,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -50,8 +51,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.core.Band
@@ -71,22 +73,98 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** The status LED when the DAC is connected. */
 private val LED_ON = Color(0xFF46D17A)
 
+/** Visual height of compact header capsules (EQ undo/save, DAC pill, Library status pill). */
+val HEADER_CAPSULE_H = 40.dp
+
+/** Visual state of the status LED inside [StatusLedPill]. */
+enum class StatusLedState { CONNECTED, ACCENT, OFFLINE }
+
 /**
- * Device status in the Library (a pill: label + LED): tap = USB permission, long-press = service screen.
- * Matches CLEAR EQ's 48 dp height and M corners; NO DAC also matches its text-based width.
- * With no supported DAC but a USB audio device HeadphonesShape PEQ does not know ([unknown]) the pill says NEW DAC (a likely EQ DAC, the dot filled with the accent) or USB AUDIO (a plain
- * adapter, the dot hollow as for NO DAC) and a tap opens REPORT THIS DAC ([onReport]) instead of connecting.
+ * Shared header status capsule used by both EQ's DAC pill and Library's device status pill:
+ * pill-shaped surface with subtle border and the status LED on the right, inside a 48 dp touch box.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
+fun StatusLedPill(
+    label: String,
+    led: StatusLedState,
+    modifier: Modifier = Modifier,
+    minWidth: Dp = 84.dp,
+    maxWidth: Dp = Dp.Unspecified,
+    textColor: Color = if (led == StatusLedState.CONNECTED) pal.text else pal.textDim,
+    textStyle: TextStyle = Type.label,
+    alignRightFlush: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val p = pal
+    val shape = RoundedCornerShape(50)
+    val touchBox = modifier
+        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+        .let { m ->
+            when {
+                onClick != null && onLongClick != null -> m.combinedClickable(
+                    indication = null,
+                    interactionSource = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                onClick != null -> m.clickable(
+                    indication = null,
+                    interactionSource = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                else -> m
+            }
+        }
+        .padding(start = 4.dp, end = if (alignRightFlush) 0.dp else 4.dp)
+    Box(touchBox, contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .height(HEADER_CAPSULE_H)
+                .widthIn(min = minWidth, max = maxWidth)
+                .lift(shape, Lift.RAISED)
+                .clip(shape)
+                .background(p.surface)
+                .border(1.dp, p.track, shape)
+                .padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Text(
+                label,
+                style = textStyle,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+            Canvas(Modifier.size(8.dp)) {
+                val r = size.minDimension / 2
+                when (led) {
+                    StatusLedState.CONNECTED -> drawCircle(LED_ON, r)
+                    StatusLedState.ACCENT -> drawCircle(p.accent, r)
+                    StatusLedState.OFFLINE -> drawCircle(p.textMute, r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Device status in the Library (a pill: label + right-aligned LED): tap = USB permission / connect, long-press = service screen.
+ * Uses [StatusLedPill] so its capsule matches the EQ tab's DAC pill identically.
+ */
+@Composable
 fun DeviceStatus(device: DeviceController, onService: () -> Unit, modifier: Modifier = Modifier, unknown: UnknownDac? = null, onReport: (UnknownDac) -> Unit = {}, unknownAlways: Boolean = false) {
     val haptics = LocalHaptics.current
-    val p = pal
     val noDac = !device.busy && !device.tapToConnect && device.link == Link.NO_DAC
     // [unknownAlways] (review hook `simulate unknown-real`): the real DAC is the unknown device, so the pill says so whatever the link is
     val report = if (noDac || unknownAlways) unknown else null
     // a DAC on the shared list of rejected DACs is no NEW DAC: plain USB AUDIO, no accent dot; the tap still opens its sheet with the reason
-    val newDac = report?.likelyEq == true && report.rejection(androidx.compose.ui.platform.LocalContext.current) == null
+    val newDac = report?.likelyEq == true && report.rejection(LocalContext.current) == null
     val label = stringResource(when {
         device.busy -> R.string.status_busy
         device.tapToConnect -> R.string.status_tap_to_connect
@@ -95,43 +173,20 @@ fun DeviceStatus(device: DeviceController, onService: () -> Unit, modifier: Modi
         device.protocol.isTest && device.link == Link.CONNECTED -> R.string.status_test
         else -> R.string.status_connected
     })
-    val on = device.link == Link.CONNECTED
-    val shape = RoundedCornerShape(Radii.M)
-    val textMeasurer = rememberTextMeasurer()
-    val clearEq = stringResource(R.string.action_clear_eq)
-    val compactWidth = with(LocalDensity.current) {
-        textMeasurer.measure(clearEq, style = Type.segment).size.width.toDp()
-    } + 32.dp
-    Box(
-        modifier
-            .height(Grid.ROW - Grid.INSET * 2)
-            .then(if (noDac && report == null) Modifier.width(compactWidth) else Modifier.widthIn(min = compactWidth))
-            .lift(shape, Lift.RAISED)
-            .clip(shape)
-            .background(p.surface)
-            .combinedClickable(
-                indication = null,
-                interactionSource = null,
-                onClick = { if (report != null) onReport(report) else device.connect() },
-                onLongClick = { haptics.longPress(); onService() },
-            )
-            .testTag("device_status"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            Modifier.padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(label, style = Type.segment, color = p.textDim, maxLines = 1, softWrap = false)
-            Canvas(Modifier.size(8.dp)) {
-                val r = size.minDimension / 2
-                if (newDac) drawCircle(p.accent, r)
-                else if (on) drawCircle(LED_ON, r)
-                else drawCircle(p.textMute, r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
-            }
-        }
+    val led = when {
+        newDac -> StatusLedState.ACCENT
+        device.link == Link.CONNECTED -> StatusLedState.CONNECTED
+        else -> StatusLedState.OFFLINE
     }
+    StatusLedPill(
+        label = label,
+        led = led,
+        modifier = modifier.testTag("device_status"),
+        minWidth = 96.dp,
+        maxWidth = 172.dp,
+        onClick = { haptics.tap(); if (report != null) onReport(report) else device.connect() },
+        onLongClick = { haptics.longPress(); onService() },
+    )
 }
 
 /**

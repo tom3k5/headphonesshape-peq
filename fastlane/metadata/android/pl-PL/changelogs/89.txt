@@ -1,0 +1,4 @@
+v1.0.0 (89) — Odświeżony interfejs i AutoEQ:
+- Spójne kapsułki w nagłówku EQ: równe przyciski Cofnij/Zapisz oraz pigułka DAC z zieloną diodą po prawej
+- Przebudowana zakładka Profile: górny pasek Nowy profil i Kopia zapasowa, wyraźniejsze podświetlenie aktywnego profilu i opis pigułki „DAC GOTOWY”
+- 8 850+ modeli AutoEQ, solver 0,09–0,13 dB RMS (20 Hz–10 kHz), filtr rigu i 31 profili USB-C DAC

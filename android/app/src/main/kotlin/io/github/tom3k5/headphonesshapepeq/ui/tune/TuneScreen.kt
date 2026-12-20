@@ -59,6 +59,9 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
+import io.github.tom3k5.headphonesshapepeq.ui.HEADER_CAPSULE_H
+import io.github.tom3k5.headphonesshapepeq.ui.StatusLedPill
+import io.github.tom3k5.headphonesshapepeq.ui.StatusLedState
 import io.github.tom3k5.headphonesshapepeq.ui.simplifiedNote
 import io.github.tom3k5.headphonesshapepeq.ui.oneDecimalDb
 import androidx.compose.runtime.rememberUpdatedState
@@ -84,6 +87,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
@@ -990,7 +994,7 @@ private fun Header(
     LaunchedEffect(press) {
         press.interactions.collect { if (it is PressInteraction.Release || it is PressInteraction.Cancel) hold.value?.invoke(false) }
     }
-    Row(Modifier.fillMaxWidth().height(Grid.ROW), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Row(Modifier.fillMaxWidth().height(Grid.ROW), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(0.dp)) {
         if (p != null) {
             val title = slotTitle ?: if (isDraft) {
                 p.name.ifBlank { connectedHeadphone?.name ?: device.protocol.caps.name }
@@ -1054,21 +1058,35 @@ private fun Header(
 private fun QuickSaveButton(dirty: Boolean, onClick: () -> Unit) {
     val c = pal
     val haptics = LocalHaptics.current
+    val shape = RoundedCornerShape(Radii.S)
     Box(
         Modifier
-            .minimumInteractiveComponentSize()
             .size(48.dp)
-            .clip(RoundedCornerShape(Radii.M))
-            .clickable { haptics.tap(); onClick() }
+            .clickable(
+                indication = null,
+                interactionSource = null,
+                role = Role.Button,
+                onClick = { haptics.tap(); onClick() },
+            )
             .testTag("tune_quick_save"),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(
-            MaterialIcons.Outlined.Save,
-            contentDescription = stringResource(R.string.tune_quick_save),
-            tint = if (dirty) c.accent else c.textDim,
-            modifier = Modifier.size(22.dp),
-        )
+        Box(
+            Modifier
+                .size(HEADER_CAPSULE_H)
+                .lift(shape, Lift.RAISED)
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, if (dirty) c.accent.copy(alpha = 0.55f) else c.track, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                MaterialIcons.Outlined.Save,
+                contentDescription = stringResource(R.string.tune_quick_save),
+                tint = if (dirty) c.accent else c.textDim,
+                modifier = Modifier.size(19.dp),
+            )
+        }
     }
 }
 
@@ -1078,40 +1096,47 @@ private fun DacStatusPill(device: DeviceController, onClick: () -> Unit) {
     val haptics = LocalHaptics.current
     val connected = device.link == Link.CONNECTED
     val label = if (connected) device.protocol.caps.name else stringResource(R.string.tune_dac_offline_pill)
-    val shape = RoundedCornerShape(50)
-    Row(
-        Modifier
-            .height(36.dp)
-            .widthIn(max = 116.dp)
-            .clip(shape)
-            .background(c.surface2)
-            .clickable { haptics.tap(); onClick() }
-            .padding(horizontal = 10.dp)
-            .testTag("tune_dac_pill"),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-    ) {
-        Canvas(Modifier.size(7.dp)) {
-            drawCircle(if (connected) c.accent else c.textMute)
-        }
-        Text(label, style = Type.small, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    }
+    StatusLedPill(
+        label = label,
+        led = if (connected) StatusLedState.CONNECTED else StatusLedState.OFFLINE,
+        modifier = Modifier.testTag("tune_dac_pill"),
+        minWidth = 82.dp,
+        maxWidth = 148.dp,
+        textStyle = Type.label.copy(letterSpacing = 0.02.em),
+        textColor = if (connected) c.text else c.textDim,
+        onClick = { haptics.tap(); onClick() },
+    )
 }
 
-/** UNDO / REDO in the header: bright when there is a step to take, dimmed (a reject tick) when not. */
+/** UNDO in the header: equal-width capsule matching [QuickSaveButton] and [DacStatusPill] height. */
 @Composable
 private fun HistoryButton(icon: androidx.compose.ui.graphics.vector.ImageVector, name: String, description: String, enabled: Boolean, onClick: () -> Unit) {
     val c = pal
     val haptics = LocalHaptics.current
+    val shape = RoundedCornerShape(Radii.S)
     Box(
         Modifier
             .size(48.dp)
-            .clip(RoundedCornerShape(Radii.M))
-            .clickable { if (enabled) { haptics.tap(); onClick() } else haptics.reject() }
+            .clickable(
+                indication = null,
+                interactionSource = null,
+                role = Role.Button,
+                onClick = { if (enabled) { haptics.tap(); onClick() } else haptics.reject() },
+            )
             .testTag("history_$name"),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, description, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(26.dp))
+        Box(
+            Modifier
+                .size(HEADER_CAPSULE_H)
+                .lift(shape, Lift.RAISED)
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, c.track, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, description, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(20.dp))
+        }
     }
 }
 

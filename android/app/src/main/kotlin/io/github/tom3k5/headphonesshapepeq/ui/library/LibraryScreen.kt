@@ -21,6 +21,7 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -124,6 +125,12 @@ import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.BuildConfig
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
+import io.github.tom3k5.headphonesshapepeq.ui.DeviceStatus
+import io.github.tom3k5.headphonesshapepeq.ui.TabHeader
+import io.github.tom3k5.headphonesshapepeq.ui.Grid
+import io.github.tom3k5.headphonesshapepeq.ui.HapticsRow
+import io.github.tom3k5.headphonesshapepeq.ui.rememberOptionWidth
+import io.github.tom3k5.headphonesshapepeq.ui.simplifiedNote
 import io.github.tom3k5.headphonesshapepeq.ui.SupportCoffeeCard
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.core.Band
@@ -131,13 +138,6 @@ import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.core.ShelfForm
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.Sender
-import io.github.tom3k5.headphonesshapepeq.ui.AppButton
-import io.github.tom3k5.headphonesshapepeq.ui.DeviceStatus
-import io.github.tom3k5.headphonesshapepeq.ui.TabHeader
-import io.github.tom3k5.headphonesshapepeq.ui.Grid
-import io.github.tom3k5.headphonesshapepeq.ui.HapticsRow
-import io.github.tom3k5.headphonesshapepeq.ui.rememberOptionWidth
-import io.github.tom3k5.headphonesshapepeq.ui.simplifiedNote
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.ResponseThumb
@@ -419,6 +419,14 @@ fun LibraryScreen(
             item(key = "header") {
                 LibraryHeader(model, device, onDac, actions, reorder, primaryUnknown, unknownAlways)
             }
+            if (!reorder) item(key = "actions") {
+                LibraryActionBar(
+                    onNewProfile = { openId = null; actions.newProfile() },
+                    onSyncAll = { openId = null; actions.syncAll() },
+                    onBackup = { openId = null; actions.backup() },
+                    modifier = Modifier.padding(horizontal = SIDE).padding(bottom = Grid.GAP),
+                )
+            }
             // an added (TEST) DAC that was plugged in again after its first verified send: EQ STAYED or EQ LOST AFTER UNPLUGGING; REPORT opens the report with that result, a tap or a swipe closes the card for good
             if (!reorder) io.github.tom3k5.headphonesshapepeq.usb.TestWatch.cards.forEach { card ->
                 item(key = "test-${card.vid}-${card.pid}-${card.name}") { TestCard(card, actions::notice) }
@@ -432,8 +440,8 @@ fun LibraryScreen(
                 }
             }
             // the list's item indexes of the two blocks, from the same conditions that emit the items above them
-            val blockIndex = 1 + (if (reorder) 0 else io.github.tom3k5.headphonesshapepeq.usb.TestWatch.cards.size + unknown.count { it.likelyEq })
-            val archiveIndex = blockIndex + (if (reorder) 2 else 3)
+            val blockIndex = 1 + (if (reorder) 0 else 1 + io.github.tom3k5.headphonesshapepeq.usb.TestWatch.cards.size + unknown.count { it.likelyEq })
+            val archiveIndex = blockIndex + 2
             if (active.isNotEmpty()) item(key = "block") {
                 val blockShadow = rememberLiftAnyHeight(BLOCK, Lift.CARD)
                 val window = rememberRowWindow(listState, "block", blockIndex, active.size)
@@ -509,13 +517,6 @@ fun LibraryScreen(
                     }
                 }
                 }
-            }
-            if (!reorder) item(key = "add_profile") {
-                NewProfilePillButton(
-                    onClick = { openId = null; actions.newProfile() },
-                    onSyncAll = { openId = null; actions.syncAll() },
-                    modifier = Modifier.padding(horizontal = SIDE).padding(top = if (active.isNotEmpty()) Grid.GAP else 0.dp),
-                )
             }
             if (archived.isNotEmpty() && !reorder) {
                 item(key = "archive-header") {
@@ -599,10 +600,7 @@ fun LibraryScreen(
             }
             item(key = "library_settings") {
                 AnimatedVisibility(!reorder, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
-                    LibrarySettingsSection(
-                        optionW = optionW,
-                        onBackup = { openId = null; actions.backup() },
-                    )
+                    LibrarySettingsSection(optionW = optionW)
                 }
             }
             item(key = "foot") {
@@ -620,31 +618,65 @@ fun LibraryScreen(
     }
 }
 
-/** Matching AppButton pill for creating a new profile (long-press triggers Save All). */
+/** Top action bar: prominent accent CTA to create/import a profile (long-press triggers Save All) alongside compact Backup. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun NewProfilePillButton(onClick: () -> Unit, onSyncAll: () -> Unit, modifier: Modifier = Modifier) {
+private fun LibraryActionBar(
+    onNewProfile: () -> Unit,
+    onSyncAll: () -> Unit,
+    onBackup: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val c = pal
     val haptics = LocalHaptics.current
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(Grid.ROW)
-            .lift(BLOCK, Lift.RAISED)
-            .clip(BLOCK)
-            .background(c.surface2)
-            .combinedClickable(
-                role = Role.Button,
-                onClick = { haptics.tap(); onClick() },
-                onLongClick = { haptics.longPress(); onSyncAll() },
+    val shape = RoundedCornerShape(Radii.M)
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+        Box(
+            Modifier
+                .weight(1f)
+                .height(48.dp)
+                .lift(shape, Lift.RAISED)
+                .clip(shape)
+                .background(c.accent)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = { haptics.tap(); onNewProfile() },
+                    onLongClick = { haptics.longPress(); onSyncAll() },
+                )
+                .padding(horizontal = 14.dp)
+                .testTag("empty_slot"),
+            contentAlignment = Alignment.Center,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(MaterialIcons.Rounded.Add, contentDescription = null, tint = c.onAccent, modifier = Modifier.size(19.dp))
+                BasicText(
+                    text = stringResource(R.string.library_new_profile),
+                    style = Type.segment.copy(color = c.onAccent),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = Type.segment.fontSize, stepSize = 1.sp),
+                )
+            }
+        }
+        Box(
+            Modifier
+                .height(48.dp)
+                .lift(shape, Lift.RAISED)
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, c.track, shape)
+                .clickable(role = Role.Button) { haptics.tap(); onBackup() }
+                .padding(horizontal = 16.dp)
+                .testTag("library_backup"),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(
+                text = stringResource(R.string.library_backup),
+                style = Type.segment.copy(color = c.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = Type.segment.fontSize, stepSize = 1.sp),
             )
-            .padding(horizontal = 16.dp)
-            .testTag("empty_slot"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(MaterialIcons.Rounded.Add, contentDescription = null, tint = c.accent, modifier = Modifier.size(20.dp))
-            Text(stringResource(R.string.library_new_profile), style = Type.segment, color = c.text, maxLines = 1)
         }
     }
 }
@@ -667,29 +699,22 @@ private object BottomPinnedFooterArrangement : Arrangement.Vertical {
 }
 
 /**
- * Backup button and app settings card (USB auto-attach & Haptics) directly under the profile lists.
+ * App settings card (USB auto-attach & Haptics) directly under the profile lists.
  */
 @Composable
-private fun LibrarySettingsSection(
-    optionW: Dp,
-    onBackup: () -> Unit,
-) {
+private fun LibrarySettingsSection(optionW: Dp) {
     val c = pal
-    Column(Modifier.fillMaxWidth()) {
-        AppButton(
-            text = stringResource(R.string.library_backup),
-            onClick = onBackup,
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = SIDE)
-                .padding(top = Grid.GROUP)
-                .testTag("library_backup"),
-        )
-        Column(Modifier.fillMaxWidth().padding(start = SIDE, end = SIDE, top = Grid.GAP).lift(BLOCK, Lift.CARD).background(c.surface, BLOCK).testTag("library_foot")) {
-            UsbAttachRow(optionW)
-            FootHairline()
-            HapticsRow(optionW)
-        }
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(start = SIDE, end = SIDE, top = Grid.GROUP)
+            .lift(BLOCK, Lift.CARD)
+            .background(c.surface, BLOCK)
+            .testTag("library_foot"),
+    ) {
+        UsbAttachRow(optionW)
+        FootHairline()
+        HapticsRow(optionW)
     }
 }
 
@@ -1378,6 +1403,9 @@ private fun SwipeRow(
             },
             modifier = Modifier.matchParentSize(),
         )
+        val accentColor = c.accent
+        val edgePx = with(LocalDensity.current) { 3.dp.toPx() }
+        val rtl = layoutSign() < 0f
         Row(
             Modifier
                 .offset { IntOffset(offset.roundToInt(), 0) }
@@ -1386,6 +1414,9 @@ private fun SwipeRow(
                 // the hairline slides with the row and fades as the cards part
                 .drawBehind {
                     drawRect(if (fx == null) surface else lerp(surface, liftedColor, fx.lifted))
+                    if (current) {
+                        drawRect(accentColor, Offset(if (rtl) size.width - edgePx else 0f, 0f), Size(edgePx, size.height))
+                    }
                     val fade = 1f - (fx?.apart ?: 0f)
                     if (hairline && fade > 0f) {
                         val y = size.height - 0.5.dp.toPx()
@@ -1447,7 +1478,7 @@ private fun SwipeRow(
             }
             // the curve is the SAVED version; RESTORE / SAVE live only behind the rightward swipe
             Spacer(Modifier.width(10.dp))
-            ResponseThumb(saved.orEmpty(), shelfForm, if (dim) c.textMute else c.textDim, Modifier.size(72.dp, 28.dp).graphicsLayer { alpha = faded })
+            ResponseThumb(saved.orEmpty(), shelfForm, if (current) c.accent else if (dim) c.textMute else c.textDim, Modifier.size(72.dp, 28.dp).graphicsLayer { alpha = faded })
         }
     }
 }

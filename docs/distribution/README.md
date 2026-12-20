@@ -1,7 +1,7 @@
 # Distribution Channels & Release Checklist
 
 **App ID:** `io.github.tom3k5.headphonesshapepeq`
-**Version:** `1.0.0` (`versionCode = 88`)
+**Version:** `1.0.0` (`versionCode = 89`)
 **Official Website:** [innovibe.pl/en/headphonesshape-peq/](https://innovibe.pl/en/headphonesshape-peq/) · [innovibe.pl/headphonesshape-peq/](https://innovibe.pl/headphonesshape-peq/) (PL)
 **Source Repository:** [github.com/tom3k5/headphonesshape-peq](https://github.com/tom3k5/headphonesshape-peq) *(source code only — no binary GitHub Releases)*
 **Privacy Policy:** [`PRIVACY.md`](../../PRIVACY.md)
@@ -23,7 +23,7 @@
 
 Located at `fastlane/metadata/android/{en-US,pl-PL,zh-CN}/`:
 
-- Text limits verified (`title.txt <= 30`, `short_description.txt <= 80`, `full_description.txt <= 4000`, `changelogs/88.txt <= 500`).
+- Text limits verified (`title.txt <= 30`, `short_description.txt <= 80`, `full_description.txt <= 4000`, `changelogs/89.txt <= 500`).
 - Store graphics in `fastlane/metadata/android/{en-US,pl-PL,zh-CN}/images/`:
   - `icon.png` (`512x512` 32-bit PNG in `en-US/images/`, matching the centered adaptive launcher icon)
   - `featureGraphic.png` (`1024x500` localized PNG — Play Console banner & F-Droid showcase)
