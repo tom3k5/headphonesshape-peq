@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
@@ -87,6 +88,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private const val FILTER_MY = "__my__"
+
+/** Your-headphones keeps MY when that list has entries. Simulate-model opens on ALL. */
+internal fun defaultHeadphoneSourceFilter(preferMy: Boolean, myItemsNotEmpty: Boolean): String? =
+    if (preferMy && myItemsNotEmpty) FILTER_MY else null
+
+/** Other-rig targets are on screen when the user opened them, or when the kept target is already from another rig. */
+internal fun otherRigTargetsVisible(showOtherRigs: Boolean, keepMismatch: Boolean): Boolean =
+    showOtherRigs || keepMismatch
 
 private val SOURCES = listOf(
     FILTER_MY to "MY",
@@ -287,6 +296,7 @@ fun AutoEqSheet(
     var selectedTarget by remember(initialTargetId) {
         mutableStateOf(AutoEqTargets.findById(initialTargetId))
     }
+    var showOtherRigs by remember { mutableStateOf(false) }
     var rawText by remember(selected) { mutableStateOf<String?>(null) }
     var baselineEq by remember(selected) { mutableStateOf<ImportedEq?>(null) }
 
@@ -463,8 +473,10 @@ fun AutoEqSheet(
                     }
                 }
                 if (forTune && tuneTab == 1) {
-                    val targetChoices = remember(initialEntry) {
-                        AutoEqTargets.availableTargets(initialEntry)
+                    val keepMismatch = initialEntry != null && !AutoEqTargets.isRigCompatible(selectedTarget, initialEntry)
+                    val otherRigsVisible = otherRigTargetsVisible(showOtherRigs, keepMismatch)
+                    val targetChoices = remember(initialEntry, otherRigsVisible) {
+                        AutoEqTargets.availableTargets(initialEntry, includeOtherRigs = otherRigsVisible)
                     }
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp).testTag("autoeq_target_list"),
@@ -502,6 +514,24 @@ fun AutoEqSheet(
                             }
                         }
                     }
+                    Text(
+                        stringResource(if (otherRigsVisible) R.string.autoeq_hide_other_rigs else R.string.autoeq_show_other_rigs),
+                        style = Type.small,
+                        color = c.accent,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .clickable(role = Role.Button) {
+                                haptics.tap()
+                                if (otherRigsVisible) {
+                                    showOtherRigs = false
+                                    if (keepMismatch) selectedTarget = AutoEqTargets.DEFAULT
+                                } else {
+                                    showOtherRigs = true
+                                }
+                            }
+                            .padding(vertical = 12.dp)
+                            .testTag("autoeq_other_rigs_list"),
+                    )
                 } else {
                     if (initialEntry != null && !forTune) {
                         Column(
@@ -512,7 +542,7 @@ fun AutoEqSheet(
                                 .clickable(role = Role.Button) {
                                     haptics.tap()
                                     keyboard?.hide()
-                                    selectedTarget = AutoEqTargets.availableTargets(initialEntry)
+                                    selectedTarget = AutoEqTargets.availableTargets(initialEntry, includeOtherRigs = true)
                                         .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                                     selected = initialEntry
                                 }
@@ -542,17 +572,22 @@ fun AutoEqSheet(
                             selectedTarget = if (forTune && tuneTab == 0) {
                                 AutoEqTargets.DEFAULT
                             } else {
-                                AutoEqTargets.availableTargets(entry)
+                                AutoEqTargets.availableTargets(entry, includeOtherRigs = true)
                                     .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                             }
                             selected = entry
                         },
                         myLimited = featureGate.maxMyHeadphones != null,
                         onUpgradePro = onUpgradePro,
+                        preferMyFilter = !forTune,
                     )
                 }
             } else {
-                val compatible = remember(currentEntry) { AutoEqTargets.availableTargets(currentEntry) }
+                val keepMismatch = !AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)
+                val otherRigsVisible = otherRigTargetsVisible(showOtherRigs, keepMismatch)
+                val compatible = remember(currentEntry, otherRigsVisible) {
+                    AutoEqTargets.availableTargets(currentEntry, includeOtherRigs = otherRigsVisible)
+                }
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Grid.GAP),
@@ -612,6 +647,24 @@ fun AutoEqSheet(
                             if (!AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)) {
                                 Text(stringResource(R.string.autoeq_rig_mismatch_note), style = Type.small, color = c.accent)
                             }
+                            Text(
+                                stringResource(if (otherRigsVisible) R.string.autoeq_hide_other_rigs else R.string.autoeq_show_other_rigs),
+                                style = Type.small,
+                                color = c.accent,
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clickable(role = Role.Button) {
+                                        haptics.tap()
+                                        if (otherRigsVisible) {
+                                            showOtherRigs = false
+                                            if (keepMismatch) selectedTarget = AutoEqTargets.DEFAULT
+                                        } else {
+                                            showOtherRigs = true
+                                        }
+                                    }
+                                    .padding(vertical = 12.dp)
+                                    .testTag("autoeq_other_rigs"),
+                            )
                         }
 
                         when {
@@ -643,7 +696,7 @@ fun AutoEqSheet(
                                 val targetBands = model.importTarget.caps.bands
                                 val simplifyPart = if (eq.bands.size > targetBands) " · ${pluralStringResource(R.plurals.autoeq_simplified_on_send, targetBands, eq.bands.size, targetBands)}" else ""
                                 Text(
-                                    pluralStringResource(R.plurals.new_paste_filters, eq.bands.size, eq.bands.size) + preampPart + rmsPart + rmsHiPart + simplifyPart,
+                                    pluralStringResource(R.plurals.autoeq_fit_filters, eq.bands.size, eq.bands.size) + preampPart + rmsPart + rmsHiPart + simplifyPart,
                                     style = Type.label,
                                     color = c.text,
                                 )
@@ -762,16 +815,17 @@ private fun HeadphoneBrowser(
     onPick: (AutoEqCatalog.Entry) -> Unit,
     myLimited: Boolean = false,
     onUpgradePro: (() -> Unit)? = null,
+    preferMyFilter: Boolean = true,
 ) {
     val c = pal
     val haptics = LocalHaptics.current
     val keyboard = LocalSoftwareKeyboardController.current
     var query by remember { mutableStateOf("") }
     var userPickedFilter by remember { mutableStateOf(false) }
-    var sourceFilter by remember { mutableStateOf<String?>(if (myItems.isNotEmpty()) FILTER_MY else null) }
-    LaunchedEffect(myItems.isNotEmpty()) {
+    var sourceFilter by remember { mutableStateOf(defaultHeadphoneSourceFilter(preferMyFilter, myItems.isNotEmpty())) }
+    LaunchedEffect(myItems.isNotEmpty(), preferMyFilter) {
         if (!userPickedFilter) {
-            sourceFilter = if (myItems.isNotEmpty()) FILTER_MY else null
+            sourceFilter = defaultHeadphoneSourceFilter(preferMyFilter, myItems.isNotEmpty())
         }
     }
     val myEntries = remember(myItems) { myItems.map { it.entry } }
@@ -865,6 +919,7 @@ private fun HeadphoneBrowser(
                         userPickedFilter = true
                         sourceFilter = key
                     }
+                    .semantics { selected = active }
                     .padding(horizontal = 14.dp)
                     .testTag(when (key) {
                         FILTER_MY -> "autoeq_chip_my"

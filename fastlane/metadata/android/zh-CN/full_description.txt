@@ -2,7 +2,7 @@ HeadphonesShape PEQ 将您的 Android 手机变成独立的耳机声学工作站
 
 主要功能：
 - 5–32 频段参量均衡器 (PEQ) 工作站：支持在对数频响图上锁定 XY/Hz/dB 轴拖拽频段，精确调整频率、Q 值和增益，内置前级增益防削波保护及 48 kHz 与 384 kHz 奈奎斯特频响对比预览。
-- 8,850+ AutoEQ 耳机模型、心理声学求解器与目标仿真：在“我的”分页快速切换耳机，利用心理声学 PEQ 求解器重新拟合目标曲线或仿真其他耳机音色（采用干净的 LS/HS 搁架滤波，杜绝 10 kHz 以上尖刺与相互抵消的滤波器对，按测试设备匹配目标；在 20 Hz–10 kHz 可闻频段实测达到 0.05–0.15 dB RMS 精度，在 Simgot EW300 HBB Silver 配 TRN Black Pearl 及 MOONDROP Position 等实机测试中达到甚至超越参考 AutoEq 的纯净度并保留完整动态余量）。
+- 8,850+ AutoEQ 耳机模型、心理声学求解器与目标仿真：在“我的”分页快速切换耳机，利用带声学约束的 PEQ 求解器重新拟合目标曲线或仿真其他耳机音色（LS/HS 搁架限制在 40–300 Hz / 5–12 kHz，无 10 kHz 以上 PEAK 尖刺，内置带宽感知反向对滤波正则化、18 dB/oct 窄谷保护、测试设备兼容提示、防削波余量保护以及 20 Hz–10 kHz RMS 与 >10 kHz 残差报告）。
 - Sound Studio 快捷微调：支持 Tone Tilt（低频、人声、空气感）三段音色微调、强度混合滑块以及基于 ITU-R BS.1770-4 K 加权的硬件等响 A/B 即时对比（TRN Black Pearl 支持 0.1 dB 级纯 RAM 旁路）。
 - USB-C DAC/耳放硬件写入：作者已在 MOONDROP Position 和 TRN Black Pearl 上完成实机测试、优化与完整验证（含 LP/HP 滤波、A/B 槽位及硬件设置）。其余 29 款设备来自与 Contour 共享的上游设备库（包括 CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R / JA11 / Air Link、SnowSky RETRO NANO / Melody、TANCHJIM SPACE II、Fosi Audio DS3、JCally JM12 / PJ3、Kiwi Ears AD1 / Allegro Mini、LETSHUOER LC01、EPZ TP65 等），理论上可直接兼容但尚未经作者实机测试，非常欢迎提交使用反馈。内置硬件能力与限制卡片及回读校验。
 - 配置与 DAC 联动同步：选择配置即可自动切换已连接耳机并恢复保存的 DAC 播放设置（输出模式、数字滤波、增益、DRE、声道平衡）；在 DAC 页面修改后可将更改覆盖原配置或另存为新配置。

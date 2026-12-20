@@ -31,11 +31,13 @@ object Dsp {
     const val FMAX: Double = 20_000.0
     const val DISPLAY_POINTS: Int = 512
 
-    /** Log-spaced frequencies with their cos(w), cos(2w) at [fs]. */
+    /** Log-spaced frequencies with their cos(w), sin(w), cos(2w) and sin(2w) at [fs]. */
     class FreqGrid(val freqs: DoubleArray, val fs: Double = FS) {
         val size: Int get() = freqs.size
         internal val cosW = DoubleArray(freqs.size) { cos(2.0 * Math.PI * freqs[it] / fs) }
+        internal val sinW = DoubleArray(freqs.size) { sin(2.0 * Math.PI * freqs[it] / fs) }
         internal val cos2W = DoubleArray(freqs.size) { cos(4.0 * Math.PI * freqs[it] / fs) }
+        internal val sin2W = DoubleArray(freqs.size) { sin(4.0 * Math.PI * freqs[it] / fs) }
     }
 
     fun logFreqs(n: Int, fMin: Double = FMIN, fMax: Double = FMAX): DoubleArray {
@@ -182,19 +184,34 @@ object Dsp {
             }
             return
         }
-        val nk = b0 * b0 + b1 * b1 + b2 * b2
-        val n1 = 2 * (b0 * b1 + b1 * b2)
-        val n2 = 2 * b0 * b2
-        val dk = 1 + a1 * a1 + a2 * a2
-        val d1 = 2 * (a1 + a1 * a2)
-        val d2 = 2 * a2
+        // |H(e^jw)|^2 from the real and imaginary parts. The expanded cosine polynomial
+        // nk + n1 cos(w) + n2 cos(2w) cancels several digits near DC, so a one-ulp change
+        // of Q can move the displayed dB by ~1e-9 and the AutoEQ fit then takes another branch.
         val cw = grid.cosW
+        val sw = grid.sinW
         val c2w = grid.cos2W
+        val s2w = grid.sin2W
         for (i in out.indices) {
-            val num = nk + n1 * cw[i] + n2 * c2w[i]
-            val den = dk + d1 * cw[i] + d2 * c2w[i]
-            out[i] += 10.0 * log10(num / den)
+            out[i] += magnitudeDb(b0, b1, b2, a1, a2, cw[i], sw[i], c2w[i], s2w[i])
         }
+    }
+
+    private fun magnitudeDb(
+        b0: Double,
+        b1: Double,
+        b2: Double,
+        a1: Double,
+        a2: Double,
+        cosW: Double,
+        sinW: Double,
+        cos2W: Double,
+        sin2W: Double,
+    ): Double {
+        val reN = b0 + b1 * cosW + b2 * cos2W
+        val imN = -(b1 * sinW + b2 * sin2W)
+        val reD = 1.0 + a1 * cosW + a2 * cos2W
+        val imD = -(a1 * sinW + a2 * sin2W)
+        return 10.0 * log10((reN * reN + imN * imN) / (reD * reD + imD * imD))
     }
 
     private fun normalizedBandDbAt(
@@ -206,7 +223,9 @@ object Dsp {
         a2: Double,
         centre: Double,
         cosW: Double,
+        sinW: Double,
         cos2W: Double,
+        sin2W: Double,
     ): Double {
         if (type == FilterType.NOTCH || type == FilterType.BAND_STOP) {
             val alpha = (1.0 - a2) / (2.0 * b0)
@@ -214,20 +233,22 @@ object Dsp {
             val den = num + alpha * alpha * (1.0 - cosW * cosW)
             return 10.0 * log10((num / den).coerceAtLeast(1e-30))
         }
-        val nk = b0 * b0 + b1 * b1 + b2 * b2
-        val n1 = 2 * (b0 * b1 + b1 * b2)
-        val n2 = 2 * b0 * b2
-        val dk = 1 + a1 * a1 + a2 * a2
-        val d1 = 2 * (a1 + a1 * a2)
-        val d2 = 2 * a2
-        val num = nk + n1 * cosW + n2 * cos2W
-        val den = dk + d1 * cosW + d2 * cos2W
-        return 10.0 * log10(num / den)
+        return magnitudeDb(b0, b1, b2, a1, a2, cosW, sinW, cos2W, sin2W)
     }
 
-    internal fun bandDbAt(type: FilterType, freqHz: Double, gainDb: Double, q: Double, form: ShelfForm, cosW: Double, cos2W: Double): Double {
+    internal fun bandDbAt(
+        type: FilterType,
+        freqHz: Double,
+        gainDb: Double,
+        q: Double,
+        form: ShelfForm,
+        cosW: Double,
+        sinW: Double,
+        cos2W: Double,
+        sin2W: Double,
+    ): Double {
         computeBiquad(type, freqHz, gainDb, q, form, FS) { b0, b1, b2, a1, a2, centre ->
-            return normalizedBandDbAt(type, b0, b1, b2, a1, a2, centre, cosW, cos2W)
+            return normalizedBandDbAt(type, b0, b1, b2, a1, a2, centre, cosW, sinW, cos2W, sin2W)
         }
         error("unreachable")
     }
@@ -262,11 +283,14 @@ object Dsp {
                 }
             }
             if (seen) continue
-            val cw = cos(2.0 * Math.PI * f / FS)
-            val c2w = cos(4.0 * Math.PI * f / FS)
+            val w = 2.0 * Math.PI * f / FS
+            val cw = cos(w)
+            val sw = sin(w)
+            val c2w = cos(2.0 * w)
+            val s2w = sin(2.0 * w)
             var acc = 0.0
             for (j in 0 until n) {
-                acc += normalizedBandDbAt(active[j].type, b0s[j], b1s[j], b2s[j], a1s[j], a2s[j], centres[j], cw, c2w)
+                acc += normalizedBandDbAt(active[j].type, b0s[j], b1s[j], b2s[j], a1s[j], a2s[j], centres[j], cw, sw, c2w, s2w)
             }
             require(acc.isFinite()) { "Profile has no finite response" }
             if (acc > max) max = acc
@@ -367,6 +391,54 @@ object Dsp {
             }
         }
         return if (wSum > 0.0 && powerSum > 0.0) 10.0 * log10(powerSum / wSum) else effectivePreampDb
+    }
+
+    /**
+     * MOONDROP Position firmware 0.5 slot 0 (Default), read from the unit.
+     * A/B uses this until the live slot-0 read is in; the live bands then replace it.
+     */
+    val POSITION_FACTORY_DEFAULT_BANDS: List<Band> = listOf(
+        Band("pos0-1", FilterType.HIGH_SHELF, 2800.0, -3.3984375, 1.0, enabled = true),
+        Band("pos0-2", FilterType.PEAK, 30.0, -4.0, 0.30078125, enabled = true),
+        Band("pos0-3", FilterType.PEAK, 200.0, -2.0, 0.80078125, enabled = true),
+        Band("pos0-4", FilterType.PEAK, 1400.0, -2.5, 1.0, enabled = true),
+        Band("pos0-5", FilterType.PEAK, 6200.0, 3.0, 2.0, enabled = true),
+        Band("pos0-6", FilterType.PEAK, 9000.0, -1.80078125, 3.0, enabled = true),
+        Band("pos0-7", FilterType.PEAK, 2000.0, 0.0, 0.75, enabled = true),
+        Band("pos0-8", FilterType.PEAK, 4000.0, 0.0, 0.75, enabled = true),
+    )
+    const val POSITION_FACTORY_PRE_GAIN_DB = 0.0
+    const val POSITION_GLOBAL_GAIN_STEP_DB = 1.0
+    /** Fosi DS3 UAC 1.0: a flat user slot at gain 0 played 3.00 dB below EQ off. UAC 2.0 user slots played at their gain. */
+    const val FOSI_UAC1_USER_SLOT_OFFSET_DB = -3.0
+
+    /**
+     * Level of the B control that brings B to A, on [stepDb], never above [currentDb] and never below [minDb].
+     * [loudnessADb] and [loudnessBDb] are both relative to the same flat reference at the current control.
+     */
+    fun abMatchedControlDb(
+        currentDb: Double,
+        loudnessADb: Double,
+        loudnessBDb: Double,
+        stepDb: Double,
+        minDb: Double,
+    ): Double {
+        require(stepDb > 0.0 && currentDb.isFinite() && loudnessADb.isFinite() && loudnessBDb.isFinite() && minDb.isFinite())
+        val wanted = currentDb + (loudnessADb - loudnessBDb)
+        val stepped = kotlin.math.round(wanted / stepDb) * stepDb
+        return stepped.coerceIn(minDb, currentDb)
+    }
+
+    /** A minus B after [abMatchedControlDb]. Positive means A is still louder. */
+    fun abResidualDb(
+        currentDb: Double,
+        loudnessADb: Double,
+        loudnessBDb: Double,
+        stepDb: Double,
+        minDb: Double,
+    ): Double {
+        val matched = abMatchedControlDb(currentDb, loudnessADb, loudnessBDb, stepDb, minDb)
+        return (currentDb + loudnessADb) - (matched + loudnessBDb)
     }
 }
 

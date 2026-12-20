@@ -41,8 +41,7 @@ class PassFilterTest {
     }
 
     @Test fun `all pass magnitude is flat within 1e-9 dB at any Q and gain`() {
-        // Probed from 1 kHz up: below that Dsp's num/den form (the display evaluation, shared by every filter) loses digits to
-        // cancellation near DC (2e-6 dB at 20 Hz), which is invisible on the graph and has nothing to do with the filter.
+        // Probed from 1 kHz up. Magnitude below 1 kHz is checked on the log grid at 1e-4 dB.
         for (q in listOf(0.1, 0.5, 0.707, 3.0)) for (f in listOf(40.0, 250.0, 1000.0, 9000.0, 19000.0)) {
             val b = band(FilterType.ALL_PASS, gain = 7.0, f = f, q = q)
             for (probe in listOf(1000.0, 1234.0, 3000.0, 8000.0, 15000.0, 20000.0)) assertEquals(0.0, magDb(b, probe), 1e-9, "f $f Q $q at $probe")

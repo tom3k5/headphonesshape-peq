@@ -873,19 +873,29 @@ private fun TuneFoot(
                         kotlin.math.round(rawDelta).coerceIn(device.protocol.preampMin, device.protocol.preampMax)
                     }
                     rawDelta - matchedBLevel
-                } else if (device.link == Link.CONNECTED && device.protocol.supportsSlotAb && rawDelta < 0.0) {
+                } else if (device.link == Link.CONNECTED && device.protocol.supportsSlotAb) {
                     val t = device.protocol
                     val stepDb = when {
-                        t.moondrop?.isPosition == true -> 1.0
+                        t.moondrop?.isPosition == true -> Dsp.POSITION_GLOBAL_GAIN_STEP_DB
                         t.fiio?.bypassSlot != null && t.settings.any { it.id == "volume" && it.writeEnabled && !it.reconnectsAfterWrite } && device.settingValues["volume"]?.value != null ->
                             if (device.settingValues["volume-steps"]?.value == 1) 0.5 else 1.0
                         t.fosi != null && t.settings.any { it.id == io.github.tom3k5.headphonesshapepeq.core.native.FamilySettings.VOLUME && it.writeEnabled } -> 1.0
                         else -> null
                     }
-                    if (stepDb != null) {
-                        val matched = kotlin.math.round(rawDelta / stepDb) * stepDb
-                        rawDelta - matched
-                    } else rawDelta
+                    val loudnessB = when {
+                        t.moondrop?.isPosition == true ->
+                            Dsp.loudnessDeltaDb(Dsp.POSITION_FACTORY_DEFAULT_BANDS, t.shelfForm, Dsp.POSITION_FACTORY_PRE_GAIN_DB)
+                        t.fosi?.uac1 == true -> -Dsp.FOSI_UAC1_USER_SLOT_OFFSET_DB
+                        else -> 0.0
+                    }
+                    if (t.moondrop?.isPosition == true) {
+                        Dsp.abResidualDb(0.0, rawDelta, loudnessB, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, t.moondrop!!.globalGainMinDb)
+                    } else if (stepDb != null && rawDelta - loudnessB < 0.0) {
+                        val matched = kotlin.math.round((rawDelta - loudnessB) / stepDb) * stepDb
+                        (rawDelta - loudnessB) - matched
+                    } else {
+                        rawDelta - loudnessB
+                    }
                 } else {
                     rawDelta
                 }

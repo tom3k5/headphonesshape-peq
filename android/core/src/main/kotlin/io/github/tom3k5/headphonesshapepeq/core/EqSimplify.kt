@@ -3,6 +3,7 @@ package io.github.tom3k5.headphonesshapepeq.core
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.ln
@@ -63,12 +64,56 @@ object EqSimplify {
         val gainPenaltyThresholdDb: Double = 7.5,
         /** Mild sharpness penalty on high-Q PEAK gain (`gain * max(0, Q - 2.5)`) to avoid ringing spikes. */
         val sharpnessPenalty: Double = 0.015,
-        /** Penalty on overlapping opposite-sign PEAK pairs (M-shaping wide+narrow fight at nearly the same fc). */
-        val cancelPairPenalty: Double = 0.15,
-        val cancelPairSigmaLn: Double = 0.14,
+        /** Bandwidth-aware penalty on overlapping opposite-sign PEAK pairs (M-shaping / wide-vs-narrow cancel fight). */
+        val cancelPairPenalty: Double = 1.20,
+        /** One-way Lorentzian cross-bleed fraction above which opposite-sign PEAK pairs incur [cancelPairPenalty]. */
+        val cancelPairBleedThreshold: Double = 0.72,
+        /** Mutual cross-bleed product (bleedA * bleedB) above which closely overlapping M-shaping PEAK pairs incur a stronger penalty. */
+        val cancelPairMutualThreshold: Double = 0.62,
+        /** Multiplier on [cancelPairPenalty] for mutual M-shaping overlap ([cancelPairMutualThreshold]). */
+        val cancelPairMutualMultiplier: Double = 5.0,
         /** Prune negligible (< pruneGainDb) bands at the end of AutoEQ fitting when dropping them barely changes 20–10 kHz RMS. */
         val pruneGainDb: Double = 0.25,
     )
+
+    /** Log-frequency span inside which any opposite-sign PEAK pair >= 1.5 dB is treated as overlapping. */
+    const val OPPOSING_STRICT_LN = 0.16
+    /** Log-frequency span (~0.65 oct, > half an octave) inside which wide-Q bleeding opposite-sign PEAK pairs >= 1.5 dB are flagged. */
+    const val OPPOSING_WIDE_LN = 0.45
+    /** Cross-bleed threshold at the opposing band's center frequency for wide-window (up to 0.45) opposing PEAK detection. */
+    const val OPPOSING_BLEED_THRESHOLD = 0.78
+
+    /** Approximate Lorentzian amplitude fraction (0..1) of a PEAK filter with [sourceQ] at log-frequency distance [lnDiff]. */
+    fun peakBleed(sourceQ: Double, lnDiff: Double): Double {
+        val u = 2.0 * sourceQ * lnDiff
+        return 1.0 / (1.0 + u * u)
+    }
+
+    /** True when two enabled PEAK bands have opposite gains and substantially overlap/cancel each other. */
+    fun isOpposingPeakPair(a: Band, b: Band): Boolean {
+        if (!a.enabled || !b.enabled || a.type != FilterType.PEAK || b.type != FilterType.PEAK) return false
+        if (a.gainDb * b.gainDb >= 0.0) return false
+        val lnDiff = abs(ln(a.freqHz / b.freqHz))
+        val minG = min(abs(a.gainDb), abs(b.gainDb))
+        if (minG < 1.5) return false
+        if (lnDiff < OPPOSING_STRICT_LN) return true
+        if (lnDiff < OPPOSING_WIDE_LN) {
+            val maxBleed = max(peakBleed(a.q, lnDiff), peakBleed(b.q, lnDiff))
+            if (maxBleed >= OPPOSING_BLEED_THRESHOLD) return true
+        }
+        return false
+    }
+
+    /** Lists all overlapping opposite-sign PEAK band pairs matching [isOpposingPeakPair]. */
+    fun opposingPeakPairs(bands: List<Band>): List<Pair<Band, Band>> {
+        val out = ArrayList<Pair<Band, Band>>()
+        for (a in bands.indices) {
+            for (b in a + 1 until bands.size) {
+                if (isOpposingPeakPair(bands[a], bands[b])) out += bands[a] to bands[b]
+            }
+        }
+        return out
+    }
 
     private data class EffectiveBounds(
         val fLo: Double,
@@ -306,7 +351,9 @@ object EqSimplify {
                 }
             }
             if (config.cancelPairPenalty > 0.0) {
-                val inv2s2 = 1.0 / (2.0 * config.cancelPairSigmaLn * config.cancelPairSigmaLn)
+                val bleedThresh = config.cancelPairBleedThreshold
+                val mutThresh = config.cancelPairMutualThreshold
+                val mutLam = config.cancelPairPenalty * config.cancelPairMutualMultiplier
                 for (a in bands.indices) {
                     val ba = bands[a]
                     if (!ba.enabled || ba.type != FilterType.PEAK || ba.gainDb == 0.0) continue
@@ -314,12 +361,17 @@ object EqSimplify {
                     for (b in a + 1 until bands.size) {
                         val bb = bands[b]
                         if (!bb.enabled || bb.type != FilterType.PEAK || ba.gainDb * bb.gainDb >= 0.0) continue
-                        val d = lna - ln(bb.freqHz)
-                        val k = exp(-d * d * inv2s2)
-                        if (k < 1e-4) continue
-                        val denom = sqrt(ba.gainDb * ba.gainDb + bb.gainDb * bb.gainDb + 1.0)
-                        val r = k * (-ba.gainDb * bb.gainDb) / denom
-                        sq += config.cancelPairPenalty * r * r
+                        val d = abs(lna - ln(bb.freqHz))
+                        val betaB = peakBleed(bb.q, d)
+                        val betaA = peakBleed(ba.q, d)
+                        val hb = betaB - bleedThresh
+                        val ha = betaA - bleedThresh
+                        val hm = betaA * betaB - mutThresh
+                        if (hb <= 0.0 && ha <= 0.0 && hm <= 0.0) continue
+                        val gTerm = (-ba.gainDb * bb.gainDb) / sqrt(ba.gainDb * ba.gainDb + bb.gainDb * bb.gainDb + 1.0)
+                        if (hb > 0.0) { val r = hb * gTerm; sq += config.cancelPairPenalty * r * r }
+                        if (ha > 0.0) { val r = ha * gTerm; sq += config.cancelPairPenalty * r * r }
+                        if (hm > 0.0) { val r = hm * gTerm; sq += mutLam * r * r }
                     }
                 }
             }
@@ -465,7 +517,12 @@ object EqSimplify {
         var hiIdx = peakIdx
         while (hiIdx < freqs.lastIndex && values[hiIdx + 1] * sign > half) hiIdx++
         val bwOct = ln(freqs[hiIdx] / freqs[loIdx]).coerceAtLeast(0.15) / ln(2.0)
-        return (1.0 / bwOct).coerceIn(max(0.4, qLo), min(6.0, qHi))
+        val estimate = 1.0 / bwOct
+        val preferredLo = max(0.4, qLo)
+        val preferredHi = min(6.0, qHi)
+        // AutoEQ Q 0.45..6.0 still meets 0.4..6.0. A band whose Q range misses that window stays inside its own bounds.
+        return if (preferredLo <= preferredHi) estimate.coerceIn(preferredLo, preferredHi)
+        else estimate.coerceIn(min(qLo, qHi), max(qLo, qHi))
     }
 
     private fun fitToTargetGrid(
@@ -533,6 +590,9 @@ object EqSimplify {
         val finalCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
         if (originalBands == null) {
             rescueDeadAndCancelingBands(state, fitter, target, fLo, fHi, caps, limits, weights, config, finalCost)
+            if (config != null) {
+                relocatePeakOntoMidResidual(state, fitter, target, fLo, fHi, caps, limits, weights, config)
+            }
         }
 
         // Round: frequency 1 Hz, gain 0.1 dB, Q 0.01, kept inside the limits.
@@ -638,11 +698,11 @@ object EqSimplify {
         val bandCurve = DoubleArray(grid.size)
         val err = DoubleArray(grid.size)
         val deadThresh = if (config != null) 0.25 else 0.08
-        val cancelLnSpan = if (config != null) 0.38 else 0.22
+        val cancelLnSpan = if (config != null) OPPOSING_WIDE_LN else 0.22
 
-        fun worstResidualIndex(jLo: Double, jHi: Double): Int {
+        fun worstResidualIndex(jLo: Double, jHi: Double, minScore: Double = 0.35): Int {
             var worstIdx = -1
-            var worstScore = 0.35
+            var worstScore = minScore
             for (i in grid.freqs.indices) {
                 if (grid.freqs[i] in jLo..jHi) {
                     val w = weights?.get(i)?.let(::sqrt) ?: 1.0
@@ -656,25 +716,31 @@ object EqSimplify {
             return worstIdx
         }
 
+        fun fillResidualExcluding(skipIdx: Int): Boolean {
+            for (i in err.indices) err[i] = target[i]
+            for (j in 0 until state.size) {
+                if (j == skipIdx) continue
+                if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) return false
+                for (i in err.indices) err[i] -= bandCurve[i]
+            }
+            return true
+        }
+
         var currentCost = initialCost
         repeat(2) {
             val deadIdx = (0 until state.size).firstOrNull { j ->
                 state.types[j] == FilterType.PEAK && abs(state.p[3 * j + 1]) < deadThresh
             } ?: return@repeat
-            for (i in err.indices) err[i] = target[i]
-            for (j in 0 until state.size) {
-                if (j == deadIdx) continue
-                if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) return@repeat
-                for (i in err.indices) err[i] -= bandCurve[i]
-            }
+            if (!fillResidualExcluding(deadIdx)) return@repeat
             val bounds = effectiveBounds(FilterType.PEAK, state.ids[deadIdx], caps, fLo, fHi, limits, config)
             val jHi = min(searchHi, bounds.fHi).coerceAtLeast(bounds.fLo)
             val worstIdx = worstResidualIndex(bounds.fLo, jHi)
             if (worstIdx < 0) return@repeat
             val savedP = state.p.copyOf()
+            val qEst = estimatePeakQ(grid.freqs, err, worstIdx, bounds.qLo, bounds.qHi)
             state.p[3 * deadIdx] = ln(grid.freqs[worstIdx])
             state.p[3 * deadIdx + 1] = err[worstIdx].coerceIn(bounds.gLo, bounds.gHi)
-            state.p[3 * deadIdx + 2] = ln(2.0.coerceIn(bounds.qLo, bounds.qHi))
+            state.p[3 * deadIdx + 2] = ln(qEst.coerceIn(bounds.qLo, bounds.qHi))
             val nextCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
             if (nextCost < currentCost) {
                 currentCost = nextCost
@@ -684,27 +750,111 @@ object EqSimplify {
             }
         }
 
-        // Rescue canceling opposite-sign adjacent PEAK pairs (e.g. +11 dB and -9 dB within ~1/2 octave).
-        repeat(2) {
-            var pairA = -1
-            var pairB = -1
-            var worstConflict = 0.0
+        // Redeploy a weak low-impact PEAK (< 1.0 dB) if a larger weighted residual remains elsewhere in 20 Hz - peakCap.
+        if (config != null && state.size >= 4) {
+            repeat(2) {
+                val weakIdx = (0 until state.size)
+                    .filter { j -> state.types[j] == FilterType.PEAK && abs(state.p[3 * j + 1]) < 1.0 }
+                    .minByOrNull { j -> abs(state.p[3 * j + 1]) } ?: return@repeat
+                // Measure the CURRENT residual (with weakIdx included) so we find an uncovered region, not weakIdx's own fc.
+                if (!fillResidualExcluding(-1)) return@repeat
+                val bounds = effectiveBounds(FilterType.PEAK, state.ids[weakIdx], caps, fLo, fHi, limits, config)
+                val jHi = min(searchHi, bounds.fHi).coerceAtLeast(bounds.fLo)
+                val worstIdx = worstResidualIndex(bounds.fLo, jHi, minScore = 0.35)
+                if (worstIdx < 0) return@repeat
+                val savedP = state.p.copyOf()
+                val qEst = estimatePeakQ(grid.freqs, err, worstIdx, bounds.qLo, bounds.qHi)
+                state.p[3 * weakIdx] = ln(grid.freqs[worstIdx])
+                state.p[3 * weakIdx + 1] = err[worstIdx].coerceIn(bounds.gLo, bounds.gHi)
+                state.p[3 * weakIdx + 2] = ln(qEst.coerceIn(bounds.qLo, bounds.qHi))
+                val nextCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+                if (nextCost < currentCost - 1e-4) {
+                    currentCost = nextCost
+                } else {
+                    System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+                    return@repeat
+                }
+            }
+
+            // Collapse near-duplicate same-sign PEAK pairs (e.g. two stacked bands at the same fc) and redeploy the freed slot.
+            var dupA = -1
+            var dupB = -1
+            var minLn = 0.08
             for (a in 0 until state.size) {
                 if (state.types[a] != FilterType.PEAK) continue
                 val ga = state.p[3 * a + 1]
                 for (b in a + 1 until state.size) {
                     if (state.types[b] != FilterType.PEAK) continue
                     val gb = state.p[3 * b + 1]
-                    if (ga * gb >= 0.0) continue
-                    val minG = min(abs(ga), abs(gb))
-                    val maxG = max(abs(ga), abs(gb))
+                    if (ga * gb <= 0.0) continue
                     val lnDiff = abs(state.p[3 * a] - state.p[3 * b])
-                    val closeOverlap = config != null && lnDiff < 0.16 && minG >= 1.5
-                    val wideCancel = lnDiff < cancelLnSpan && minG >= 2.0 && abs(ga + gb) < 0.75 * maxG
-                    if ((closeOverlap || wideCancel) && minG > worstConflict) {
-                        worstConflict = minG
-                        pairA = a
-                        pairB = b
+                    if (lnDiff < minLn) {
+                        minLn = lnDiff
+                        dupA = a
+                        dupB = b
+                    }
+                }
+            }
+            if (dupA >= 0 && fillResidualExcluding(-1)) {
+                val boundsB = effectiveBounds(FilterType.PEAK, state.ids[dupB], caps, fLo, fHi, limits, config)
+                val jHi = min(searchHi, boundsB.fHi).coerceAtLeast(boundsB.fLo)
+                val worstIdx = worstResidualIndex(boundsB.fLo, jHi, minScore = 0.35)
+                if (worstIdx >= 0) {
+                    val savedP = state.p.copyOf()
+                    val ga = state.p[3 * dupA + 1]
+                    val gb = state.p[3 * dupB + 1]
+                    val wSum = abs(ga) + abs(gb)
+                    val boundsA = effectiveBounds(FilterType.PEAK, state.ids[dupA], caps, fLo, fHi, limits, config)
+                    state.p[3 * dupA] = ((abs(ga) * state.p[3 * dupA] + abs(gb) * state.p[3 * dupB]) / wSum)
+                        .coerceIn(ln(boundsA.fLo), ln(boundsA.fHi))
+                    state.p[3 * dupA + 1] = (ga + gb).coerceIn(boundsA.gLo, boundsA.gHi)
+                    state.p[3 * dupA + 2] = ln(
+                        min(exp(state.p[3 * dupA + 2]), exp(state.p[3 * dupB + 2])).coerceIn(boundsA.qLo, boundsA.qHi),
+                    )
+                    val qEst = estimatePeakQ(grid.freqs, err, worstIdx, boundsB.qLo, boundsB.qHi)
+                    state.p[3 * dupB] = ln(grid.freqs[worstIdx])
+                    state.p[3 * dupB + 1] = err[worstIdx].coerceIn(boundsB.gLo, boundsB.gHi)
+                    state.p[3 * dupB + 2] = ln(qEst.coerceIn(boundsB.qLo, boundsB.qHi))
+                    val nextCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+                    if (nextCost < currentCost - 1e-4) {
+                        currentCost = nextCost
+                    } else {
+                        System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+                    }
+                }
+            }
+        }
+
+        // Rescue overlapping opposite-sign PEAK pairs (close < 0.25 ln-freq or wide-Q bleed within ~0.65 oct).
+        repeat(3) {
+            var pairA = -1
+            var pairB = -1
+            var worstConflict = 0.0
+            for (a in 0 until state.size) {
+                if (state.types[a] != FilterType.PEAK) continue
+                val ga = state.p[3 * a + 1]
+                val qa = exp(state.p[3 * a + 2])
+                for (b in a + 1 until state.size) {
+                    if (state.types[b] != FilterType.PEAK) continue
+                    val gb = state.p[3 * b + 1]
+                    if (ga * gb >= 0.0) continue
+                    val qb = exp(state.p[3 * b + 2])
+                    val minG = min(abs(ga), abs(gb))
+                    val lnDiff = abs(state.p[3 * a] - state.p[3 * b])
+                    val bleedBtoA = peakBleed(qb, lnDiff)
+                    val bleedAtoB = peakBleed(qa, lnDiff)
+                    val maxBleed = max(bleedBtoA, bleedAtoB)
+                    val closeOverlap = config != null && lnDiff < OPPOSING_STRICT_LN && minG >= 1.5
+                    val wideCancel = lnDiff < cancelLnSpan &&
+                        (if (config != null) minG >= 1.5 && maxBleed >= OPPOSING_BLEED_THRESHOLD
+                        else minG >= 2.0 && abs(ga + gb) < 0.75 * max(abs(ga), abs(gb)))
+                    if (closeOverlap || wideCancel) {
+                        val cancelDb = max(min(abs(ga), abs(gb) * bleedBtoA), min(abs(gb), abs(ga) * bleedAtoB))
+                        if (cancelDb > worstConflict) {
+                            worstConflict = cancelDb
+                            pairA = a
+                            pairB = b
+                        }
                     }
                 }
             }
@@ -712,43 +862,161 @@ object EqSimplify {
             val savedP = state.p.copyOf()
             val ga = state.p[3 * pairA + 1]
             val gb = state.p[3 * pairB + 1]
+            val qa = exp(state.p[3 * pairA + 2])
+            val qb = exp(state.p[3 * pairB + 2])
             val w = abs(ga) + abs(gb)
-            val boundsA = effectiveBounds(FilterType.PEAK, state.ids[pairA], caps, fLo, fHi, limits, config)
-            val mergedLnF = ((abs(ga) * state.p[3 * pairA] + abs(gb) * state.p[3 * pairB]) / w)
-                .coerceIn(ln(boundsA.fLo), ln(boundsA.fHi))
-            val mergedG = (ga + gb).coerceIn(boundsA.gLo, boundsA.gHi)
-            val mergedQ = (min(exp(state.p[3 * pairA + 2]), exp(state.p[3 * pairB + 2])) * 0.9).coerceIn(boundsA.qLo, boundsA.qHi)
-            state.p[3 * pairA] = mergedLnF
-            state.p[3 * pairA + 1] = mergedG
-            state.p[3 * pairA + 2] = ln(mergedQ)
+            val narrowIdx = if (qa >= qb) pairA else pairB
+            val wideIdx = if (qa >= qb) pairB else pairA
 
-            for (i in err.indices) err[i] = target[i]
-            for (j in 0 until state.size) {
-                if (j == pairB) continue
-                if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) {
-                    System.arraycopy(savedP, 0, state.p, 0, savedP.size)
-                    return@repeat
+            var bestTrialP: DoubleArray? = null
+            var bestTrialCost = Double.POSITIVE_INFINITY
+            for (strategy in 0..1) {
+                System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+                val keepSlot = if (strategy == 0) narrowIdx else pairA
+                val freeSlot = if (strategy == 0) wideIdx else pairB
+                val boundsKeep = effectiveBounds(FilterType.PEAK, state.ids[keepSlot], caps, fLo, fHi, limits, config)
+                if (strategy == 0) {
+                    // Keep the narrower band's center/Q with the net gain, freeing the wide band.
+                    state.p[3 * keepSlot + 1] = (ga + gb).coerceIn(boundsKeep.gLo, boundsKeep.gHi)
+                    state.p[3 * keepSlot + 2] = ln(max(qa, qb).coerceAtLeast(1.2).coerceIn(boundsKeep.qLo, boundsKeep.qHi))
+                } else {
+                    // Weighted-average merge with geometric-mean Q.
+                    val mergedLnF = ((abs(ga) * savedP[3 * pairA] + abs(gb) * savedP[3 * pairB]) / w)
+                        .coerceIn(ln(boundsKeep.fLo), ln(boundsKeep.fHi))
+                    state.p[3 * keepSlot] = mergedLnF
+                    state.p[3 * keepSlot + 1] = (ga + gb).coerceIn(boundsKeep.gLo, boundsKeep.gHi)
+                    state.p[3 * keepSlot + 2] = ln(sqrt(qa * qb).coerceIn(boundsKeep.qLo, boundsKeep.qHi))
                 }
-                for (i in err.indices) err[i] -= bandCurve[i]
+                if (!fillResidualExcluding(freeSlot)) continue
+                val boundsFree = effectiveBounds(FilterType.PEAK, state.ids[freeSlot], caps, fLo, fHi, limits, config)
+                val jHi = min(searchHi, boundsFree.fHi).coerceAtLeast(boundsFree.fLo)
+                val worstIdx = worstResidualIndex(boundsFree.fLo, jHi)
+                if (worstIdx >= 0) {
+                    val qEst = estimatePeakQ(grid.freqs, err, worstIdx, boundsFree.qLo, boundsFree.qHi)
+                    state.p[3 * freeSlot] = ln(grid.freqs[worstIdx])
+                    state.p[3 * freeSlot + 1] = err[worstIdx].coerceIn(boundsFree.gLo, boundsFree.gHi)
+                    state.p[3 * freeSlot + 2] = ln(qEst.coerceIn(boundsFree.qLo, boundsFree.qHi))
+                } else {
+                    state.p[3 * freeSlot + 1] = 0.0
+                }
+                val trialCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+                if (trialCost < bestTrialCost) {
+                    bestTrialCost = trialCost
+                    bestTrialP = state.p.copyOf()
+                }
             }
-            val boundsB = effectiveBounds(FilterType.PEAK, state.ids[pairB], caps, fLo, fHi, limits, config)
-            val jHi = min(searchHi, boundsB.fHi).coerceAtLeast(boundsB.fLo)
-            val worstIdx = worstResidualIndex(boundsB.fLo, jHi)
-            if (worstIdx >= 0) {
-                state.p[3 * pairB] = ln(grid.freqs[worstIdx])
-                state.p[3 * pairB + 1] = err[worstIdx].coerceIn(boundsB.gLo, boundsB.gHi)
-                state.p[3 * pairB + 2] = ln(2.0.coerceIn(boundsB.qLo, boundsB.qHi))
-            } else {
-                state.p[3 * pairB + 1] = 0.0
-            }
-            val nextCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
-            if (nextCost <= currentCost * 1.05 + 1e-6) {
-                currentCost = nextCost
+            if (bestTrialP != null && bestTrialCost <= currentCost * 1.05 + 1e-6) {
+                System.arraycopy(bestTrialP, 0, state.p, 0, state.p.size)
+                currentCost = bestTrialCost
             } else {
                 System.arraycopy(savedP, 0, state.p, 0, savedP.size)
                 return@repeat
             }
         }
+    }
+
+    private fun fillFitResidual(
+        state: Slots,
+        fitter: Fitter,
+        target: DoubleArray,
+        err: DoubleArray,
+        bandCurve: DoubleArray,
+        skipIdx: Int,
+    ): Boolean {
+        for (i in err.indices) err[i] = target[i]
+        for (j in 0 until state.size) {
+            if (j == skipIdx) continue
+            if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), bandCurve)) return false
+            for (i in err.indices) err[i] -= bandCurve[i]
+        }
+        return true
+    }
+
+    /**
+     * Moves one PEAK onto the largest remaining 20 Hz–6 kHz residual when that cuts the midband error
+     * and the full fit cost rises by at most 3%.
+     */
+    private fun relocatePeakOntoMidResidual(
+        state: Slots,
+        fitter: Fitter,
+        target: DoubleArray,
+        fLo: Double,
+        fHi: Double,
+        caps: DeviceCapabilities,
+        limits: Map<String, BandLimit>,
+        weights: DoubleArray?,
+        config: FitConfig,
+    ) {
+        val grid = SIMPLIFY_GRID
+        val bandCurve = DoubleArray(grid.size)
+        val err = DoubleArray(grid.size)
+        var currentCost = fitter.fit(state.types, state.ids, state.p, 0, 0.0)
+        repeat(2) {
+            if (!fillFitResidual(state, fitter, target, err, bandCurve, -1)) return
+            var worstIdx = -1
+            var worstScore = 0.40
+            for (i in grid.freqs.indices) {
+                val f = grid.freqs[i]
+                if (f < 20.0 || f > 6_000.0) continue
+                val w = weights?.get(i)?.let(::sqrt) ?: 1.0
+                val score = abs(err[i]) * w
+                if (score > worstScore) {
+                    worstScore = score
+                    worstIdx = i
+                }
+            }
+            if (worstIdx < 0) return
+            val savedP = state.p.copyOf()
+            val currentMid = midbandSse(state, fitter, target, weights)
+            var bestP: DoubleArray? = null
+            var bestCost = currentCost
+            var bestMid = currentMid
+            for (j in 0 until state.size) {
+                if (state.types[j] != FilterType.PEAK) continue
+                System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+                val bounds = effectiveBounds(FilterType.PEAK, state.ids[j], caps, fLo, fHi, limits, config)
+                if (grid.freqs[worstIdx] !in bounds.fLo..bounds.fHi) continue
+                if (!fillFitResidual(state, fitter, target, err, bandCurve, j)) continue
+                val qEst = estimatePeakQ(grid.freqs, err, worstIdx, bounds.qLo, bounds.qHi)
+                state.p[3 * j] = ln(grid.freqs[worstIdx])
+                state.p[3 * j + 1] = err[worstIdx].coerceIn(bounds.gLo, bounds.gHi)
+                state.p[3 * j + 2] = ln(qEst.coerceIn(bounds.qLo, bounds.qHi))
+                val trialCost = fitter.fit(state.types, state.ids, state.p, FINAL_ITERS, FINAL_TOL)
+                val trialMid = midbandSse(state, fitter, target, weights)
+                val midBetter = trialMid < bestMid * 0.97
+                val costOk = trialCost <= currentCost * 1.03 + 1e-6
+                if (midBetter && costOk && (bestP == null || trialMid < bestMid)) {
+                    bestCost = trialCost
+                    bestMid = trialMid
+                    bestP = state.p.copyOf()
+                }
+            }
+            System.arraycopy(savedP, 0, state.p, 0, savedP.size)
+            if (bestP == null) return
+            System.arraycopy(bestP, 0, state.p, 0, state.p.size)
+            currentCost = bestCost
+        }
+    }
+
+    private fun midbandSse(state: Slots, fitter: Fitter, target: DoubleArray, weights: DoubleArray?): Double {
+        val grid = SIMPLIFY_GRID
+        val curve = DoubleArray(grid.size)
+        val resp = DoubleArray(grid.size)
+        for (j in 0 until state.size) {
+            if (!fitter.curveInto(state.types[j], exp(state.p[3 * j]), state.p[3 * j + 1], exp(state.p[3 * j + 2]), curve)) {
+                return Double.POSITIVE_INFINITY
+            }
+            for (i in resp.indices) resp[i] += curve[i]
+        }
+        var sq = 0.0
+        for (i in grid.freqs.indices) {
+            val f = grid.freqs[i]
+            if (f < 20.0 || f > 6_000.0) continue
+            val w = weights?.get(i)?.coerceAtLeast(0.0) ?: 1.0
+            val e = resp[i] - target[i]
+            sq += w * e * e
+        }
+        return sq
     }
 
     /** A shelf the DAC does not offer on a DAC that offers PEAK: it is fitted as a PEAK. */
@@ -812,10 +1080,13 @@ object EqSimplify {
                 val f = exp(lnF)
                 var gain = s.p[3 * a + 1] + s.p[3 * b + 1]
                 try {
-                    val cw = cos(2.0 * Math.PI * f / Dsp.FS)
-                    val c2w = cos(4.0 * Math.PI * f / Dsp.FS)
-                    val sum = Dsp.bandDbAt(type, exp(s.p[3 * a]), s.p[3 * a + 1], exp(s.p[3 * a + 2]), form, cw, c2w) +
-                        Dsp.bandDbAt(type, exp(s.p[3 * b]), s.p[3 * b + 1], exp(s.p[3 * b + 2]), form, cw, c2w)
+                    val w = 2.0 * Math.PI * f / Dsp.FS
+                    val cw = cos(w)
+                    val sw = sin(w)
+                    val c2w = cos(2.0 * w)
+                    val s2w = sin(2.0 * w)
+                    val sum = Dsp.bandDbAt(type, exp(s.p[3 * a]), s.p[3 * a + 1], exp(s.p[3 * a + 2]), form, cw, sw, c2w, s2w) +
+                        Dsp.bandDbAt(type, exp(s.p[3 * b]), s.p[3 * b + 1], exp(s.p[3 * b + 2]), form, cw, sw, c2w, s2w)
                     if (sum.isFinite()) gain = sum
                 } catch (e: IllegalArgumentException) {
                     // the plain sum of the gains stays
@@ -918,22 +1189,31 @@ object EqSimplify {
                 }
             }
             if (cfg.cancelPairPenalty > 0.0) {
-                val inv2s2 = 1.0 / (2.0 * cfg.cancelPairSigmaLn * cfg.cancelPairSigmaLn)
+                val bleedThresh = cfg.cancelPairBleedThreshold
+                val mutThresh = cfg.cancelPairMutualThreshold
+                val mutLam = cfg.cancelPairPenalty * cfg.cancelPairMutualMultiplier
                 for (a in 0 until k) {
                     if (types[a] != FilterType.PEAK) continue
                     val ga = p[3 * a + 1]
                     if (ga == 0.0) continue
                     val fa = p[3 * a]
+                    val qa = exp(p[3 * a + 2])
                     for (b in a + 1 until k) {
                         if (types[b] != FilterType.PEAK) continue
                         val gb = p[3 * b + 1]
                         if (ga * gb >= 0.0) continue
-                        val d = fa - p[3 * b]
-                        val prox = exp(-d * d * inv2s2)
-                        if (prox < 1e-4) continue
-                        val denom = sqrt(ga * ga + gb * gb + 1.0)
-                        val r = prox * (-ga * gb) / denom
-                        acc += cfg.cancelPairPenalty * r * r
+                        val qb = exp(p[3 * b + 2])
+                        val d = abs(fa - p[3 * b])
+                        val betaB = peakBleed(qb, d)
+                        val betaA = peakBleed(qa, d)
+                        val hb = betaB - bleedThresh
+                        val ha = betaA - bleedThresh
+                        val hm = betaA * betaB - mutThresh
+                        if (hb <= 0.0 && ha <= 0.0 && hm <= 0.0) continue
+                        val gTerm = (-ga * gb) / sqrt(ga * ga + gb * gb + 1.0)
+                        if (hb > 0.0) { val r = hb * gTerm; acc += cfg.cancelPairPenalty * r * r }
+                        if (ha > 0.0) { val r = ha * gTerm; acc += cfg.cancelPairPenalty * r * r }
+                        if (hm > 0.0) { val r = hm * gTerm; acc += mutLam * r * r }
                     }
                 }
             }
@@ -969,39 +1249,83 @@ object EqSimplify {
                 }
             }
             if (cfg.cancelPairPenalty > 0.0) {
-                val s2 = cfg.cancelPairSigmaLn * cfg.cancelPairSigmaLn
-                val inv2s2 = 1.0 / (2.0 * s2)
+                val bleedThresh = cfg.cancelPairBleedThreshold
+                val mutThresh = cfg.cancelPairMutualThreshold
                 val lam = cfg.cancelPairPenalty
-                val idxs = IntArray(4)
-                val dr = DoubleArray(4)
+                val mutLam = lam * cfg.cancelPairMutualMultiplier
+                val idxs = IntArray(6)
+                val dr = DoubleArray(6)
                 for (a in 0 until k) {
                     if (types[a] != FilterType.PEAK) continue
                     val ga = p[3 * a + 1]
                     if (ga == 0.0) continue
                     val fa = p[3 * a]
+                    val qa = exp(p[3 * a + 2])
                     for (b in a + 1 until k) {
                         if (types[b] != FilterType.PEAK) continue
                         val gb = p[3 * b + 1]
                         if (ga * gb >= 0.0) continue
+                        val qb = exp(p[3 * b + 2])
                         val d = fa - p[3 * b]
-                        val prox = exp(-d * d * inv2s2)
-                        if (prox < 1e-4) continue
+                        val ub = 2.0 * qb * d
+                        val betaB = 1.0 / (1.0 + ub * ub)
+                        val hb = betaB - bleedThresh
+                        val ua = 2.0 * qa * d
+                        val betaA = 1.0 / (1.0 + ua * ua)
+                        val ha = betaA - bleedThresh
+                        val prod = betaA * betaB
+                        val hm = prod - mutThresh
+                        if (hb <= 0.0 && ha <= 0.0 && hm <= 0.0) continue
                         val denom2 = ga * ga + gb * gb + 1.0
                         val denom = sqrt(denom2)
                         val denom3 = denom2 * denom
-                        val r = prox * (-ga * gb) / denom
-                        val drDfa = r * (-d / s2)
-                        idxs[0] = 3 * a; dr[0] = drDfa
-                        idxs[1] = 3 * a + 1; dr[1] = prox * (-gb * (gb * gb + 1.0)) / denom3
-                        idxs[2] = 3 * b; dr[2] = -drDfa
-                        idxs[3] = 3 * b + 1; dr[3] = prox * (-ga * (ga * ga + 1.0)) / denom3
-                        for (u in 0..3) {
-                            val iu = idxs[u]
-                            grad[iu] += lam * r * dr[u]
-                            for (v in 0..u) {
-                                val iv = idxs[v]
-                                // b > a guarantees idxs[0] < idxs[1] < idxs[2] < idxs[3], so iu >= iv (lower triangle).
-                                jtj[iu][iv] += lam * dr[u] * dr[v]
+                        val gTerm = (-ga * gb) / denom
+                        val dGdGa = (-gb * (gb * gb + 1.0)) / denom3
+                        val dGdGb = (-ga * (ga * ga + 1.0)) / denom3
+                        if (hb > 0.0) {
+                            val r = hb * gTerm
+                            val drDfa = -4.0 * qb * ub * betaB * betaB * gTerm
+                            // b > a guarantees 3*a < 3*a+1 < 3*b < 3*b+1 < 3*b+2 (lower triangle).
+                            idxs[0] = 3 * a; dr[0] = drDfa
+                            idxs[1] = 3 * a + 1; dr[1] = hb * dGdGa
+                            idxs[2] = 3 * b; dr[2] = -drDfa
+                            idxs[3] = 3 * b + 1; dr[3] = hb * dGdGb
+                            idxs[4] = 3 * b + 2; dr[4] = -2.0 * ub * ub * betaB * betaB * gTerm
+                            for (u in 0..4) {
+                                val iu = idxs[u]
+                                grad[iu] += lam * r * dr[u]
+                                for (v in 0..u) jtj[iu][idxs[v]] += lam * dr[u] * dr[v]
+                            }
+                        }
+                        if (ha > 0.0) {
+                            val r = ha * gTerm
+                            val drDfa = -4.0 * qa * ua * betaA * betaA * gTerm
+                            // b > a guarantees 3*a < 3*a+1 < 3*a+2 < 3*b < 3*b+1 (lower triangle).
+                            idxs[0] = 3 * a; dr[0] = drDfa
+                            idxs[1] = 3 * a + 1; dr[1] = ha * dGdGa
+                            idxs[2] = 3 * a + 2; dr[2] = -2.0 * ua * ua * betaA * betaA * gTerm
+                            idxs[3] = 3 * b; dr[3] = -drDfa
+                            idxs[4] = 3 * b + 1; dr[4] = ha * dGdGb
+                            for (u in 0..4) {
+                                val iu = idxs[u]
+                                grad[iu] += lam * r * dr[u]
+                                for (v in 0..u) jtj[iu][idxs[v]] += lam * dr[u] * dr[v]
+                            }
+                        }
+                        if (hm > 0.0) {
+                            val r = hm * gTerm
+                            val dProdDfa = -4.0 * prod * (qa * ua * betaA + qb * ub * betaB)
+                            // b > a guarantees 3*a < 3*a+1 < 3*a+2 < 3*b < 3*b+1 < 3*b+2 (lower triangle).
+                            idxs[0] = 3 * a; dr[0] = dProdDfa * gTerm
+                            idxs[1] = 3 * a + 1; dr[1] = hm * dGdGa
+                            idxs[2] = 3 * a + 2; dr[2] = -2.0 * prod * ua * ua * betaA * gTerm
+                            idxs[3] = 3 * b; dr[3] = -dr[0]
+                            idxs[4] = 3 * b + 1; dr[4] = hm * dGdGb
+                            idxs[5] = 3 * b + 2; dr[5] = -2.0 * prod * ub * ub * betaB * gTerm
+                            for (u in 0..5) {
+                                val iu = idxs[u]
+                                grad[iu] += mutLam * r * dr[u]
+                                for (v in 0..u) jtj[iu][idxs[v]] += mutLam * dr[u] * dr[v]
                             }
                         }
                     }

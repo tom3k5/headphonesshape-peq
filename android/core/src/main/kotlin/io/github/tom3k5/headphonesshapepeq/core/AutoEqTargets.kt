@@ -30,13 +30,13 @@ object AutoEqTargets {
                 f <= 6_000.0 -> 1.0
                 f <= 10_000.0 -> {
                     val t = (ln(f) - ln(6_000.0)) / (ln(10_000.0) - ln(6_000.0))
-                    1.0 - 0.55 * t
+                    1.0 - 0.30 * t
                 }
                 else -> {
-                    // Collapsed >10 kHz average energy gets gentle aggregate weight (~2.8 points total across 20 bins)
-                    // so air tilt is matched by a clean HIGH_SHELF without ever starving 20 Hz - 10 kHz bands on 5-band DACs.
+                    // Collapsed >10 kHz average energy gets gentle aggregate weight (~2.0 points total across 20 bins)
+                    // so air tilt is matched by a clean HIGH_SHELF without ever starving 20 Hz - 10 kHz bands.
                     val t = ((ln(f) - ln(10_000.0)) / (ln(Dsp.FMAX) - ln(10_000.0))).coerceIn(0.0, 1.0)
-                    0.20 - 0.12 * t
+                    0.14 - 0.08 * t
                 }
             }
         }
@@ -211,11 +211,14 @@ object AutoEqTargets {
         entry == null || target in compatibleTargets(entry)
 
     /**
-     * Returns all target curves with [entry]-compatible curves prioritized first (keeping [DEFAULT] at the top and [FLAT] at the end).
+     * Targets offered for [entry]. The default list is only the curves that match the measurement rig.
+     * [includeOtherRigs] adds the rest of the catalog after an explicit choice; those curves stay marked as a rig mismatch.
      */
-    fun availableTargets(entry: AutoEqCatalog.Entry?): List<TargetSpec> {
+    fun availableTargets(entry: AutoEqCatalog.Entry?, includeOtherRigs: Boolean = false): List<TargetSpec> {
         if (entry == null) return ALL_TARGETS
-        val recommended = compatibleTargets(entry).filter { it != FLAT }
+        val compatible = compatibleTargets(entry)
+        if (!includeOtherRigs) return compatible
+        val recommended = compatible.filter { it != FLAT }
         return (recommended + ALL_TARGETS).distinct()
     }
 
@@ -401,7 +404,7 @@ object AutoEqTargets {
     }
 
     /**
-     * Progressive fractional-octave Gaussian smoothing above 6 kHz (identity <= 6 kHz, ramping to 0.45 oct at 10 kHz
+     * Progressive fractional-octave Gaussian smoothing above 6 kHz (identity <= 6 kHz, ramping to 0.30 oct at 10 kHz
      * and 1.5 oct at 20 kHz, keeping the <= 10 kHz window inside <= 10.5 kHz so steep >12 kHz rolloff doesn't bleed down).
      */
     internal fun smoothTreble(curve: DoubleArray, grid: Dsp.FreqGrid = TARGET_GRID): DoubleArray {
@@ -416,9 +419,9 @@ object AutoEqTargets {
                 continue
             }
             val octWidth = if (f <= 10_000.0) {
-                0.45 * ((ln(f) - ln(6_000.0)) / (ln(10_000.0) - ln(6_000.0)))
+                0.30 * ((ln(f) - ln(6_000.0)) / (ln(10_000.0) - ln(6_000.0)))
             } else {
-                0.45 + 1.05 * ((ln(f) - ln(10_000.0)) / (ln(Dsp.FMAX) - ln(10_000.0))).coerceIn(0.0, 1.0)
+                0.30 + 1.20 * ((ln(f) - ln(10_000.0)) / (ln(Dsp.FMAX) - ln(10_000.0))).coerceIn(0.0, 1.0)
             }
             val sigma = (octWidth * ln(2.0)) / 2.355
             val inv2s2 = 1.0 / (2.0 * sigma * sigma)

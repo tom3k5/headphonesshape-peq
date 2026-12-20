@@ -43,23 +43,26 @@ class AutoEqTargetsTest {
         assertTrue(AutoEqTargets.ORATORY_OE in AutoEqTargets.compatibleTargets(hd600))
     }
 
-    @Test fun `availableTargets keeps all reference curves selectable while prioritizing compatible targets`() {
+    @Test fun `availableTargets lists only rig-compatible curves until other rigs are requested`() {
         assertEquals(AutoEqTargets.ALL_TARGETS, AutoEqTargets.availableTargets(null))
 
         val aria5128 = AutoEqCatalog.Entry("Moondrop Aria", "crinacle", "Bruel & Kjaer 4620", "in-ear", "crinacle/Bruel%20&%20Kjaer%204620%20in-ear/Moondrop%20Aria")
         val ariaTargets = AutoEqTargets.availableTargets(aria5128)
-        assertEquals(AutoEqTargets.DEFAULT, ariaTargets.first())
-        assertEquals(AutoEqTargets.FLAT, ariaTargets.last())
-        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), ariaTargets.toSet())
-        assertTrue(AutoEqTargets.HARMAN_IE_2019 in ariaTargets)
-        assertTrue(ariaTargets.indexOf(AutoEqTargets.JM1_HARMAN_NB) < ariaTargets.indexOf(AutoEqTargets.HARMAN_IE_2019))
+        assertEquals(AutoEqTargets.compatibleTargets(aria5128), ariaTargets)
+        assertFalse(AutoEqTargets.HARMAN_IE_2019 in ariaTargets)
+        assertTrue(AutoEqTargets.JM1_HARMAN in ariaTargets)
+        val ariaAll = AutoEqTargets.availableTargets(aria5128, includeOtherRigs = true)
+        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), ariaAll.toSet())
+        assertTrue(ariaAll.indexOf(AutoEqTargets.JM1_HARMAN_NB) < ariaAll.indexOf(AutoEqTargets.HARMAN_IE_2019))
 
         val hd600 = AutoEqCatalog.Entry("Sennheiser HD 600", "oratory1990", null, "over-ear", "oratory1990/over-ear/Sennheiser%20HD%20600")
         val hd600Targets = AutoEqTargets.availableTargets(hd600)
-        assertEquals(AutoEqTargets.DEFAULT, hd600Targets.first())
-        assertEquals(AutoEqTargets.FLAT, hd600Targets.last())
-        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), hd600Targets.toSet())
-        assertTrue(hd600Targets.indexOf(AutoEqTargets.ORATORY_OE) < hd600Targets.indexOf(AutoEqTargets.HARMAN_IE_2019))
+        assertEquals(AutoEqTargets.compatibleTargets(hd600), hd600Targets)
+        assertFalse(AutoEqTargets.HARMAN_IE_2019 in hd600Targets)
+        assertTrue(AutoEqTargets.ORATORY_OE in hd600Targets)
+        val hd600All = AutoEqTargets.availableTargets(hd600, includeOtherRigs = true)
+        assertEquals(AutoEqTargets.ALL_TARGETS.toSet(), hd600All.toSet())
+        assertTrue(hd600All.indexOf(AutoEqTargets.ORATORY_OE) < hd600All.indexOf(AutoEqTargets.HARMAN_IE_2019))
     }
 
     @Test fun `retarget fits KZ ZSN Pro X onto 8 bands of MOONDROP Position with low RMS error and non-positive preamp`() {
@@ -498,14 +501,48 @@ class AutoEqTargetsTest {
             AutoEqTargets.retargetFromOriginal(DoubleArray(grid.size) { -raw[it] }, DoubleArray(grid.size) { 0.0 }, emptyList(), DeviceTarget.TRN),
         )
         val bands = res.eq.bands
-        for (a in bands.indices) for (b in a + 1 until bands.size) {
-            val ba = bands[a]; val bb = bands[b]
-            if (ba.type == FilterType.PEAK && bb.type == FilterType.PEAK && ba.gainDb * bb.gainDb < 0.0) {
-                val lnDiff = abs(kotlin.math.ln(ba.freqHz / bb.freqHz))
-                val minG = kotlin.math.min(abs(ba.gainDb), abs(bb.gainDb))
-                assertFalse(lnDiff < 0.16 && minG >= 1.5, "Unexpected overlapping M-shaping pair: $ba vs $bb")
-            }
-        }
+        assertEquals(emptyList(), EqSimplify.opposingPeakPairs(bands), "Unexpected opposing PEAK pair (wide/close): $bands")
         assertTrue(res.rmsErrorDb < 0.25, "Expected clean RMS 20-10 kHz, got ${res.rmsErrorDb}")
+    }
+
+    @Test fun `opposingPeakPairs flags half-octave wide-Q opposing pairs without false positives on narrow adjacent peaks`() {
+        // Real build-87 wide opposing pairs that escaped lnDiff < 0.16:
+        assertTrue(
+            EqSimplify.isOpposingPeakPair(
+                Band("a", FilterType.PEAK, 1499.0, -4.2, 1.03),
+                Band("b", FilterType.PEAK, 1863.0, +4.3, 0.46),
+            ),
+        )
+        assertTrue(
+            EqSimplify.isOpposingPeakPair(
+                Band("a", FilterType.PEAK, 6110.0, +5.2, 2.01),
+                Band("b", FilterType.PEAK, 8995.0, -4.4, 0.49),
+            ),
+        )
+        assertTrue(
+            EqSimplify.isOpposingPeakPair(
+                Band("a", FilterType.PEAK, 5349.0, -4.6, 3.27),
+                Band("b", FilterType.PEAK, 7231.0, +6.4, 0.46),
+            ),
+        )
+        assertTrue(
+            EqSimplify.isOpposingPeakPair(
+                Band("a", FilterType.PEAK, 1417.0, -3.8, 1.08),
+                Band("b", FilterType.PEAK, 1437.0, +3.5, 0.46),
+            ),
+        )
+        // Legitimate narrow adjacent opposite features must not false-trigger:
+        assertFalse(
+            EqSimplify.isOpposingPeakPair(
+                Band("a", FilterType.PEAK, 4934.0, -5.3, 3.39),
+                Band("b", FilterType.PEAK, 6280.0, +3.2, 4.71),
+            ),
+        )
+        assertFalse(
+            EqSimplify.isOpposingPeakPair(
+                Band("a", FilterType.PEAK, 3703.0, +5.2, 1.45),
+                Band("b", FilterType.PEAK, 5003.0, -7.6, 2.84),
+            ),
+        )
     }
 }

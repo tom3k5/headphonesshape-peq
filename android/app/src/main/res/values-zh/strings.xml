@@ -629,10 +629,15 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     </plurals>
     <string name="autoeq_curve_target_label">目标曲线</string>
     <string name="autoeq_retargeting">正在适配 %1$s…</string>
+    <plurals name="autoeq_fit_filters">
+        <item quantity="other">%d 个滤波器</item>
+    </plurals>
     <string name="autoeq_fit_rms">RMS %.2f dB (20–10k)</string>
     <string name="autoeq_fit_rms_hi">&gt;10k：%.1f dB</string>
     <string name="autoeq_rig_mismatch_tag">不同测试设备</string>
     <string name="autoeq_rig_mismatch_note">该目标曲线来自不同测试设备，3 kHz 以上高频可能存在差异。</string>
+    <string name="autoeq_show_other_rigs">显示其他测试设备的目标</string>
+    <string name="autoeq_hide_other_rigs">隐藏其他测试设备的目标</string>
     <string name="autoeq_refresh">刷新 AutoEQ 目录</string>
     <string name="autoeq_search_label">头戴式或入耳式耳机型号</string>
     <string name="autoeq_search_hint">例如 HD 600、Blessing 3、Chu II</string>

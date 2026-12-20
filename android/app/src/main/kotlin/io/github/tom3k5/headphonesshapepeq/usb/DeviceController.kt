@@ -23,6 +23,7 @@ import io.github.tom3k5.headphonesshapepeq.bt.BtDac
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.coreTexts
 import io.github.tom3k5.headphonesshapepeq.core.Band
+import io.github.tom3k5.headphonesshapepeq.core.isPass
 import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.DacImport
 import io.github.tom3k5.headphonesshapepeq.core.DeviceFit
@@ -1924,6 +1925,26 @@ class DeviceController(private val context: Context, private val scope: Coroutin
         }
     }
 
+    /** Loudness of the Moondrop bank now on the DAC, including Default slot 0, which [DacSnapshot.importExact] will not open. */
+    private fun dawnCurveLoudness(reference: DacSnapshot): Double? {
+        val dawn = reference.familyState as? FamilyState.Dawn ?: return null
+        val bands = dawn.snapshot.bands.mapNotNull { raw ->
+            val type = raw.type ?: return@mapNotNull null
+            if (raw.nativeType == 0) null
+            else Band(
+                "dac${raw.index}",
+                type,
+                raw.frequencyHz.toDouble(),
+                if (type.isPass) 0.0 else raw.gainDb,
+                MoondropCodec.intendedQ(dawn.model, type, raw.q),
+                enabled = true,
+            )
+        }
+        return runCatching {
+            Dsp.loudnessDeltaDb(bands, dawn.model.shelfForm, dawn.snapshot.preGain?.db ?: 0.0)
+        }.getOrNull()
+    }
+
     /** K-weighted perceptual loudness delta (dB) of the EQ held in [reference] relative to 0 dB flat bypass. */
     private fun snapshotLoudnessA(reference: DacSnapshot): Double? {
         val eq = (reference.importExact() as? DacImport.Ready)?.eq
@@ -1951,12 +1972,16 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                     val model = protocol.moondrop!!
                     if (bypass) {
                         val globalA = (reference.familyState as? FamilyState.Dawn)?.snapshot?.globalGain?.db ?: 0.0
-                        val loudnessA = snapshotLoudnessA(reference) ?: 0.0
-                        val globalB = if (loudnessA < -0.5) {
-                            kotlin.math.round(globalA + loudnessA).coerceIn(model.globalGainMinDb, globalA)
-                        } else globalA
-                        val needsTrim = globalB < globalA - 0.5
-                        if (needsTrim) {
+                        val loudnessA = dawnCurveLoudness(reference) ?: snapshotLoudnessA(reference) ?: 0.0
+                        val estimatedB = Dsp.loudnessDeltaDb(
+                            Dsp.POSITION_FACTORY_DEFAULT_BANDS,
+                            model.shelfForm,
+                            Dsp.POSITION_FACTORY_PRE_GAIN_DB,
+                        )
+                        var globalB = Dsp.abMatchedControlDb(
+                            globalA, loudnessA, estimatedB, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, model.globalGainMinDb,
+                        )
+                        if (globalB < globalA - 1e-6) {
                             runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, globalB) }
                                 .onSuccess { if (it.verified) abSavedLevel = AbSavedLevel.MoondropGlobal(globalA) }
                         }
@@ -1977,6 +2002,19 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                             abBypassed = false
                             abReference = null
                             return SendOutcome(false, UiText.res(R.string.error_switch_failed), msg)
+                        }
+                        val liveB = result.readBack?.let { dawnCurveLoudness(it) }
+                        if (liveB != null) {
+                            val corrected = Dsp.abMatchedControlDb(
+                                globalA, loudnessA, liveB, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, model.globalGainMinDb,
+                            )
+                            if (kotlin.math.abs(corrected - globalB) > 0.05) {
+                                val wr = runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, corrected) }.getOrNull()
+                                if (wr?.verified == true) {
+                                    globalB = corrected
+                                    if (corrected < globalA - 1e-6) abSavedLevel = AbSavedLevel.MoondropGlobal(globalA)
+                                }
+                            }
                         }
                         abReference = reference
                         abBypassed = true
