@@ -1,4 +1,4 @@
 v1.0.0 (89) — UX & AutoEQ release:
-- Unified EQ header capsules: equal-width Undo/Save buttons & right-LED DAC status pill matching across tabs
-- Streamlined Profiles tab: top New Profile + Backup action bar, active profile accent bar & curve highlight, clearer "DAC READY" pill
+- Unified DAC status capsule across EQ & Profiles (DAC name + green LED) with equal-width Undo/Save header capsules
+- Streamlined Profiles tab: top New Profile + Backup action bar, active profile accent bar & curve highlight
 - 8,850+ AutoEQ models, precision PEQ solver (0.09–0.13 dB RMS 20 Hz–10 kHz on 8–10 band fits), rig filter & 31 USB-C DAC profiles

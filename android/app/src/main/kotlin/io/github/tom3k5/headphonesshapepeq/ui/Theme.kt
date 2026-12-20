@@ -238,6 +238,8 @@ object Type {
 
     val screenTitle = s(38, FontWeight.Bold, (-0.01).em)
     val profileTitle = s(30, FontWeight.Bold, (-0.01).em)
+    /** Unified tab header title (DAC, EQ, Profiles): matches the 40 dp capsule row with a 10 sp subtitle cleanly. */
+    val tabTitle = s(22, FontWeight.Bold, (-0.01).em).copy(lineHeight = 25.sp)
     /** The number in a value card. */
     val value = s(18, FontWeight.SemiBold, 0.02.em)
     /** FREQ / GAIN / Q / PREAMP over the number: about half of it. */

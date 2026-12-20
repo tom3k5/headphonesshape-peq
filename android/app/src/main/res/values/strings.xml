@@ -138,7 +138,6 @@
     <string name="status_busy">BUSY</string>
     <string name="status_tap_to_connect">TAP TO CONNECT</string>
     <string name="status_no_dac">NO DAC</string>
-    <string name="status_connected">DAC READY</string>
     <!-- The same pill for a DAC the person added after a passed TEST EQ: it works like a supported one until a HeadphonesShape PEQ version supports it itself -->
     <string name="status_test">TEST</string>
     <!-- The same pill with no supported DAC but a USB audio device HeadphonesShape PEQ does not know: NEW DAC (it looks like a DAC with an EQ channel, a filled accent dot) or USB AUDIO (a plain adapter); a tap opens REPORT THIS DAC -->

@@ -90,7 +90,6 @@
     <string name="status_busy">忙碌中</string>
     <string name="status_tap_to_connect">点击连接</string>
     <string name="status_no_dac">无 DAC</string>
-    <string name="status_connected">DAC 就绪</string>
     <string name="status_test">测试</string>
     <string name="status_new_dac">新 DAC</string>
     <string name="status_usb_audio">USB 音频</string>

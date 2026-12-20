@@ -62,6 +62,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import io.github.tom3k5.headphonesshapepeq.ui.HEADER_CAPSULE_H
 import io.github.tom3k5.headphonesshapepeq.ui.StatusLedPill
 import io.github.tom3k5.headphonesshapepeq.ui.StatusLedState
+import io.github.tom3k5.headphonesshapepeq.ui.TabTitleBlock
 import io.github.tom3k5.headphonesshapepeq.ui.simplifiedNote
 import io.github.tom3k5.headphonesshapepeq.ui.oneDecimalDb
 import androidx.compose.runtime.rememberUpdatedState
@@ -82,6 +83,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -1023,27 +1025,24 @@ private fun Header(
                     .testTag("tune_name"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    BasicText(
-                        title,
-                        style = Type.profileTitle.copy(color = c.text, textAlign = TextAlign.Center),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        autoSize = TextAutoSize.StepBased(minFontSize = 15.sp, maxFontSize = Type.profileTitle.fontSize, stepSize = 1.sp),
-                    )
-                    Text(
-                        subtitle,
-                        style = Type.small,
-                        color = subColor,
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth().alpha(if (subVisible) 1f else 0f).testTag("on_dac_marker"),
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.Start) {
+                    TabTitleBlock(
+                        title = title,
+                        subtitle = AnnotatedString(subtitle),
+                        subtitleTag = "on_dac_marker",
+                        subtitleColor = subColor,
+                        subtitleAlpha = if (subVisible) 1f else 0f,
+                        minTitleSp = 15,
                     )
                 }
             }
         } else {
-            Text(stringResource(R.string.tune_title), style = Type.profileTitle, color = c.text, modifier = Modifier.weight(1f).padding(start = 6.dp))
+            TabTitleBlock(
+                title = stringResource(R.string.tune_title),
+                subtitle = AnnotatedString(""),
+                subtitleAlpha = 0f,
+                modifier = Modifier.weight(1f).padding(start = 6.dp),
+            )
         }
         if (p != null) {
             HistoryButton(MaterialIcons.AutoMirrored.Rounded.Undo, "undo", stringResource(R.string.tune_undo), model.canUndo(p)) { sender.leaveAb { model.undo() } }

@@ -32,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -51,10 +52,13 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.core.Band
 import io.github.tom3k5.headphonesshapepeq.core.Dsp
@@ -165,25 +169,28 @@ fun DeviceStatus(device: DeviceController, onService: () -> Unit, modifier: Modi
     val report = if (noDac || unknownAlways) unknown else null
     // a DAC on the shared list of rejected DACs is no NEW DAC: plain USB AUDIO, no accent dot; the tap still opens its sheet with the reason
     val newDac = report?.likelyEq == true && report.rejection(LocalContext.current) == null
-    val label = stringResource(when {
-        device.busy -> R.string.status_busy
-        device.tapToConnect -> R.string.status_tap_to_connect
-        report != null -> if (newDac) R.string.status_new_dac else R.string.status_usb_audio
-        noDac -> R.string.status_no_dac
-        device.protocol.isTest && device.link == Link.CONNECTED -> R.string.status_test
-        else -> R.string.status_connected
-    })
+    val connected = device.link == Link.CONNECTED
+    val label = when {
+        device.busy -> stringResource(R.string.status_busy)
+        device.tapToConnect -> stringResource(R.string.status_tap_to_connect)
+        report != null -> stringResource(if (newDac) R.string.status_new_dac else R.string.status_usb_audio)
+        noDac -> stringResource(R.string.status_no_dac)
+        device.protocol.isTest && connected -> stringResource(R.string.status_test)
+        else -> device.protocol.caps.name
+    }
     val led = when {
         newDac -> StatusLedState.ACCENT
-        device.link == Link.CONNECTED -> StatusLedState.CONNECTED
+        connected -> StatusLedState.CONNECTED
         else -> StatusLedState.OFFLINE
     }
     StatusLedPill(
         label = label,
         led = led,
         modifier = modifier.testTag("device_status"),
-        minWidth = 96.dp,
-        maxWidth = 172.dp,
+        minWidth = 82.dp,
+        maxWidth = 148.dp,
+        textStyle = Type.label.copy(letterSpacing = 0.02.em),
+        textColor = if (connected) pal.text else pal.textDim,
         onClick = { haptics.tap(); if (report != null) onReport(report) else device.connect() },
         onLongClick = { haptics.longPress(); onService() },
     )
@@ -436,6 +443,59 @@ fun TabHeader(
     )
 }
 
+/**
+ * Unified title + subtitle stack shared across all three main tabs (DAC, EQ, PROFILES) so title height,
+ * subtitle size, line height, and vertical placement inside the 56 dp header row stay identical.
+ */
+@Composable
+fun TabTitleBlock(
+    title: String,
+    subtitle: AnnotatedString,
+    modifier: Modifier = Modifier,
+    titleTag: String? = null,
+    subtitleTag: String? = null,
+    subtitleColor: Color = pal.textDim,
+    subtitleAlpha: Float = 1f,
+    minTitleSp: Int = 16,
+    horizontalAlignment: Alignment.Horizontal = Alignment.Start,
+) {
+    val c = pal
+    val textAlign = if (horizontalAlignment == Alignment.CenterHorizontally) TextAlign.Center else TextAlign.Start
+    val titleStyle = Type.tabTitle.copy(
+        color = c.text,
+        textAlign = textAlign,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+    val subtitleStyle = Type.small.copy(
+        textAlign = textAlign,
+        lineHeight = 13.sp,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+    )
+    Column(
+        modifier,
+        horizontalAlignment = horizontalAlignment,
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        BasicText(
+            text = title,
+            style = titleStyle,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = minTitleSp.sp, maxFontSize = Type.tabTitle.fontSize, stepSize = 1.sp),
+            modifier = if (titleTag != null) Modifier.testTag(titleTag) else Modifier,
+        )
+        Text(
+            text = subtitle,
+            style = subtitleStyle,
+            color = subtitleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = (if (subtitleTag != null) Modifier.testTag(subtitleTag) else Modifier)
+                .then(if (subtitleAlpha < 1f) Modifier.alpha(subtitleAlpha) else Modifier),
+        )
+    }
+}
+
 @Composable
 fun TabHeader(
     title: String,
@@ -446,35 +506,19 @@ fun TabHeader(
     subtitleColor: Color = pal.textDim,
     trailing: (@Composable () -> Unit)? = null,
 ) {
-    val c = pal
     Row(
         modifier.fillMaxWidth().height(Grid.ROW),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Grid.GAP),
     ) {
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 6.dp)
-                .then(if (titleTag != null) Modifier.testTag(titleTag) else Modifier),
-            verticalArrangement = Arrangement.Center,
-        ) {
-            BasicText(
-                text = title,
-                style = Type.profileTitle.copy(color = c.text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                autoSize = TextAutoSize.StepBased(minFontSize = 17.sp, maxFontSize = Type.profileTitle.fontSize, stepSize = 1.sp),
-            )
-            Text(
-                text = subtitle,
-                style = Type.small,
-                color = subtitleColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = if (subtitleTag != null) Modifier.testTag(subtitleTag) else Modifier,
-            )
-        }
+        TabTitleBlock(
+            title = title,
+            subtitle = subtitle,
+            modifier = Modifier.weight(1f).padding(start = 6.dp),
+            titleTag = titleTag,
+            subtitleTag = subtitleTag,
+            subtitleColor = subtitleColor,
+        )
         trailing?.invoke()
     }
 }

@@ -145,7 +145,6 @@
     <string name="status_busy">ZAJĘTY</string>
     <string name="status_tap_to_connect">DOTKNIJ, ABY POŁĄCZYĆ</string>
     <string name="status_no_dac">BRAK DAC-A</string>
-    <string name="status_connected">DAC GOTOWY</string>
     <string name="status_test">TEST</string>
     <string name="status_new_dac">NOWY DAC</string>
     <string name="status_usb_audio">USB AUDIO</string>
