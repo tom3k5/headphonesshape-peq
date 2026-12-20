@@ -1,6 +1,0 @@
-v1.0.0 — Pierwsze wydanie publiczne:
-- 8 850+ modeli AutoEQ, symulacja i zakładka MOJE (ostatnie + aktywne profile)
-- Studio PEQ (5–32 pasm) z Tone Tilt, podglądem Nyquist 48 kHz i równanym A/B
-- Synchronizacja profilu ze słuchawkami i ustawieniami DAC (klasa, filtr, gain, DRE, balans)
-- Obsługa 29 DAC USB-C + eksport Equalizer APO, EasyEffects JSON i Biquad SOS
-- Interfejs PL / EN / ZH, tryb offline-first, zero telemetrii, Apache 2.0

@@ -1,0 +1,5 @@
+v1.0.0 — Initial public release:
+- 8,850+ AutoEQ models, high-precision psychoacoustic PEQ solver (0.09–0.13 dB RMS 20 Hz–10 kHz on measured 8–10 band DAC fits), rig-aware target picker & MY switcher
+- 5–32 band PEQ studio with Tone Tilt, 48 kHz Nyquist preview & ITU-R BS.1770-4 Equal-Loudness A/B
+- Profile sync with DAC playback settings + 31 USB-C DAC profiles (author-verified MOONDROP Position & TRN Black Pearl)
+- APO, EasyEffects JSON & Biquad SOS export; EN/PL/ZH, offline-first, Apache 2.0

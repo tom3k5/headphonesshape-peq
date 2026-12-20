@@ -1,6 +1,0 @@
-v1.0.0 — Initial public release:
-- 8,850+ AutoEQ models, target simulation, and MY quick-switch tab (recent + active profiles)
-- 5–32 band PEQ studio with Tone Tilt, 48 kHz Nyquist preview, and Equal-Loudness A/B
-- Profile sync with DAC headphones & playback settings (amp class, filter, gain, DRE, balance)
-- USB-C DAC/AMP HID support for 29 devices + APO, EasyEffects JSON, and Biquad SOS export
-- EN / PL / ZH UI, offline-first, zero telemetry, Apache 2.0

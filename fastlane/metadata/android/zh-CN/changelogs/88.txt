@@ -1,0 +1,5 @@
+v1.0.0 — 首个公开发布版本：
+- 8,850+ AutoEQ 模型、高精度心理声学 PEQ 求解器（8–10 频段 DAC 实测拟合 20 Hz–10 kHz 达 0.09–0.13 dB RMS）、按测试设备筛选目标与“我的”切换分页
+- 5–32 频段 PEQ 工作站，支持 Tone Tilt、48 kHz 奈奎斯特预览与 ITU-R BS.1770-4 等响 A/B
+- 配置与 DAC 参数联动，支持 31 款 USB-C DAC（含作者实机验证的 MOONDROP Position 与 TRN Black Pearl）
+- 支持 APO、EasyEffects JSON 与 Biquad SOS 导出；中/英/波三语，离线优先，Apache 2.0

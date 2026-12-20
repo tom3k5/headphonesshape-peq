@@ -26,7 +26,7 @@ android {
         //noinspection OldTargetApi
         targetSdk = 36
         // Monotonic code above 79 so updates over v1.9.8-test6 preserve app data during `install -r`.
-        versionCode = 87
+        versionCode = 88
         versionName = "1.0.0"
         buildConfigField("boolean", "SHOW_DONATE_LINKS", "true")
         buildConfigField("boolean", "IS_PLAY_DISTRIBUTION", "false")

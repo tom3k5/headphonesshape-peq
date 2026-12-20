@@ -1,0 +1,5 @@
+v1.0.0 — Pierwsze wydanie publiczne:
+- 8 850+ modeli AutoEQ, precyzyjny solver psychoakustyczny PEQ (0,09–0,13 dB RMS 20 Hz–10 kHz na 8–10-pasmowych DAC-ach), filtracja targetów wg rigu i zakładka MOJE
+- Studio PEQ (5–32 pasm) z Tone Tilt, Nyquist 48 kHz i równanym A/B ITU-R BS.1770-4
+- Synchronizacja ustawień DAC + 31 profili USB-C DAC (zweryfikowane MOONDROP Position i TRN Black Pearl)
+- Eksport APO, EasyEffects JSON i Biquad SOS; PL/EN/ZH, offline-first, Apache 2.0
