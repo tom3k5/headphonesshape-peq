@@ -306,7 +306,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="feedback_url_label">反馈问题或提交建议</string>
     <string name="source_code_label">源代码 · GITHUB</string>
     <string name="privacy_section_title">隐私说明（本地优先 · APACHE-2.0）</string>
-    <string name="privacy_minimal_body">本应用不收集个人数据、统计信息、广告或遥测。\n\n• 配置、耳机配对与偏好设置仅保存在本地设备。\n• USB 权限仅用于已连接的 DAC；仅在您主动下载 AutoEQ 或打开外部链接时访问网络。</string>
+    <string name="privacy_minimal_body">本应用不收集个人数据、统计信息、广告或遥测。\n\n• 配置、耳机配对与偏好设置仅保存在本地设备。\n• USB 权限仅用于已连接的 DAC；仅在您主动下载 OPRA 目录或打开外部链接时访问网络。</string>
     <string name="licences_section_title">开源许可与声明</string>
     <string name="licences_tap_expand">点击展开全文</string>
     <string name="licences_tap_collapse">点击收起</string>
@@ -619,32 +619,28 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="core_reset_no_reply">%1$s：未恢复（无响应）</string>
     <string name="core_reset_reads">%1$s：未恢复（DAC 回读为 %2$s，备份为 %3$s）</string>
     <string name="send_eq_simplified">EQ 已简化</string>
-    <string name="library_autoeq">AUTOEQ 配置</string>
-    <string name="new_autoeq">AUTOEQ 配置</string>
-    <string name="new_autoeq_detail">为头戴式耳机或入耳式耳机下载 EQ</string>
-    <string name="autoeq_title">AUTOEQ 配置</string>
+    <string name="library_autoeq">OPRA 配置</string>
+    <string name="new_autoeq">OPRA 配置</string>
+    <string name="new_autoeq_detail">为头戴式或入耳式耳机载入 OPRA EQ 预设</string>
+    <string name="autoeq_title">模拟 / OPRA</string>
     <plurals name="autoeq_target_line">
         <item quantity="other">DAC：%1$s · %2$d 个频段</item>
     </plurals>
-    <string name="autoeq_curve_target_label">目标曲线</string>
+    <string name="autoeq_curve_target_label">OPRA 配置</string>
     <string name="autoeq_retargeting">正在适配 %1$s…</string>
     <plurals name="autoeq_fit_filters">
         <item quantity="other">%d 个滤波器</item>
     </plurals>
     <string name="autoeq_fit_rms">RMS %.2f dB (20–10k)</string>
     <string name="autoeq_fit_rms_hi">&gt;10k：%.1f dB</string>
-    <string name="autoeq_rig_mismatch_tag">不同测试设备</string>
-    <string name="autoeq_rig_mismatch_note">该目标曲线来自不同测试设备，3 kHz 以上高频可能存在差异。</string>
-    <string name="autoeq_show_other_rigs">显示其他测试设备的目标</string>
-    <string name="autoeq_hide_other_rigs">隐藏其他测试设备的目标</string>
-    <string name="autoeq_refresh">刷新 AutoEQ 目录</string>
+    <string name="autoeq_refresh">刷新 OPRA 目录</string>
     <string name="autoeq_search_label">头戴式或入耳式耳机型号</string>
     <string name="autoeq_search_hint">例如 HD 600、Blessing 3、Chu II</string>
     <string name="autoeq_clear_search">清除搜索</string>
     <string name="autoeq_source_all">全部</string>
-    <string name="autoeq_loading_index">正在下载 AutoEQ 目录…</string>
-    <string name="autoeq_loading_profile">正在下载 ParametricEQ 配置…</string>
-    <string name="autoeq_index_failed">无法加载 AutoEQ 目录：%1$s</string>
+    <string name="autoeq_loading_index">正在加载 OPRA 目录…</string>
+    <string name="autoeq_loading_profile">正在加载 OPRA 预设…</string>
+    <string name="autoeq_index_failed">无法加载 OPRA 目录：%1$s</string>
     <string name="autoeq_profile_failed">无法加载配置：%1$s</string>
     <string name="autoeq_error_generic">网络错误</string>
     <string name="autoeq_no_results">未找到匹配的耳机配置</string>
@@ -654,10 +650,10 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="autoeq_all_models">全部型号</string>
     <string name="autoeq_connected_on_dac">已连接在 DAC 上 · %1$s</string>
     <string name="autoeq_import">添加到配置库</string>
-    <string name="autoeq_credit">配置按需获取自 jaakkopasanen/AutoEq (MIT)；原始曲线在约 6 kHz 以上经 AutoEq 平滑处理</string>
+    <string name="autoeq_credit">OPRA 目录，CC BY-SA 4.0（creativecommons.org/licenses/by-sa/4.0/）。数据库文件经 gzip 压缩。目录页：innovibe.pl/opra/。Original 是反向校正（−EQ），不是实测频响。</string>
     <string name="dac_headphones">耳机</string>
     <string name="dac_headphones_default_short">默认</string>
-    <string name="dac_headphones_default_detail">默认：%1$s（从 AutoEQ 选择耳机）</string>
+    <string name="dac_headphones_default_detail">默认：%1$s（从 OPRA 选择耳机）</string>
     <string name="headphones_picker_title">已连接的耳机</string>
     <string name="headphones_picker_clear">恢复默认（%1$s）</string>
     <string name="filter_notch">陷波</string>
@@ -678,7 +674,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="graph_curve_original">原始</string>
     <string name="graph_curve_custom">自定义</string>
     <string name="graph_target_picker_desc">选择目标曲线</string>
-    <string name="graph_original_toggle_desc">切换原始频响曲线</string>
+    <string name="graph_original_toggle_desc">切换反向校正（−EQ），不是实测频响</string>
     <string name="graph_custom_mode_desc">自定义频响曲线</string>
     <string name="dac_specs_title">硬件规格与限制</string>
     <plurals name="dac_specs_summary_line">
@@ -710,7 +706,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="autoeq_simulate_fitting">正在 %2$s 上模拟 %1$s…</string>
     <string name="autoeq_simulate_need_source">请先选择“你的耳机”再模拟其他型号</string>
     <string name="autoeq_tab_models">模拟型号</string>
-    <string name="autoeq_tab_targets">目标曲线</string>
+    <string name="autoeq_tab_targets">OPRA 配置</string>
     <string name="autoeq_target_applied">已应用 %1$s</string>
     <string name="core_issue_added_uac2_only">%1$s 仅在 UAC 2.0 下接收来自 HeadphonesShape PEQ 的 EQ</string>
     <string name="core_setting_fps">FPS</string>
@@ -733,14 +729,14 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="core_setting_upsampling">升频</string>
     <string name="core_setting_usb_mode">USB 模式</string>
     <string name="core_setting_virtual_7_1">虚拟 7.1</string>
-    <string name="dac_offline_detail">未连接 DAC — 可离线编辑本地 EQ 与已缓存配置，联网时可获取新 AutoEQ 模型，连接 DAC 后再发送。</string>
+    <string name="dac_offline_detail">未连接 DAC — 可离线编辑本地 EQ 与已缓存配置，联网时可刷新 OPRA 目录，连接 DAC 后再发送。</string>
     <string name="dac_offline_header">硬件与耳机</string>
     <string name="dac_offline_title">未连接 USB DAC</string>
     <string name="edit_save_biquad">BIQUAD SOS</string>
     <string name="edit_save_easyeffects">EASYEFFECTS .JSON</string>
     <string name="hold_no_eq">设置 EQ / 目标</string>
     <string name="library_new_profile">新建配置</string>
-    <string name="onboarding_body">1. 在 DAC 标签页选择耳机（首次下载 AutoEQ 需要联网，之后会本地缓存）。\n2. 打开 EQ 选择目标曲线、模拟其他型号或离线手动调音。\n3. 微调参数、长按发送到 DAC，并将配置保存到配置库。</string>
+    <string name="onboarding_body">1. 在 DAC 标签页选择耳机（OPRA 目录已内置，也可联网刷新）。\n2. 打开 EQ 切换 OPRA 配置、模拟其他型号或离线手动调音。\n3. 微调参数、长按发送到 DAC，并将配置保存到配置库。</string>
     <string name="onboarding_dac_connected">已连接 DAC：%1$s</string>
     <string name="onboarding_dac_none">暂未检测到 USB DAC — 未连接 DAC 时也可离线编辑本地 EQ。</string>
     <string name="onboarding_dac_permission">检测到 USB DAC — 请授予 USB 访问权限以读取设备设置。</string>
@@ -802,7 +798,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="autoeq_my_recent">最近使用</string>
     <string name="autoeq_my_profile">配置：%1$s</string>
     <string name="autoeq_my_empty">暂无最近使用的耳机或已启用配置</string>
-    <string name="autoeq_search_in_all">在全部 AutoEQ 型号中搜索</string>
+    <string name="autoeq_search_in_all">在全部 OPRA 型号中搜索</string>
     <string name="save_changes_title">保存配置更改</string>
     <string name="save_changes_summary">已更改：%1$s</string>
     <string name="save_changes_part_eq">EQ</string>
@@ -816,7 +812,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <!-- Google Play Pro Lifetime upgrade & billing -->
     <string name="pro_sheet_title">PRO 终身版</string>
     <string name="pro_sheet_owned_title">PRO 终身版 · 已激活</string>
-    <string name="pro_sheet_subtitle">完整的 DSP 引擎、DAC 控制和 AutoEQ 免费可用。一次购买即可永久解锁完整配置库与多格式导出。</string>
+    <string name="pro_sheet_subtitle">完整的 DSP 引擎、DAC 控制和 OPRA 目录免费可用。一次购买即可永久解锁完整配置库与多格式导出。</string>
     <string name="pro_sheet_owned_body">感谢支持！此 Google Play 账号已解锁全部 Pro 终身版功能。</string>
     <string name="pro_benefit_profiles">无限保存 EQ 配置、复制与配置库管理</string>
     <string name="pro_benefit_headphones">在“我的”快捷切换中保存无限耳机型号</string>
@@ -838,4 +834,13 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="pro_msg_nothing_to_restore">此 Google Play 账号下未找到 Pro 终身版购买记录</string>
     <string name="pro_msg_unavailable">Google Play 结算服务当前不可用</string>
     <string name="pro_msg_failed">无法完成购买，请重试。</string>
+
+    <string name="opra_logo_desc">OPRA 标志</string>
+    <string name="opra_catalog_blurb">Open Parametric Response Archive。每一行显示预设作者。许可 CC BY-SA 4.0。</string>
+    <string name="opra_warn_target_family">A 与 B 使用不同的目标曲线族，未应用目标差异。</string>
+    <string name="opra_warn_subtype">A 与 B 的佩戴形式不同。</string>
+    <string name="opra_warn_few_bands">该预设少于 7 个频段。</string>
+    <string name="opra_export_attribution">此导出包含 OPRA 频段。署名：OPRA，CC BY-SA 4.0，innovibe.pl/opra/。</string>
+    <string name="graph_curve_original_inverted">原始（−EQ）</string>
+
 </resources>

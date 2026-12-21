@@ -1,5 +1,6 @@
 package io.github.tom3k5.headphonesshapepeq.ui.sheets
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -46,7 +47,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
@@ -65,6 +68,7 @@ import io.github.tom3k5.headphonesshapepeq.billing.FeatureGate
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqTargets
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
+import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
@@ -101,11 +105,24 @@ private val SOURCES = listOf(
     FILTER_MY to "MY",
     null to "ALL",
     "oratory1990" to "oratory1990",
-    "crinacle" to "crinacle",
-    "Super Review" to "Super Review",
-    "HypetheSonics" to "HypetheSonics",
-    "Rtings" to "Rtings",
+    "AutoEQ" to "AutoEQ",
+    "Rtings/AutoEQ" to "Rtings/AutoEQ",
 )
+
+private fun fitOpraEq(
+    eq: ImportedEq,
+    target: io.github.tom3k5.headphonesshapepeq.core.DeviceTarget,
+    catalogHeadroom: Boolean,
+): Pair<ImportedEq, UiText?> {
+    val applied = OpraCatalog.fitForDevice(eq, target, catalogHeadroom)
+    if (applied.refused) {
+        return ImportedEq(emptyList(), eq.preampDb) to UiText.plain(applied.issues.joinToString("; "))
+    }
+    val report = if (applied.simplifiedFrom != null && applied.simplifiedTo != null) {
+        UiText.plain("${applied.simplifiedFrom} → ${applied.simplifiedTo}")
+    } else null
+    return applied.eq to report
+}
 
 internal data class MyHeadphoneItem(
     val entry: AutoEqCatalog.Entry,
@@ -228,6 +245,7 @@ fun HeadphonePickerSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(Grid.GAP),
         ) {
+            OpraAttributionHeader()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SheetTitle(stringResource(R.string.headphones_picker_title))
@@ -300,11 +318,10 @@ fun AutoEqSheet(
 
     var selected by remember { mutableStateOf<AutoEqCatalog.Entry?>(null) }
     var tuneTab by remember(forTune) { mutableIntStateOf(0) } // 0 = Simulate / Browse models, 1 = Target curves
-    val index = rememberAutoEqIndexState(skipLoad = selected != null || (forTune && tuneTab == 1))
+    val index = rememberAutoEqIndexState(skipLoad = selected != null)
     var selectedTarget by remember(initialTargetId) {
         mutableStateOf(AutoEqTargets.findById(initialTargetId))
     }
-    var showOtherRigs by remember { mutableStateOf(false) }
     var rawText by remember(selected) { mutableStateOf<String?>(null) }
     var baselineEq by remember(selected) { mutableStateOf<ImportedEq?>(null) }
 
@@ -351,8 +368,14 @@ fun AutoEqSheet(
             res.onSuccess { sim ->
                 fitRmsDb = sim.rmsErrorDb
                 fitRmsHiDb = sim.rmsAbove10kDb
-                fitted = withContext(Dispatchers.Default) { Importer.fit(sim.eq, model.importTarget) }
-                profileLoading = false
+                val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(sim.eq, model.importTarget, catalogHeadroom = false) }
+                if (fittedNow.first.bands.isEmpty()) {
+                    profileLoading = false
+                    profileError = resources.getString(R.string.autoeq_profile_failed, "DeviceFit")
+                } else {
+                    fitted = fittedNow
+                    profileLoading = false
+                }
             }.onFailure {
                 profileLoading = false
                 profileError = it.message ?: resources.getString(R.string.autoeq_error_generic)
@@ -394,7 +417,12 @@ fun AutoEqSheet(
         fitRmsDb = null
         fitRmsHiDb = null
         if (selectedTarget.isDefault) {
-            fitted = withContext(Dispatchers.Default) { Importer.fit(base, target) }
+            val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(base, target, catalogHeadroom = true) }
+            if (fittedNow.first.bands.isEmpty()) {
+                profileError = resources.getString(R.string.import_error_no_filters)
+            } else {
+                fitted = fittedNow
+            }
             profileLoading = false
         } else {
             val res = AutoEqRepository.retargetProfile(
@@ -407,7 +435,12 @@ fun AutoEqSheet(
             res.onSuccess { retargeted ->
                 fitRmsDb = retargeted.rmsErrorDb
                 fitRmsHiDb = retargeted.rmsAbove10kDb
-                fitted = withContext(Dispatchers.Default) { Importer.fit(retargeted.eq, target) }
+                val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(retargeted.eq, target, catalogHeadroom = true) }
+                if (fittedNow.first.bands.isEmpty()) {
+                    profileError = resources.getString(R.string.import_error_no_filters)
+                } else {
+                    fitted = fittedNow
+                }
                 profileLoading = false
             }.onFailure {
                 profileLoading = false
@@ -428,6 +461,7 @@ fun AutoEqSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(Grid.GAP),
         ) {
+            OpraAttributionHeader()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SheetTitle(stringResource(if (forTune) R.string.autoeq_title else R.string.library_autoeq))
@@ -481,10 +515,8 @@ fun AutoEqSheet(
                     }
                 }
                 if (forTune && tuneTab == 1) {
-                    val keepMismatch = initialEntry != null && !AutoEqTargets.isRigCompatible(selectedTarget, initialEntry)
-                    val otherRigsVisible = otherRigTargetsVisible(showOtherRigs, keepMismatch)
-                    val targetChoices = remember(initialEntry, otherRigsVisible) {
-                        AutoEqTargets.availableTargets(initialEntry, includeOtherRigs = otherRigsVisible)
+                    val targetChoices = remember(initialEntry, index.entries) {
+                        AutoEqRepository.siblingTargets(initialEntry)
                     }
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp).testTag("autoeq_target_list"),
@@ -515,31 +547,11 @@ fun AutoEqSheet(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(spec.shortLabel, style = Type.rowName, color = if (active) c.accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                                    val rigMatch = AutoEqTargets.isRigCompatible(spec, initialEntry)
-                                    val detailText = if (rigMatch) spec.label else "${spec.label} · ${stringResource(R.string.autoeq_rig_mismatch_tag)}"
-                                    Text(detailText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(spec.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
-                    Text(
-                        stringResource(if (otherRigsVisible) R.string.autoeq_hide_other_rigs else R.string.autoeq_show_other_rigs),
-                        style = Type.small,
-                        color = c.accent,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button) {
-                                haptics.tap()
-                                if (otherRigsVisible) {
-                                    showOtherRigs = false
-                                    if (keepMismatch) selectedTarget = AutoEqTargets.DEFAULT
-                                } else {
-                                    showOtherRigs = true
-                                }
-                            }
-                            .padding(vertical = 12.dp)
-                            .testTag("autoeq_other_rigs_list"),
-                    )
                 } else {
                     if (initialEntry != null && !forTune) {
                         Column(
@@ -550,7 +562,7 @@ fun AutoEqSheet(
                                 .clickable(role = Role.Button) {
                                     haptics.tap()
                                     keyboard?.hide()
-                                    selectedTarget = AutoEqTargets.availableTargets(initialEntry, includeOtherRigs = true)
+                                    selectedTarget = AutoEqRepository.siblingTargets(initialEntry)
                                         .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                                     selected = initialEntry
                                 }
@@ -580,7 +592,7 @@ fun AutoEqSheet(
                             selectedTarget = if (forTune && tuneTab == 0) {
                                 AutoEqTargets.DEFAULT
                             } else {
-                                AutoEqTargets.availableTargets(entry, includeOtherRigs = true)
+                                AutoEqRepository.siblingTargets(entry)
                                     .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                             }
                             selected = entry
@@ -591,10 +603,8 @@ fun AutoEqSheet(
                     )
                 }
             } else {
-                val keepMismatch = !AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)
-                val otherRigsVisible = otherRigTargetsVisible(showOtherRigs, keepMismatch)
-                val compatible = remember(currentEntry, otherRigsVisible) {
-                    AutoEqTargets.availableTargets(currentEntry, includeOtherRigs = otherRigsVisible)
+                val compatible = remember(currentEntry, index.entries) {
+                    AutoEqRepository.siblingTargets(currentEntry)
                 }
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -609,7 +619,9 @@ fun AutoEqSheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(currentEntry.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface)
+                        Text(currentEntry.source, style = Type.rowName, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(currentEntry.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OpraPairWarnings(initialEntry?.takeIf { simulatingOther }, currentEntry)
 
                         val pairSource = initialEntry?.takeIf { simulatingOther }
                         if (pairSource != null) {
@@ -652,27 +664,6 @@ fun AutoEqSheet(
                                 }
                             }
                             Text(selectedTarget.label, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (!AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)) {
-                                Text(stringResource(R.string.autoeq_rig_mismatch_note), style = Type.small, color = c.accent)
-                            }
-                            Text(
-                                stringResource(if (otherRigsVisible) R.string.autoeq_hide_other_rigs else R.string.autoeq_show_other_rigs),
-                                style = Type.small,
-                                color = c.accent,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) {
-                                        haptics.tap()
-                                        if (otherRigsVisible) {
-                                            showOtherRigs = false
-                                            if (keepMismatch) selectedTarget = AutoEqTargets.DEFAULT
-                                        } else {
-                                            showOtherRigs = true
-                                        }
-                                    }
-                                    .padding(vertical = 12.dp)
-                                    .testTag("autoeq_other_rigs"),
-                            )
                         }
 
                         when {
@@ -814,6 +805,41 @@ fun AutoEqSheet(
 }
 
 @Composable
+private fun OpraAttributionHeader() {
+    val c = pal
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Image(
+            painter = painterResource(R.drawable.opra_logo),
+            contentDescription = stringResource(R.string.opra_logo_desc),
+            modifier = Modifier.height(36.dp),
+            contentScale = ContentScale.Fit,
+        )
+        Text(stringResource(R.string.opra_catalog_blurb), style = Type.small, color = c.textDim)
+    }
+}
+
+@Composable
+private fun OpraPairWarnings(source: AutoEqCatalog.Entry?, target: AutoEqCatalog.Entry) {
+    val catalog = io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog() ?: return
+    val targetPreset = OpraCatalog.lookup(catalog, target.relativeDir, target.name, target.source, target.rig) ?: return
+    val c = pal
+    if (targetPreset.eq.bands.size < 7) {
+        Text(stringResource(R.string.opra_warn_few_bands), style = Type.small, color = c.accent)
+    }
+    if (source == null) return
+    val sourcePreset = OpraCatalog.lookup(catalog, source.relativeDir, source.name, source.source, source.rig) ?: return
+    for (warning in OpraCatalog.mismatchWarnings(sourcePreset, targetPreset)) {
+        val text = when (warning.code) {
+            "TARGET_FAMILY" -> stringResource(R.string.opra_warn_target_family)
+            "SUBTYPE" -> stringResource(R.string.opra_warn_subtype)
+            "FEWER_THAN_7" -> stringResource(R.string.opra_warn_few_bands)
+            else -> warning.message
+        }
+        Text(text, style = Type.small, color = c.accent)
+    }
+}
+
+@Composable
 internal fun HeadphoneBrowser(
     entries: List<AutoEqCatalog.Entry>,
     loading: Boolean,
@@ -932,6 +958,7 @@ internal fun HeadphoneBrowser(
                     .testTag(when (key) {
                         FILTER_MY -> "autoeq_chip_my"
                         null -> "autoeq_chip_all"
+                        "Rtings/AutoEQ" -> "autoeq_chip_Rtings"
                         else -> "autoeq_chip_$key"
                     }),
                 contentAlignment = Alignment.Center,

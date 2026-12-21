@@ -66,6 +66,9 @@ data class ProfileHeadphone(
             rig = entry.rig,
             formFactor = entry.formFactor,
             relativeDir = entry.relativeDir,
+            opraEqId = entry.relativeDir.takeIf { "::" in it },
+            opraProductId = entry.relativeDir.substringBefore("::").replaceFirst(":", "::").takeIf { "::" in entry.relativeDir },
+            details = entry.rig,
         )
     }
 }

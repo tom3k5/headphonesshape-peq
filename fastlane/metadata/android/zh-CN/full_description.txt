@@ -2,16 +2,16 @@ HeadphonesShape PEQ 将您的 Android 手机变成独立的耳机声学工作站
 
 主要功能：
 - 5–32 频段参量均衡器 (PEQ) 工作站：支持在对数频响图上锁定 XY/Hz/dB 轴拖拽频段，精确调整频率、Q 值和增益，内置前级增益防削波保护及 48 kHz 与 384 kHz 奈奎斯特频响对比预览。
-- 8,850+ AutoEQ 耳机模型、高精度心理声学求解器与目标仿真：在“我的”分页快速切换耳机，使用带声学约束的 Levenberg-Marquardt PEQ 求解器重新拟合目标曲线或仿真其他耳机音色——在实测 8–10 频段 DAC 拟合中 20 Hz–10 kHz 误差低至 0.09–0.13 dB RMS，同时严格执行声学边界（LS/HS 搁架限制在 40–300 Hz / 5–12 kHz，无 10 kHz 以上 PEAK 尖刺，内置带宽感知反向对滤波正则化、18 dB/oct 窄谷保护、默认按测试设备筛选兼容目标并可手动展开其他设备目标、防削波余量保护以及实时 20 Hz–10 kHz RMS 与 >10 kHz 残差报告）。
+- 6,200+ OPRA 耳机型号与 12,500+ 参量 EQ 预设（CC BY-SA 4.0）：浏览 OPRA，在“我的”分页切换型号，用 PEQ 响应（96 kHz 下的 EQ_A − EQ_B）模拟另一副耳机，并切换同一副耳机的 OPRA 配置。仿真拟合仍遵守原有求解器边界（LS/HS 搁架 40–300 Hz / 5–12 kHz，有 HS 时 Peak ≤ 9 kHz，防削波余量，以及 20 Hz–10 kHz RMS 与 >10 kHz 残差报告）。目录预设在写入前经过 DeviceFit。
 - Sound Studio 快捷微调：支持 Tone Tilt（低频、人声、空气感）三段音色微调、强度混合滑块以及基于 ITU-R BS.1770-4 K 加权的硬件等响 A/B 即时对比（TRN Black Pearl 支持 0.1 dB 级纯 RAM 旁路）。
 - USB-C DAC/耳放硬件控制（30 款启用配置）：作者已在 MOONDROP Position（支持 EQ 与 A/B 槽位写入，Global/Mic Gain 仅读取）和 TRN Black Pearl（含 LP/HP 滤波、纯 RAM A/B 及完整硬件设置）上完成实机测试与验证。其余 27 款来自上游 Contour 设备库并经社区/上游验证的型号（包括 CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R / JA11 / JIEZI / Air Link、SnowSky RETRO NANO USB / Melody / Tiny A、TANCHJIM SPACE II、Fosi Audio DS3、JCally JM12、Kiwi Ears AD1 / AD1 Pro / Allegro Mini、MOONDROP Dawn Pro 2 / FreeDSP Mini / DUSK-SP / Echo-A / CHU II DSP、LETSHUOER LC01、EPZ TP65、Truthear KEYX、NiceHCK Octave、Hi-MAX、AFUL EMBER-01）支持读写并受硬件模式限制（如 JA11、JIEZI 与 DS3 在 UAC 1.0 下仅读取，EPZ TP65 前级增益仅读取，Dawn Pro 2 的 Global Gain 仅读取，RETRO NANO 仅支持有线 USB，尚未经作者本人实机测试）；JCALLY PJ3（测试版）在正式版中仅支持读取。内置硬件能力与限制卡片及回读校验。
 - 配置与 DAC 联动同步：选择配置即可自动切换已连接耳机并恢复保存的 DAC 播放设置（输出模式、数字滤波、增益、DRE、声道平衡）；在 DAC 页面修改后可将更改覆盖原配置或另存为新配置。
-- 多格式导出与离线优先：支持导出 Equalizer APO (.txt)、PipeWire / EasyEffects (.json) 和归一化 RBJ 二阶滤波系数 (SOS)；本地 EQ 编辑、内置预设、已缓存的 AutoEQ 模型、“我的”耳机列表及 USB 调音均可离线使用，首次浏览远程 AutoEQ 目录或下载新模型/目标曲线时需联网（下载后自动本地缓存）。
+- 多格式导出与离线优先：支持导出 Equalizer APO (.txt)、PipeWire / EasyEffects (.json) 和归一化 RBJ 二阶滤波系数 (SOS)；本地 EQ 编辑、内置预设、内置 OPRA 目录、“我的”耳机列表及 USB 调音均可离线使用，刷新 OPRA 目录时需联网（之后本地缓存）。
 - 支持英语、波兰语和简体中文界面。
 
 隐私与开源：
 - 零遥测、零广告、零分析统计 SDK。
-- 仅在您按需获取或刷新 AutoEQ 耳机数据时发起网络请求（Google Play 版本还会连接 Google Play Billing 以处理或恢复 Pro 终身版购买；FOSS 开源构建不含任何结算库）。
+- 仅在您按需刷新 OPRA 目录时发起网络请求（Google Play 版本还会连接 Google Play Billing 以处理或恢复 Pro 终身版购买；FOSS 开源构建不含任何结算库）。
 - 基于 Apache 2.0 协议开源。
 
 项目主页：https://innovibe.pl/en/headphonesshape-peq/

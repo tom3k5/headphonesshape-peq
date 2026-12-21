@@ -9,7 +9,7 @@
 
     <!-- Haptics composes vibration primitives through Vibrator; without this every tick throws SecurityException. -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- On-demand download of headphone AutoEQ index and ParametricEQ profiles from github.com/jaakkopasanen/AutoEq. -->
+    <!-- On-demand refresh of the OPRA catalogue (innovibe.pl/opra/, with the official OPRA host as fallback). -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

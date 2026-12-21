@@ -15,5 +15,9 @@ Copyright 2024 Jerome O'Flaherty, licensed under the 0BSD licence
 The app contains libraries from Android Jetpack (AndroidX) and Kotlin, licensed under the Apache License,
 Version 2.0. The full list is in THIRD_PARTY_NOTICES.md.
 
+This OPRA development build includes the OPRA catalogue and logo. OPRA data is licensed under
+CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). The bundled database file is
+gzip-compressed. Catalog: https://innovibe.pl/opra/.
+
 CrinEar, Protocol Micro, WalkPlay, Moondrop and all other product names are trademarks of their owners.
 HeadphonesShape PEQ is unofficial and not affiliated with or endorsed by any of them.

@@ -66,6 +66,14 @@ object OpraCatalog {
         val source: String get() = author
         val haystackLower: String =
             "$vendorName $productName $author $details $productId $id".lowercase()
+
+        fun toEntry(): AutoEqCatalog.Entry = AutoEqCatalog.Entry(
+            name = name,
+            source = author,
+            rig = details.ifBlank { null },
+            formFactor = formFactor,
+            relativeDir = id,
+        )
     }
 
     data class Catalog(
@@ -173,6 +181,71 @@ object OpraCatalog {
      * A positive sum is clipping; [CatalogApply.appliedPreampDb] then drops to cover the peak.
      * Simulation fits do not copy this value; they recompute preamp from the fitted bands.
      */
+    const val TARGET_PREFIX = "opra:"
+    const val LICENSE_URI = "https://creativecommons.org/licenses/by-sa/4.0/"
+    const val CATALOG_PAGE = "https://innovibe.pl/opra/"
+
+    fun targetId(eqId: String): String = TARGET_PREFIX + eqId
+
+    fun eqIdFromTarget(targetId: String?): String? =
+        targetId?.takeIf { it.startsWith(TARGET_PREFIX) }?.removePrefix(TARGET_PREFIX)?.takeIf { it.isNotBlank() }
+
+    fun attributionLines(preset: Preset? = null): List<String> = buildList {
+        add("# OPRA (Open Parametric Response Archive), CC BY-SA 4.0")
+        add("# License: $LICENSE_URI")
+        add("# Database file was gzip-compressed for distribution.")
+        add("# Catalog: $CATALOG_PAGE")
+        if (preset != null) {
+            add("# Preset: ${preset.id}")
+            add("# Author: ${preset.author}")
+            if (preset.details.isNotBlank()) add("# Details: ${preset.details}")
+        }
+    }
+
+    fun apoText(preset: Preset): String {
+        return buildString {
+            attributionLines(preset).forEach { append(it).append('\n') }
+            append(ApoText.format(preset.eq.bands, preset.eq.preampDb ?: 0.0))
+        }
+    }
+
+    data class DeviceApply(
+        val eq: ImportedEq,
+        val issues: List<String>,
+        val simplifiedFrom: Int? = null,
+        val simplifiedTo: Int? = null,
+    ) {
+        val refused: Boolean get() = issues.isNotEmpty()
+    }
+
+    /**
+     * Catalog apply: keep `gain_db`, drop preamp until headroom is non-negative in [target] shelf form,
+     * then [DeviceFit]. Simulation fits pass [catalogHeadroom] = false so preamp stays the fitted value.
+     */
+    fun fitForDevice(eq: ImportedEq, target: DeviceTarget, catalogHeadroom: Boolean): DeviceApply {
+        val ready = if (catalogHeadroom) applyCatalogPreset(eq, target.shelfForm).eq else eq
+        val profile = Profile(
+            id = "opra",
+            name = "opra",
+            bands = ready.bands,
+            preampDb = ready.preampDb,
+            createdAt = 0L,
+            updatedAt = 0L,
+        )
+        return when (val out = DeviceFit.forSend(target, profile)) {
+            is DeviceFit.Out.AsIs, is DeviceFit.Out.EnabledOnly ->
+                DeviceApply(ImportedEq(out.profile.bands, out.profile.preampDb ?: ready.preampDb), emptyList())
+            is DeviceFit.Out.Simplified ->
+                DeviceApply(
+                    ImportedEq(out.profile.bands, ready.preampDb),
+                    emptyList(),
+                    out.from,
+                    out.to,
+                )
+            is DeviceFit.Out.Refused -> DeviceApply(ready, out.issues)
+        }
+    }
+
     fun applyCatalogPreset(eq: ImportedEq, form: ShelfForm, stepDb: Double = 0.1): CatalogApply {
         val catalogGain = eq.preampDb ?: 0.0
         val maxResponse = Preamp.maxResponseDb(eq.bands, form)

@@ -38,10 +38,22 @@ object EqExport {
         }
     }
 
-    fun fileText(profile: Profile, target: DeviceTarget, format: ExportFormat, fs: Double = 48_000.0): String = when (format) {
-        ExportFormat.APO_TXT -> ApoText.fileText(profile, target)
+    fun fileText(
+        profile: Profile,
+        target: DeviceTarget,
+        format: ExportFormat,
+        fs: Double = 48_000.0,
+        attribution: List<String> = emptyList(),
+    ): String = when (format) {
+        ExportFormat.APO_TXT -> withAttribution(ApoText.fileText(profile, target), attribution)
         ExportFormat.EASYEFFECTS_JSON -> easyEffectsJson(profile, target)
-        ExportFormat.BIQUAD_SOS -> biquadSosText(profile, target, fs)
+        ExportFormat.BIQUAD_SOS -> withAttribution(biquadSosText(profile, target, fs), attribution)
+    }
+
+    private fun withAttribution(text: String, attribution: List<String>): String {
+        if (attribution.isEmpty()) return text
+        val header = attribution.joinToString(separator = "\n", postfix = "\n")
+        return header + text
     }
 
     /** Formats a PipeWire / EasyEffects v7+ output preset containing a single IIR `equalizer#0` block. */

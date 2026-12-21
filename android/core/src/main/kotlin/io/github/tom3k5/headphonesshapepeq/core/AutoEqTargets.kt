@@ -116,7 +116,14 @@ object AutoEqTargets {
         FLAT,
     )
 
-    fun findById(id: String?): TargetSpec = ALL_TARGETS.firstOrNull { it.id == id } ?: DEFAULT
+    fun findById(id: String?): TargetSpec {
+        val opraEqId = OpraCatalog.eqIdFromTarget(id)
+        if (opraEqId != null) {
+            val short = opraEqId.substringAfterLast("::").replace('_', ' ').take(18).ifBlank { opraEqId }
+            return TargetSpec(id!!, opraEqId, short, csvFile = opraEqId)
+        }
+        return ALL_TARGETS.firstOrNull { it.id == id } ?: DEFAULT
+    }
 
     /**
      * Best-effort lookup of a non-default [TargetSpec] from a legacy profile's `subtitle` / `name`

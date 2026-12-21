@@ -18,3 +18,5 @@ research/protocol/step1.json -text
 research/protocol/timing.log -text
 # squig.link exports are CRLF: test files kept byte-exact.
 android/core/src/test/resources/txt/*.txt -text
+android/app/src/main/assets/opra/*.gz binary
+android/app/src/main/res/drawable-nodpi/*.png binary

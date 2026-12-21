@@ -97,6 +97,8 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.tom3k5.headphonesshapepeq.core.ExportFormat
+import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
+import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
 import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
@@ -1032,18 +1034,23 @@ fun HeadphonesShapeApp(
                     val targetDevice = model.importTarget
                     val suggestedName = suggestedProfileName(entry, nextSim, nextTarget.id, targetDevice.caps.name)
                     headphoneRecalcJob = scope.launch {
+                        fun deviceFit(eq: ImportedEq, catalogHeadroom: Boolean): ImportedEq {
+                            val applied = OpraCatalog.fitForDevice(eq, targetDevice, catalogHeadroom)
+                            if (applied.refused) throw IllegalStateException(applied.issues.joinToString("; "))
+                            return applied.eq
+                        }
                         val fittedEq = if (nextSim != null) {
                             AutoEqRepository.simulateHeadphoneModel(appContext, entry, nextSim, targetDevice)
-                                .map { res -> withContext(Dispatchers.Default) { Importer.fit(res.eq, targetDevice).first } }
+                                .map { res -> withContext(Dispatchers.Default) { deviceFit(res.eq, catalogHeadroom = false) } }
                         } else {
                             AutoEqRepository.fetchProfile(appContext, entry).mapCatching { txt ->
                                 val base = withContext(Dispatchers.Default) { Importer.parse(txt) }
-                                    ?: throw IllegalStateException("Could not parse AutoEQ profile")
+                                    ?: throw IllegalStateException("Could not parse OPRA profile")
                                 if (nextTarget.isDefault) {
-                                    withContext(Dispatchers.Default) { Importer.fit(base, targetDevice).first }
+                                    withContext(Dispatchers.Default) { deviceFit(base, catalogHeadroom = true) }
                                 } else {
                                     val retargeted = AutoEqRepository.retargetProfile(appContext, entry, base, nextTarget, targetDevice).getOrThrow()
-                                    withContext(Dispatchers.Default) { Importer.fit(retargeted.eq, targetDevice).first }
+                                    withContext(Dispatchers.Default) { deviceFit(retargeted.eq, catalogHeadroom = true) }
                                 }
                             }
                         }
