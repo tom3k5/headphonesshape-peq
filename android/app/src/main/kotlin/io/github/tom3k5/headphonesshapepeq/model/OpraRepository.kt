@@ -21,8 +21,9 @@ import java.util.zip.GZIPInputStream
 /**
  * Downloads and caches the OPRA JSONL catalog from the innovibe.pl gzip mirror.
  *
- * Play and FOSS builds both refresh exclusively from [MIRROR_GZ_URL] using ETag/If-None-Match
- * with a 7-day disk cache TTL. The snapshot bundled in assets serves as the offline fallback
+ * Play and FOSS builds both refresh exclusively from [MIRROR_GZ_URL] using conditional
+ * `ETag`/`If-None-Match` and `Last-Modified`/`If-Modified-Since` revalidation with a 7-day
+ * disk cache TTL. The snapshot bundled in assets serves as the offline fallback
  * without duplicating the 12 MB JSONL on disk. Runtime never fetches jaakkopasanen/AutoEq or
  * the non-commercial opra.roonlabs.net host.
  */
@@ -124,6 +125,7 @@ object OpraRepository {
     private fun cacheDir(context: Context): File = File(context.cacheDir, "opra").apply { mkdirs() }
     private fun jsonlFile(context: Context): File = File(cacheDir(context), "database_v1.jsonl")
     private fun etagFile(context: Context): File = File(cacheDir(context), "etag.txt")
+    private fun lastModifiedFile(context: Context): File = File(cacheDir(context), "last_modified.txt")
     private fun sourceFile(context: Context): File = File(cacheDir(context), "source.txt")
 
     private fun readDisk(context: Context, requireFresh: Boolean): Loaded? {
@@ -158,10 +160,14 @@ object OpraRepository {
     }
 
     private fun refreshFromNetwork(context: Context): Loaded {
-        val etag = etagFile(context).takeIf { it.isFile }?.readText()?.trim()?.ifBlank { null }
-        val payload = downloadGzipMirror(MIRROR_GZ_URL, etag)
+        val hasCachedJsonl = jsonlFile(context).let { it.isFile && it.length() >= 32L }
+        val etag = if (hasCachedJsonl) etagFile(context).takeIf { it.isFile }?.readText()?.trim()?.ifBlank { null } else null
+        val lastModified = if (hasCachedJsonl) lastModifiedFile(context).takeIf { it.isFile }?.readText()?.trim()?.ifBlank { null } else null
+        val payload = downloadGzipMirror(MIRROR_GZ_URL, etag = etag, lastModified = lastModified)
         if (payload.notModified) {
             jsonlFile(context).takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
+            payload.etag?.let { writeAtomic(etagFile(context), it) }
+            payload.lastModified?.let { writeAtomic(lastModifiedFile(context), it) }
             return readDisk(context, requireFresh = false) ?: throw IOException("OPRA catalog not modified and cache is empty")
         }
         val jsonl = payload.text ?: throw IOException("OPRA catalog download was empty")
@@ -169,13 +175,24 @@ object OpraRepository {
         if (catalog.presets.isEmpty()) throw IOException("OPRA catalog contained no presets")
         writeAtomic(jsonlFile(context), jsonl)
         payload.etag?.let { writeAtomic(etagFile(context), it) }
+        payload.lastModified?.let { writeAtomic(lastModifiedFile(context), it) }
         writeAtomic(sourceFile(context), payload.url)
         return Loaded(catalog, catalog.presets.map { it.toEntry() }, fromCache = false)
     }
 
-    private data class Download(val url: String, val text: String?, val etag: String?, val notModified: Boolean)
+    internal data class Download(
+        val url: String,
+        val text: String?,
+        val etag: String?,
+        val lastModified: String?,
+        val notModified: Boolean,
+    )
 
-    private fun downloadGzipMirror(urlString: String, etag: String?): Download {
+    internal fun downloadGzipMirror(
+        urlString: String,
+        etag: String? = null,
+        lastModified: String? = null,
+    ): Download {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -183,17 +200,32 @@ object OpraRepository {
             setRequestProperty("User-Agent", "HeadphonesShapePEQ/${BuildConfig.VERSION_NAME}")
             setRequestProperty("Accept-Encoding", "identity")
             if (!etag.isNullOrBlank()) setRequestProperty("If-None-Match", etag)
+            if (!lastModified.isNullOrBlank()) setRequestProperty("If-Modified-Since", lastModified)
         }
         try {
             val code = conn.responseCode
+            val responseEtag = conn.getHeaderField("ETag")?.trim()?.ifBlank { null }
+            val responseLastModified = conn.getHeaderField("Last-Modified")?.trim()?.ifBlank { null }
             if (code == HttpURLConnection.HTTP_NOT_MODIFIED) {
-                return Download(urlString, null, etag, notModified = true)
+                return Download(
+                    url = urlString,
+                    text = null,
+                    etag = responseEtag ?: etag,
+                    lastModified = responseLastModified ?: lastModified,
+                    notModified = true,
+                )
             }
             if (code !in 200..299) throw IOException("HTTP $code for $urlString")
             val text = conn.inputStream.use { input ->
                 decodeGzipLimited(input, MAX_GZ_BYTES, MAX_JSONL_BYTES)
             }
-            return Download(urlString, text, conn.getHeaderField("ETag"), notModified = false)
+            return Download(
+                url = urlString,
+                text = text,
+                etag = responseEtag,
+                lastModified = responseLastModified,
+                notModified = false,
+            )
         } finally {
             conn.disconnect()
         }
