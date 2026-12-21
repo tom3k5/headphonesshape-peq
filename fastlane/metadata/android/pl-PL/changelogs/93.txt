@@ -1,0 +1,3 @@
+v1.0.0 (93) — Wersja do testów wewnętrznych.
+- Zaktualizowano zależności narzędzi Gradle.
+- Prosimy o sprawdzenie interfejsu, AutoEQ, sterowania DAC USB-C i zakupów Pro Lifetime.

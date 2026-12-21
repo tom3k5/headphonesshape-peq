@@ -1,0 +1,3 @@
+v1.0.0 (93) — Internal test build.
+- Updated Gradle plugin dependencies.
+- Please check the interface, AutoEQ, USB-C DAC controls and Pro Lifetime purchases.

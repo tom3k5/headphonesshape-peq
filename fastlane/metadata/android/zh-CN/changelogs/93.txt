@@ -1,0 +1,3 @@
+v1.0.0 (93) — 内部测试版本。
+- 更新 Gradle 插件依赖。
+- 请检查界面、AutoEQ、USB-C DAC 控制和 Pro Lifetime 购买功能。
