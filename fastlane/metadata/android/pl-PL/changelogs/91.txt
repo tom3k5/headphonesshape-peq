@@ -1,0 +1,2 @@
+v1.0.0 (91) — Ponowna kompilacja do testów wewnętrznych.
+- Zawiera poprawki inicjalizacji Google Play Billing, opisów DAC i komunikatów onboardingu z wersji 90.
