@@ -57,6 +57,10 @@ object OpraRepository {
 
     fun cachedEntries(): List<AutoEqCatalog.Entry> = memory?.entries.orEmpty()
 
+    fun presetId(entry: AutoEqCatalog.Entry): String = memory?.catalog?.let {
+        OpraCatalog.lookup(it, entry.relativeDir, entry.name, entry.source, entry.rig)?.id
+    } ?: entry.relativeDir
+
     suspend fun load(context: Context, forceRefresh: Boolean = false): Result<Loaded> = withContext(Dispatchers.IO) {
         if (!forceRefresh) {
             memory?.let { return@withContext Result.success(it.copy(fromCache = true, status = RefreshStatus.LOADED)) }

@@ -73,6 +73,13 @@ data class ProfileHeadphone(
     }
 }
 
+/** A user-provided target difference on the fit or evaluation grid and its attribution. */
+@Serializable
+data class SimulationTargetDelta(
+    val db: List<Double>,
+    val attribution: String,
+)
+
 /**
  * A named profile in the library. [preampDb] = null means auto (see [Preamp.auto]).
  * Times are epoch milliseconds. [archived] is written only when true, so an active profile's file keeps
@@ -94,6 +101,7 @@ data class Profile(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val targetId: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val simulatedModel: ProfileHeadphone? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val simulationTargetDelta: SimulationTargetDelta? = null,
 ) {
     /** The preamp that goes with this profile: the stored value, or the auto value when none is stored. AUTO draws the shelves in [form], the one the DAC plays ([ShelfForm]). */
     fun effectivePreampDb(form: ShelfForm): Double = preampDb ?: Preamp.auto(bands, form).toDouble()

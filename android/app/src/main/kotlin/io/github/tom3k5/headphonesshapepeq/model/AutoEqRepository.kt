@@ -115,12 +115,17 @@ object AutoEqRepository {
     ): Result<AutoEqTargets.RetargetResult> {
         val source = runCatching { OpraRepository.preset(context, myHeadphone) }.getOrElse { return Result.failure(it) }
         val target = runCatching { OpraRepository.preset(context, targetModel) }.getOrElse { return Result.failure(it) }
+        val delta = SimulationTargetStore.load(context, source.id, target.id)?.db?.toDoubleArray()
         return withContext(Dispatchers.Default) {
             runCatching {
-                val fitted = AutoEqTargets.simulateFromPeq(source.eq, target.eq, targetDevice, targetDeltaDb = null, form = ShelfForm.Q)
+                val fitted = AutoEqTargets.simulateFromPeq(source.eq, target.eq, targetDevice, targetDeltaDb = delta, form = ShelfForm.Q)
                     ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
                 if (scale == 1.0) fitted
-                else fitted.copy(eq = fitted.eq.copy(bands = AutoEqTargets.scaleBands(fitted.eq.bands, scale, targetDevice.caps)))
+                else AutoEqTargets.withRealizedFit(
+                    fitted,
+                    fitted.eq.copy(bands = AutoEqTargets.scaleBands(fitted.eq.bands, scale, targetDevice.caps)),
+                    targetDevice,
+                )
             }
         }
     }
@@ -143,6 +148,7 @@ object AutoEqRepository {
                 maxErrorDb = 0.0,
                 rmsErrorDb = 0.0,
                 rmsAbove10kDb = 0.0,
+                evaluationDesiredDb = Dsp.responseDb(preset.eq.bands, ShelfForm.Q, AutoEqTargets.EVALUATION_GRID),
             ),
         )
     }

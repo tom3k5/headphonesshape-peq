@@ -19,6 +19,7 @@ import io.github.tom3k5.headphonesshapepeq.core.isShelf
 import io.github.tom3k5.headphonesshapepeq.core.Preamp
 import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
+import io.github.tom3k5.headphonesshapepeq.core.SimulationTargetDelta
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
 import io.github.tom3k5.headphonesshapepeq.core.native.ProfileDacSettings
 import io.github.tom3k5.headphonesshapepeq.R
@@ -417,6 +418,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             dacSettings = dacSettings,
             targetId = targetId,
             simulatedModel = simulatedModel,
+            simulationTargetDelta = d.simulationTargetDelta,
         )
         draft = null
         draftFromDac = false
@@ -545,6 +547,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
                     dacSettings = s.dacSettings,
                     targetId = s.targetId,
                     simulatedModel = s.simulatedModel,
+                    simulationTargetDelta = s.simulationTargetDelta,
                 )
             }
         } finally {
@@ -763,6 +766,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             dacSettings = p.dacSettings,
             targetId = p.targetId,
             simulatedModel = p.simulatedModel,
+            simulationTargetDelta = p.simulationTargetDelta,
         )
         if (saved != null && saved != EqState(p)) {
             applySaved(id, saved)
@@ -861,7 +865,12 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
      * Loads a newly chosen simulation/target EQ into an unsaved working session ([draft]) so any previously
      * open library profile stays untouched and saving prompts for (or uses) the new profile name.
      */
-    fun applyFittedEq(bands: List<Band>, preampDb: Double? = null, targetName: String = "") {
+    fun applyFittedEq(
+        bands: List<Band>,
+        preampDb: Double? = null,
+        targetName: String = "",
+        simulationTargetDelta: SimulationTargetDelta? = null,
+    ) {
         if (bands.isEmpty()) return
         val normalized = bands.map { it.copy(id = it.id.ifBlank { bandId() }).passGainZero().onShelfGrid() }
         val now = System.currentTimeMillis()
@@ -877,6 +886,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             preampDb,
             draft?.createdAt ?: now,
             now,
+            simulationTargetDelta = simulationTargetDelta,
         )
         history.remove(DRAFT_ID)
         selectedBand = 0
@@ -989,6 +999,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         dacSettings: Map<String, Int> = emptyMap(),
         targetId: String? = null,
         simulatedModel: ProfileHeadphone? = null,
+        simulationTargetDelta: SimulationTargetDelta? = null,
     ): Profile {
         val now = System.currentTimeMillis()
         val p = Profile(
@@ -1004,6 +1015,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             dacSettings = dacSettings,
             targetId = targetId,
             simulatedModel = simulatedModel,
+            simulationTargetDelta = simulationTargetDelta,
         )
         profiles.add(p)
         setSent(p.id, EqState(p))
@@ -1055,7 +1067,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (loading || loadError) return null
         return profiles.filterNot { it.id in pendingDeletes }.map { p ->
             val saved = history[p.id]?.sent ?: EqState(p)
-            LibraryEntry(p, LibrarySaved(saved.bands, saved.preampDb, saved.headphone, saved.dacSettings, saved.targetId, saved.simulatedModel))
+            LibraryEntry(p, LibrarySaved(saved.bands, saved.preampDb, saved.headphone, saved.dacSettings, saved.targetId, saved.simulatedModel, saved.simulationTargetDelta))
         }
     }
 
@@ -1065,8 +1077,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     private fun shapeOf(p: Profile, saved: EqState = history[p.id]?.sent ?: EqState(p)) =
         ProfileShape(
             p.name, p.subtitle, p.icon, p.archived,
-            EqState(p.bands.map { it.copy(id = "") }, p.preampDb, p.headphone, p.dacSettings, p.targetId, p.simulatedModel),
-            EqState(saved.bands.map { it.copy(id = "") }, saved.preampDb, saved.headphone, saved.dacSettings, saved.targetId, saved.simulatedModel),
+            EqState(p.bands.map { it.copy(id = "") }, p.preampDb, p.headphone, p.dacSettings, p.targetId, p.simulatedModel, p.simulationTargetDelta),
+            EqState(saved.bands.map { it.copy(id = "") }, saved.preampDb, saved.headphone, saved.dacSettings, saved.targetId, saved.simulatedModel, saved.simulationTargetDelta),
         )
 
     /**
@@ -1088,8 +1100,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             val ids = src.bands.associate { it.id to bandId() }
             val bands = src.bands.map { it.copy(id = ids.getValue(it.id)) }
             val name = src.name.trim().take(NAME_MAX).ifEmpty { nextDefaultName() }
-            val p = Profile(newId(), name, src.subtitle.take(40), src.icon, bands, src.preampDb, src.createdAt, src.updatedAt, src.archived, src.headphone, src.dacSettings, src.targetId, src.simulatedModel)
-            val saved = e.saved?.let { s -> EqState(s.bands.map { it.copy(id = ids[it.id] ?: bandId()) }, s.preampDb, s.headphone, s.dacSettings, s.targetId, s.simulatedModel) } ?: EqState(p)
+            val p = Profile(newId(), name, src.subtitle.take(40), src.icon, bands, src.preampDb, src.createdAt, src.updatedAt, src.archived, src.headphone, src.dacSettings, src.targetId, src.simulatedModel, src.simulationTargetDelta)
+            val saved = e.saved?.let { s -> EqState(s.bands.map { it.copy(id = ids[it.id] ?: bandId()) }, s.preampDb, s.headphone, s.dacSettings, s.targetId, s.simulatedModel, s.simulationTargetDelta) } ?: EqState(p)
             if (!known.add(shapeOf(p, saved))) { already++; continue }
             profiles.add(p)
             history[p.id] = ProfileHistory(sent = saved)

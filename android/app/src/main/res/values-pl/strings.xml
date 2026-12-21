@@ -1002,6 +1002,23 @@
 
     <string name="opra_logo_desc">Logo OPRA</string>
     <string name="opra_catalog_blurb">Open Profiles for Revealing Audio. Autor presetu jest przy każdym wierszu. Licencja CC BY-SA 4.0.</string>
+    <string name="opra_repository_link">Projekt OPRA na GitHubie ↗</string>
+    <string name="opra_warn_target_unknown">Nie znamy krzywych docelowych obu profili.</string>
+    <string name="opra_warn_target_label">Nazwy krzywych docelowych są różne.</string>
+    <string name="opra_warn_measurement_unknown">Źródło pomiaru jednego lub obu profili jest nieznane.</string>
+    <string name="opra_warn_measurement_source">Źródła pomiarów są różne. Sprawdź stanowisko pomiarowe.</string>
+    <string name="opra_warn_rig_unknown">Stanowisko pomiarowe i wersja krzywej docelowej nie są potwierdzone.</string>
+    <string name="opra_target_import_hint">Aby skorygować różnicę targetów, wybierz krzywe faktycznie użyte dla A i B na tym samym stanowisku. CSV zawiera częstotliwość w Hz i wartość w dB, od 20 Hz do 20 kHz. Używaj krzywych, których wyniki możesz udostępniać.</string>
+    <string name="opra_target_applied">Zastosowano różnicę targetów · %1$s</string>
+    <string name="opra_target_remove">Usuń korekcję targetów</string>
+    <string name="opra_target_a">Target A CSV</string>
+    <string name="opra_target_b">Target B CSV</string>
+    <string name="opra_target_a_loaded">A wczytany</string>
+    <string name="opra_target_b_loaded">B wczytany</string>
+    <string name="opra_target_invalid">Nieprawidłowy CSV. Podaj rosnące pary częstotliwość, dB od 20 Hz do 20 kHz.</string>
+    <string name="opra_target_attribution">Źródła targetów i licencja</string>
+    <string name="opra_target_confirm">To targety A i B z tego samego stanowiska, a ja mogę używać i udostępniać wynik.</string>
+    <string name="opra_target_apply">Zastosuj różnicę targetów</string>
     <string name="opra_warn_target_family">A i B używają różnych rodzin targetu. Różnica targetu nie jest stosowana.</string>
     <string name="opra_warn_subtype">A i B mają inną konstrukcję.</string>
     <string name="opra_warn_few_bands">Ten preset ma mniej niż 7 pasm.</string>

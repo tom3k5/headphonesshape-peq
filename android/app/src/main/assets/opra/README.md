@@ -9,4 +9,5 @@ SHA-256 gzip: `6252612840183df2bae2809aae455929d657f47d9867f03bd976663daffd0afe`
 License: Creative Commons Attribution-ShareAlike 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
 
-The gzip wrapper is the only modification. Catalog page: https://innovibe.pl/opra/
+The gzip wrapper is the only modification to the snapshot. Source: https://github.com/opra-project/OPRA
+Catalog mirror: https://innovibe.pl/opra/

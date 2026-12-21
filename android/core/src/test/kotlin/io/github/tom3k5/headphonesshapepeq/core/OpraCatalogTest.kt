@@ -118,4 +118,36 @@ class OpraCatalogTest {
         assertEquals("earbud", OpraCatalog.formFactorOf("earbuds"))
         assertNull(OpraCatalog.formFactorOf("other"))
     }
+
+    @Test fun `pair ranking and warnings distinguish measurement sources and target labels`() {
+        val a = assertNotNull(catalog.preset("kz:zsn_pro_x::autoeq_oratory1990"))
+        val sameSource = a.copy(id = "same", details = "Measured by oratory1990")
+        val otherSource = a.copy(id = "other", details = "Measured by crinacle")
+        assertTrue(OpraCatalog.pairRank(a, sameSource) < OpraCatalog.pairRank(a, otherSource))
+        assertTrue(OpraCatalog.mismatchWarnings(a, otherSource).any { it.code == "MEASUREMENT_SOURCE" })
+        assertTrue(OpraCatalog.mismatchWarnings(a, sameSource).any { it.code == "TARGET_UNKNOWN" })
+        val harman = a.copy(id = "h", author = "oratory1990", details = "Harman Target", targetFamily = OpraCatalog.TargetFamily.HARMAN)
+        val usound = harman.copy(id = "u", details = "USound Target", targetFamily = OpraCatalog.TargetFamily.USOUND)
+        assertTrue(OpraCatalog.mismatchWarnings(harman, usound).any { it.code == "TARGET_LABEL" })
+        assertTrue(OpraCatalog.mismatchWarnings(a, a).isEmpty())
+    }
+
+    @Test fun `export credits both presets and user targets`() {
+        val a = assertNotNull(catalog.preset("kz:zsn_pro_x::autoeq_oratory1990"))
+        val b = assertNotNull(catalog.preset("simgot_audio:ew300::autoeq_filk_silver"))
+        val profile = Profile(
+            "p", "simulation", bands = emptyList(), createdAt = 0, updatedAt = 0,
+            headphone = ProfileHeadphone.fromEntry(a.toEntry()),
+            simulatedModel = ProfileHeadphone.fromEntry(b.toEntry()),
+            simulationTargetDelta = SimulationTargetDelta(List(128) { 0.0 }, "My targets, CC BY 4.0"),
+        )
+        val text = OpraCatalog.attributionLines(profile, catalog).joinToString("\n")
+        assertTrue(text.contains(OpraCatalog.REPOSITORY_URI))
+        assertTrue(text.contains(a.id) && text.contains(b.id))
+        assertTrue(text.contains("My targets, CC BY 4.0"))
+        val json = EqExport.fileText(profile, DeviceTarget.MOONDROP_POSITION, ExportFormat.EASYEFFECTS_JSON,
+            attribution = OpraCatalog.attributionLines(profile, catalog))
+        assertTrue(json.contains("headphonesshape_peq_attribution"))
+        assertTrue(json.contains(a.id) && json.contains(b.id))
+    }
 }

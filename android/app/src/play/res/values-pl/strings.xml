@@ -4,4 +4,5 @@
     <string name="privacy_url_label">POLITYKA PRYWATNOŚCI · INNOVIBE.PL</string>
     <string name="privacy_minimal_body">Aplikacja nie zbiera statystyk, reklam ani telemetrii.\n\n• Profile, wybrane słuchawki i ustawienia pozostają wyłącznie na urządzeniu.\n• Dostęp USB dotyczy tylko podłączonego DAC-a; sieć działa wyłącznie na żądanie przy pobieraniu katalogu OPRA, obsłudze zakupu Google Play Billing (Pro Lifetime) oraz otwieraniu linków.</string>
     <string name="support_coffee_url" />
+    <string name="opra_repository_link">Katalog i licencja OPRA · innovibe.pl ↗</string>
 </resources>

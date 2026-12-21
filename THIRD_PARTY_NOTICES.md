@@ -138,11 +138,13 @@ Formulas, formats, reference data, and design inspirations (no external GPL/inco
   `database_v1.jsonl` at commit `0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865`, stored gzip-compressed
   (`gzip -n -9`). Attribution belongs to the OPRA project and to each preset author (`oratory1990`, `AutoEQ`,
   `Rtings/AutoEQ`). Catalog page: `https://innovibe.pl/opra/`. The logo is `images/opra_logo.png` from the
-  same OPRA snapshot, used with attribution in the catalogue browser.
-- AutoEq (`https://github.com/jaakkopasanen/AutoEq`, MIT License) remains only in `:core` test fixtures
-  (`android/core/src/test/resources/autoeq/`). The OPRA development build does not fetch AutoEq at runtime.
+  same OPRA snapshot, used with attribution in the catalogue browser. Upstream: `https://github.com/opra-project/OPRA`.
+- AutoEq software (`https://github.com/jaakkopasanen/AutoEq`, MIT License) is not bundled as application code.
+  The OPRA build does not fetch AutoEq at runtime. Test fixtures from its repository retain their source
+  information in the fixture README. The software license alone does not establish rights for every measurement
+  or target curve. Review the underlying data rights before redistributing those fixtures.
 - Test fixtures in `android/core/src/test/resources/txt/`: synthetic and public AutoEQ/APO/squig.link sample profiles used strictly for unit-testing parsers and export codecs.
-- Test fixtures in `android/core/src/test/resources/autoeq/zsn-pro-x-to-ew300/`: unmodified AutoEq results (`KZ ZSN Pro X`, `Simgot Audio EW300 (silver)`, `Sennheiser HD 600`) and target CSVs (`AutoEq in-ear.csv`, `Harman in-ear 2019.csv`, `Harman over-ear 2018*.csv`, MIT License, commit `7ae0f56`, see its README) used only by `AutoEqRealDataTest`; not packaged into the APK.
+- Test fixtures in `android/core/src/test/resources/autoeq/zsn-pro-x-to-ew300/`: AutoEq results (`KZ ZSN Pro X`, `Simgot Audio EW300 (silver)`, `Sennheiser HD 600`) and target CSVs (`AutoEq in-ear.csv`, `Harman in-ear 2019.csv`, `Harman over-ear 2018*.csv`, commit `7ae0f56`, see its README) used only by `AutoEqRealDataTest`; not packaged into the APK.
 - `potatosalad775/eqcaps` (`https://github.com/potatosalad775/eqcaps`, CC0-1.0 data / MIT code): device capability reference data consulted for MOONDROP Position (`tom3k5/moondrop-position-dac`, MIT License).
 - PipeWire / EasyEffects (`https://github.com/wwmm/easyeffects`, GPL-3.0; `https://gitlab.com/crachecode/easyeffects-eq-presets`): `equalizer#0` JSON output preset schema compatibility in `EqExport.kt` (format interoperability only; no GPL code copied).
 - `danipro93/cascaded-biquad-calculator` (`https://gitlab.com/danipro93/cascaded-biquad-calculator`) & `vkahl/eq` (`https://gitlab.com/vkahl/eq`): inspiration for exporting explicit per-band cascaded biquad SOS (`b0, b1, b2, 1.0, a1, a2`) tables (`EqExport.kt`).

@@ -157,15 +157,52 @@ object OpraCatalog {
 
     fun mismatchWarnings(source: Preset, target: Preset): List<Warning> {
         val out = ArrayList<Warning>()
+        if (source.id == target.id) return out
         if (source.targetFamily != target.targetFamily) {
             out += Warning("TARGET_FAMILY", "A and B use different target families; ΔT is not applied")
         }
+        val sourceTarget = targetLabel(source)
+        val targetTarget = targetLabel(target)
+        if (sourceTarget == null || targetTarget == null) {
+            out += Warning("TARGET_UNKNOWN", "The target curves are not identified in both presets")
+        } else if (sourceTarget != targetTarget) {
+            out += Warning("TARGET_LABEL", "The target labels differ")
+        }
+        val sourceMeasurement = measurementSource(source)
+        val targetMeasurement = measurementSource(target)
+        if (sourceMeasurement == null || targetMeasurement == null) {
+            out += Warning("MEASUREMENT_UNKNOWN", "The measurement source is unknown for one or both presets")
+        } else if (sourceMeasurement != targetMeasurement) {
+            out += Warning("MEASUREMENT_SOURCE", "The measurement sources differ")
+        }
+        out += Warning("RIG_UNKNOWN", "A common measurement rig and target revision must be confirmed")
         if (source.formFactor != target.formFactor) {
             out += Warning("SUBTYPE", "A and B have different form factors")
         }
         if (source.eq.bands.size < 7) out += Warning("FEWER_THAN_7", "Source preset has fewer than 7 bands")
         if (target.eq.bands.size < 7) out += Warning("FEWER_THAN_7", "Target preset has fewer than 7 bands")
         return out
+    }
+
+    /** Labels are useful for ranking, but do not establish an identical rig or target revision. */
+    fun measurementSource(preset: Preset): String? =
+        Regex("""^measured by\s+(.+)$""", RegexOption.IGNORE_CASE)
+            .find(preset.details.trim())?.groupValues?.get(1)?.trim()?.lowercase()
+            ?: "rtings".takeIf { preset.author.equals("Rtings/AutoEQ", ignoreCase = true) }
+
+    fun targetLabel(preset: Preset): String? {
+        val label = preset.details.substringBefore(" • ").trim().lowercase()
+        return label.takeIf {
+            it.contains("target") || it.startsWith("hrtf_")
+        }
+    }
+
+    /** Prefer matching metadata when browsing candidates. Unknown labels never count as a match. */
+    fun pairRank(source: Preset, candidate: Preset): Int {
+        val sameSource = measurementSource(source)?.let { it == measurementSource(candidate) } == true
+        val sameTarget = targetLabel(source)?.let { it == targetLabel(candidate) } == true
+        return (if (sameSource) 0 else 4) + (if (sameTarget) 0 else 2) +
+            (if (source.formFactor != null && source.formFactor == candidate.formFactor) 0 else 1)
     }
 
     data class CatalogApply(
@@ -184,21 +221,59 @@ object OpraCatalog {
     const val TARGET_PREFIX = "opra:"
     const val LICENSE_URI = "https://creativecommons.org/licenses/by-sa/4.0/"
     const val CATALOG_PAGE = "https://innovibe.pl/opra/"
+    const val REPOSITORY_URI = "https://github.com/opra-project/OPRA"
 
     fun targetId(eqId: String): String = TARGET_PREFIX + eqId
 
     fun eqIdFromTarget(targetId: String?): String? =
         targetId?.takeIf { it.startsWith(TARGET_PREFIX) }?.removePrefix(TARGET_PREFIX)?.takeIf { it.isNotBlank() }
 
-    fun attributionLines(preset: Preset? = null): List<String> = buildList {
+    fun attributionLines(preset: Preset? = null, includeRepositoryUri: Boolean = true): List<String> = buildList {
         add("# OPRA (Open Profiles for Revealing Audio), CC BY-SA 4.0")
         add("# License: $LICENSE_URI")
-        add("# Database file was gzip-compressed for distribution.")
-        add("# Catalog: $CATALOG_PAGE")
+        if (includeRepositoryUri) add("# Source: $REPOSITORY_URI")
+        add("# Catalog mirror: $CATALOG_PAGE")
+        add("# Catalog snapshot was gzip-compressed for distribution.")
+        add("# Adapted in HeadphonesShape PEQ. OPRA data remains available under CC BY-SA 4.0.")
         if (preset != null) {
             add("# Preset: ${preset.id}")
             add("# Author: ${preset.author}")
             if (preset.details.isNotBlank()) add("# Details: ${preset.details}")
+        }
+    }
+
+    /** Preserve the source of each input, including a simulation's second preset and a retarget. */
+    fun attributionLines(
+        profile: Profile,
+        catalog: Catalog? = null,
+        includeRepositoryUri: Boolean = true,
+    ): List<String> {
+        val inputs = listOfNotNull(profile.headphone, profile.simulatedModel)
+            .filter { it.opraEqId != null || "::" in it.relativeDir }
+        val targetId = eqIdFromTarget(profile.targetId)
+        if (inputs.isEmpty() && targetId == null && profile.simulationTargetDelta == null) return emptyList()
+        return buildList {
+            addAll(attributionLines(includeRepositoryUri = includeRepositoryUri))
+            for (input in inputs.distinctBy { it.opraEqId ?: it.relativeDir }) {
+                val id = input.opraEqId ?: input.relativeDir
+                val preset = catalog?.preset(id)
+                add("# Preset: $id")
+                add("# Author: ${preset?.author ?: input.source}")
+                (preset?.details ?: input.details ?: input.rig)?.takeIf { it.isNotBlank() }?.let {
+                    add("# Details: $it")
+                }
+            }
+            if (targetId != null && inputs.none { (it.opraEqId ?: it.relativeDir) == targetId }) {
+                val preset = catalog?.preset(targetId)
+                add("# Target preset: $targetId")
+                preset?.let {
+                    add("# Target author: ${it.author}")
+                    if (it.details.isNotBlank()) add("# Target details: ${it.details}")
+                }
+            }
+            profile.simulationTargetDelta?.attribution?.takeIf { it.isNotBlank() }?.let {
+                add("# User-supplied target curves: ${it.replace('\n', ' ').replace('\r', ' ')}")
+            }
         }
     }
 

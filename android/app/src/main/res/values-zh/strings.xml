@@ -841,6 +841,23 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
 
     <string name="opra_logo_desc">OPRA 标志</string>
     <string name="opra_catalog_blurb">Open Profiles for Revealing Audio。每一行显示预设作者。许可 CC BY-SA 4.0。</string>
+    <string name="opra_repository_link">OPRA GitHub 项目 ↗</string>
+    <string name="opra_warn_target_unknown">两个预设的目标曲线尚未确定。</string>
+    <string name="opra_warn_target_label">目标曲线名称不同。</string>
+    <string name="opra_warn_measurement_unknown">一个或两个预设的测量来源未知。</string>
+    <string name="opra_warn_measurement_source">测量来源不同，请检查测量设备。</string>
+    <string name="opra_warn_rig_unknown">测量设备和目标曲线版本尚未确认。</string>
+    <string name="opra_target_import_hint">选择 A 和 B 实际使用且来自同一测量设备的目标曲线。CSV 包含 Hz 和 dB 两列，覆盖 20 Hz 至 20 kHz。仅使用允许使用及分享结果的曲线。</string>
+    <string name="opra_target_applied">已应用目标差异 · %1$s</string>
+    <string name="opra_target_remove">移除目标校正</string>
+    <string name="opra_target_a">目标 A CSV</string>
+    <string name="opra_target_b">目标 B CSV</string>
+    <string name="opra_target_a_loaded">A 已加载</string>
+    <string name="opra_target_b_loaded">B 已加载</string>
+    <string name="opra_target_invalid">CSV 无效。请使用覆盖 20 Hz 至 20 kHz 的递增频率和 dB 数据。</string>
+    <string name="opra_target_attribution">目标来源和许可</string>
+    <string name="opra_target_confirm">这些是同一测量设备上 A 和 B 使用的目标，我可以使用并分享结果。</string>
+    <string name="opra_target_apply">应用目标校正</string>
     <string name="opra_warn_target_family">A 与 B 使用不同的目标曲线族，未应用目标差异。</string>
     <string name="opra_warn_subtype">A 与 B 的佩戴形式不同。</string>
     <string name="opra_warn_few_bands">该预设少于 7 个频段。</string>

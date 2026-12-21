@@ -38,7 +38,7 @@ class OpraExportRoundTripTest {
         )
         assertTrue(exported.startsWith("# OPRA"))
         assertTrue(exported.contains("CC BY-SA 4.0"))
-        assertTrue(!exported.contains("github.com"))
+        assertTrue(exported.contains(OpraCatalog.REPOSITORY_URI))
         val parsed = assertNotNull(Importer.parse(exported))
         assertEquals(eq.bands.size, parsed.bands.size)
         assertEquals(-3.8, parsed.preampDb)

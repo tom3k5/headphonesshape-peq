@@ -1,5 +1,8 @@
 package io.github.tom3k5.headphonesshapepeq.ui.sheets
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +35,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,6 +73,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -85,6 +90,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import io.github.tom3k5.headphonesshapepeq.BuildConfig
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.billing.Entitlement
 import io.github.tom3k5.headphonesshapepeq.billing.FeatureGate
@@ -92,12 +98,16 @@ import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqTargets
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
 import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
+import io.github.tom3k5.headphonesshapepeq.core.OpraTargetCurves
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
+import io.github.tom3k5.headphonesshapepeq.core.SimulationTargetDelta
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.Importer
+import io.github.tom3k5.headphonesshapepeq.model.ImportFile
 import io.github.tom3k5.headphonesshapepeq.model.Notice
 import io.github.tom3k5.headphonesshapepeq.model.OpraRepository
+import io.github.tom3k5.headphonesshapepeq.model.SimulationTargetStore
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
@@ -123,6 +133,7 @@ import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 private const val FILTER_MY = "__my__"
 
@@ -432,7 +443,16 @@ fun AutoEqSheet(
     // Step 1: fetch & parse the baseline ParametricEQ.txt when the headphone selection changes.
     // When simulating another model on Tune with `initialEntry != null`, we compute delta (TargetModel - MyHeadphone) directly.
     val simulatingOther = forTune && tuneTab == 0 && selected != null && initialEntry != null && selected?.relativeDir != initialEntry.relativeDir && selectedTarget.isDefault
-    LaunchedEffect(selected, profileFetchTick, simulatingOther) {
+    val pairIds = remember(initialEntry, selected, simulatingOther) {
+        val dst = selected
+        if (simulatingOther && dst != null) {
+            OpraRepository.presetId(initialEntry) to OpraRepository.presetId(dst)
+        } else null
+    }
+    var targetAdjustment by remember(pairIds) {
+        mutableStateOf(pairIds?.let { SimulationTargetStore.load(context, it.first, it.second) })
+    }
+    LaunchedEffect(selected, profileFetchTick, simulatingOther, model.importTarget, targetAdjustment) {
         val entry = selected ?: return@LaunchedEffect
         profileLoading = true
         profileError = null
@@ -460,15 +480,18 @@ fun AutoEqSheet(
                 scale = 1.0,
             )
             res.onSuccess { sim ->
-                fitRmsDb = sim.rmsErrorDb
-                fitRmsHiDb = sim.rmsAbove10kDb
                 val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(sim.eq, model.importTarget, catalogHeadroom = false) }
                 if (fittedNow.first.bands.isEmpty()) {
                     profileLoading = false
                     profileError = fittedNow.second?.resolve(context)
                         ?: resources.getString(R.string.autoeq_profile_failed, "DeviceFit")
                 } else {
-                    fitted = fittedNow
+                    val realized = withContext(Dispatchers.Default) {
+                        AutoEqTargets.withRealizedFit(sim, fittedNow.first, model.importTarget)
+                    }
+                    fitRmsDb = realized.rmsErrorDb
+                    fitRmsHiDb = realized.rmsAbove10kDb
+                    fitted = realized.eq to fittedNow.second
                     profileLoading = false
                 }
             }.onFailure {
@@ -529,14 +552,17 @@ fun AutoEqSheet(
                 targetDevice = target,
             )
             res.onSuccess { retargeted ->
-                fitRmsDb = retargeted.rmsErrorDb
-                fitRmsHiDb = retargeted.rmsAbove10kDb
                 val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(retargeted.eq, target, catalogHeadroom = true) }
                 if (fittedNow.first.bands.isEmpty()) {
                     profileError = fittedNow.second?.resolve(context)
                         ?: resources.getString(R.string.import_error_no_filters)
                 } else {
-                    fitted = fittedNow
+                    val realized = withContext(Dispatchers.Default) {
+                        AutoEqTargets.withRealizedFit(retargeted, fittedNow.first, target)
+                    }
+                    fitRmsDb = realized.rmsErrorDb
+                    fitRmsHiDb = realized.rmsAbove10kDb
+                    fitted = realized.eq to fittedNow.second
                 }
                 profileLoading = false
             }.onFailure {
@@ -681,6 +707,7 @@ fun AutoEqSheet(
                     val myItems = rememberMyHeadphoneItems(model, index.entries, maxItems = featureGate.maxMyHeadphones)
                     HeadphoneBrowser(
                         entries = index.entries,
+                        preferredSource = initialEntry.takeIf { forTune && tuneTab == 0 },
                         loading = index.loading,
                         error = index.error,
                         myItems = myItems,
@@ -719,7 +746,21 @@ fun AutoEqSheet(
                         Text(currentEntry.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface)
                         Text(currentEntry.source, style = Type.rowName, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(currentEntry.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        OpraPairWarnings(initialEntry?.takeIf { simulatingOther }, currentEntry)
+                        OpraPairWarnings(initialEntry?.takeIf { simulatingOther }, currentEntry, targetAdjustment != null)
+                        val currentPairIds = pairIds
+                        if (currentPairIds != null) {
+                            OpraSimulationTargets(
+                                adjustment = targetAdjustment,
+                                onApply = { delta ->
+                                    SimulationTargetStore.save(context, currentPairIds.first, currentPairIds.second, delta)
+                                    targetAdjustment = delta
+                                },
+                                onClear = {
+                                    SimulationTargetStore.remove(context, currentPairIds.first, currentPairIds.second)
+                                    targetAdjustment = null
+                                },
+                            )
+                        }
 
                         val pairSource = initialEntry?.takeIf { simulatingOther }
                         if (pairSource != null) {
@@ -905,6 +946,7 @@ fun AutoEqSheet(
 @Composable
 private fun OpraAttributionHeader() {
     val c = pal
+    val uriHandler = LocalUriHandler.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Image(
             painter = painterResource(R.drawable.opra_logo),
@@ -913,11 +955,18 @@ private fun OpraAttributionHeader() {
             contentScale = ContentScale.Fit,
         )
         Text(stringResource(R.string.opra_catalog_blurb), style = Type.small, color = c.textDim)
+        val opraLinkUri = if (BuildConfig.IS_PLAY_DISTRIBUTION) OpraCatalog.CATALOG_PAGE else OpraCatalog.REPOSITORY_URI
+        Text(
+            stringResource(R.string.opra_repository_link),
+            style = Type.small,
+            color = c.accent,
+            modifier = Modifier.clickable { uriHandler.openUri(opraLinkUri) },
+        )
     }
 }
 
 @Composable
-private fun OpraPairWarnings(source: AutoEqCatalog.Entry?, target: AutoEqCatalog.Entry) {
+private fun OpraPairWarnings(source: AutoEqCatalog.Entry?, target: AutoEqCatalog.Entry, hasTargets: Boolean) {
     val catalog = io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog() ?: return
     val targetPreset = OpraCatalog.lookup(catalog, target.relativeDir, target.name, target.source, target.rig) ?: return
     val c = pal
@@ -927,8 +976,14 @@ private fun OpraPairWarnings(source: AutoEqCatalog.Entry?, target: AutoEqCatalog
     if (source == null) return
     val sourcePreset = OpraCatalog.lookup(catalog, source.relativeDir, source.name, source.source, source.rig) ?: return
     for (warning in OpraCatalog.mismatchWarnings(sourcePreset, targetPreset)) {
+        if (hasTargets && warning.code in setOf("TARGET_FAMILY", "TARGET_UNKNOWN", "TARGET_LABEL", "RIG_UNKNOWN")) continue
         val text = when (warning.code) {
             "TARGET_FAMILY" -> stringResource(R.string.opra_warn_target_family)
+            "TARGET_UNKNOWN" -> stringResource(R.string.opra_warn_target_unknown)
+            "TARGET_LABEL" -> stringResource(R.string.opra_warn_target_label)
+            "MEASUREMENT_UNKNOWN" -> stringResource(R.string.opra_warn_measurement_unknown)
+            "MEASUREMENT_SOURCE" -> stringResource(R.string.opra_warn_measurement_source)
+            "RIG_UNKNOWN" -> stringResource(R.string.opra_warn_rig_unknown)
             "SUBTYPE" -> stringResource(R.string.opra_warn_subtype)
             "FEWER_THAN_7" -> stringResource(R.string.opra_warn_few_bands)
             else -> warning.message
@@ -937,9 +992,107 @@ private fun OpraPairWarnings(source: AutoEqCatalog.Entry?, target: AutoEqCatalog
     }
 }
 
+private suspend fun readTargetCurve(context: android.content.Context, uri: Uri): List<Pair<Double, Double>> =
+    withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(out.size() + count <= 1_048_576)
+                out.write(buffer, 0, count)
+            }
+            out.toByteArray()
+        } ?: error("Cannot read target file")
+        OpraTargetCurves.parse(ImportFile.decode(bytes))
+    }
+
+/** Import two explicitly identified targets only when the user can use and share the result. */
+@Composable
+private fun OpraSimulationTargets(
+    adjustment: SimulationTargetDelta?,
+    onApply: (SimulationTargetDelta) -> Unit,
+    onClear: () -> Unit,
+) {
+    val c = pal
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var a by remember { mutableStateOf<List<Pair<Double, Double>>?>(null) }
+    var b by remember { mutableStateOf<List<Pair<Double, Double>>?>(null) }
+    var attribution by remember { mutableStateOf("") }
+    var confirmed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val pickA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { readTargetCurve(context, uri) }.fold(
+                onSuccess = { a = it; confirmed = false; failed = false },
+                onFailure = { a = null; confirmed = false; failed = true },
+            )
+        }
+    }
+    val pickB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { readTargetCurve(context, uri) }.fold(
+                onSuccess = { b = it; confirmed = false; failed = false },
+                onFailure = { b = null; confirmed = false; failed = true },
+            )
+        }
+    }
+    Text(stringResource(R.string.opra_target_import_hint), style = Type.small, color = c.textDim)
+    if (adjustment != null) {
+        Text(stringResource(R.string.opra_target_applied, adjustment.attribution), style = Type.small, color = c.accent)
+        AppButton(stringResource(R.string.opra_target_remove), onClear, Modifier.fillMaxWidth())
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+        AppButton(
+            stringResource(if (a == null) R.string.opra_target_a else R.string.opra_target_a_loaded),
+            { pickA.launch(arrayOf("text/*", "application/*")) },
+            Modifier.weight(1f),
+        )
+        AppButton(
+            stringResource(if (b == null) R.string.opra_target_b else R.string.opra_target_b_loaded),
+            { pickB.launch(arrayOf("text/*", "application/*")) },
+            Modifier.weight(1f),
+        )
+    }
+    if (failed) Text(stringResource(R.string.opra_target_invalid), style = Type.small, color = c.accent)
+    if (a != null || b != null) {
+        OutlinedTextField(
+            value = attribution,
+            onValueChange = { attribution = it.take(300).replace('\n', ' ') },
+            label = { Text(stringResource(R.string.opra_target_attribution)) },
+            singleLine = true,
+            shape = FIELD,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+            Text(stringResource(R.string.opra_target_confirm), style = Type.small, color = c.text)
+        }
+        AppButton(
+            stringResource(R.string.opra_target_apply),
+            {
+                val source = a
+                val target = b
+                if (source != null && target != null && confirmed && attribution.isNotBlank()) {
+                    val delta = OpraTargetCurves.delta(source, target, AutoEqTargets.EVALUATION_GRID)
+                    onApply(SimulationTargetDelta(delta.toList(), attribution.trim()))
+                    a = null
+                    b = null
+                    confirmed = false
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = a != null && b != null && confirmed && attribution.isNotBlank(),
+        )
+    }
+}
+
 @Composable
 internal fun HeadphoneBrowser(
     entries: List<AutoEqCatalog.Entry>,
+    preferredSource: AutoEqCatalog.Entry? = null,
     loading: Boolean,
     error: String?,
     myItems: List<MyHeadphoneItem>,
@@ -978,7 +1131,7 @@ internal fun HeadphoneBrowser(
     val searchPending = activeSourceList.isNotEmpty() && (
         searching || searchedEntries !== activeSourceList || searchedQuery != query || searchedSource != sourceFilter
     )
-    LaunchedEffect(entries, myEntries, query, sourceFilter) {
+    LaunchedEffect(entries, myEntries, query, sourceFilter, preferredSource) {
         if (isMyFilter) {
             if (myEntries.isEmpty()) {
                 results = emptyList()
@@ -1006,7 +1159,13 @@ internal fun HeadphoneBrowser(
         }
         searching = true
         val found = withContext(Dispatchers.Default) {
-            AutoEqCatalog.search(entries, query, sourceFilter, limit = 80)
+            val candidates = AutoEqCatalog.search(entries, query, sourceFilter, limit = if (preferredSource == null) 80 else entries.size)
+            val catalog = OpraRepository.cachedCatalog()
+            val source = preferredSource?.let { catalog?.preset(it.relativeDir) }
+            if (source == null || catalog == null) candidates.take(80)
+            else candidates.sortedBy { entry ->
+                catalog.preset(entry.relativeDir)?.let { OpraCatalog.pairRank(source, it) } ?: Int.MAX_VALUE
+            }.take(80)
         }
         results = found
         searchedEntries = entries

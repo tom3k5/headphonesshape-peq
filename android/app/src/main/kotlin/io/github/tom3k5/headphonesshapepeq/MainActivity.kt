@@ -171,9 +171,11 @@ class MainActivity : ComponentActivity() {
             // after process death the library is still loading: wait for it, "not loaded yet" is not "gone"
             snapshotFlow { model.loading }.first { !it }
             val text = id?.let(model::byId)?.let { profile ->
-                val attribution = if (profile.headphone?.opraEqId != null || profile.simulatedModel?.opraEqId != null) {
-                    OpraCatalog.attributionLines()
-                } else emptyList()
+                val attribution = OpraCatalog.attributionLines(
+                    profile,
+                    io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog(),
+                    includeRepositoryUri = !BuildConfig.IS_PLAY_DISTRIBUTION,
+                )
                 runCatching {
                     EqExport.fileText(profile, capturedTarget ?: model.protocol, capturedFormat, attribution = attribution)
                 }.getOrNull()

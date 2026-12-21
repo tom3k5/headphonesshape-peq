@@ -21,6 +21,7 @@ data class LibrarySaved(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val targetId: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val simulatedModel: ProfileHeadphone? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val simulationTargetDelta: SimulationTargetDelta? = null,
 )
 
 /** One profile of a library file: the profile itself (the working copy) and its SAVED version ([saved] null = the file has none, the working copy stands in). */
@@ -77,7 +78,7 @@ object LibraryFile {
     private fun document(entries: List<LibraryEntry>, app: String, exportedAt: Long): JsonObject {
         val profiles = entries.map { e ->
             val p = writer.encodeToJsonElement(Profile.serializer(), e.profile).jsonObject
-            val saved = e.saved ?: LibrarySaved(e.profile.bands, e.profile.preampDb, e.profile.headphone, e.profile.dacSettings, e.profile.targetId, e.profile.simulatedModel)
+            val saved = e.saved ?: LibrarySaved(e.profile.bands, e.profile.preampDb, e.profile.headphone, e.profile.dacSettings, e.profile.targetId, e.profile.simulatedModel, e.profile.simulationTargetDelta)
             // Profile leaves "archived" out when false (the profile files keep their old bytes); the library file always says it
             JsonObject(p + mapOf("archived" to JsonPrimitive(e.profile.archived), "saved" to writer.encodeToJsonElement(LibrarySaved.serializer(), saved)))
         }

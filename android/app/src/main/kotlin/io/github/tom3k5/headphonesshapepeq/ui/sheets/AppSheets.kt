@@ -245,9 +245,12 @@ fun EditSheet(
                     }
                     val cur = model.byId(id) ?: return@AppButton
                     val body = runCatching { ApoText.formatProfile(cur, model.protocol) }.getOrNull() ?: return@AppButton
-                    val text = if (cur.headphone?.opraEqId != null || cur.simulatedModel?.opraEqId != null) {
-                        OpraCatalog.attributionLines().joinToString("\n", postfix = "\n") + body
-                    } else body
+                    val attribution = OpraCatalog.attributionLines(
+                        cur,
+                        io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog(),
+                        includeRepositoryUri = !io.github.tom3k5.headphonesshapepeq.BuildConfig.IS_PLAY_DISTRIBUTION,
+                    )
+                    val text = if (attribution.isNotEmpty()) attribution.joinToString("\n", postfix = "\n") + body else body
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, cur.name)
                         .putExtra(Intent.EXTRA_TEXT, text)

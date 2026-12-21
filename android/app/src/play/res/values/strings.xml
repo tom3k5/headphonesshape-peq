@@ -11,4 +11,5 @@
     <string name="rejected_link" translatable="false">hspeq@innovibe.pl</string>
     <string name="source_code_url" translatable="false" />
     <string name="support_coffee_url" />
+    <string name="opra_repository_link">OPRA catalogue &amp; licence · innovibe.pl ↗</string>
 </resources>

@@ -1,7 +1,9 @@
 # AutoEq fixture: KZ ZSN Pro X -> Simgot EW300 (silver)
 
-Unmodified files from [jaakkopasanen/AutoEq](https://github.com/jaakkopasanen/AutoEq) at commit
-`7ae0f56d53074872b028649617a22bbb4232feb7` (MIT License, Copyright (c) 2018-2022 Jaakko Pasanen), renamed only:
+Files from [jaakkopasanen/AutoEq](https://github.com/jaakkopasanen/AutoEq) at commit
+`7ae0f56d53074872b028649617a22bbb4232feb7`. AutoEq software is MIT-licensed,
+Copyright (c) 2018-2022 Jaakko Pasanen. The underlying measurement and target data may have separate rights.
+Files are renamed as follows:
 
 | File | AutoEq path |
 |---|---|

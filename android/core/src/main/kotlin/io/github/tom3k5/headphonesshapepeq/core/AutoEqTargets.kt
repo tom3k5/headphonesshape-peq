@@ -19,6 +19,8 @@ object AutoEqTargets {
     const val BASE_TARGETS_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/${AutoEqCatalog.RUNTIME_REF}/targets/"
     const val GRID_POINTS = 128
     val TARGET_GRID: Dsp.FreqGrid by lazy { Dsp.FreqGrid(Dsp.logFreqs(GRID_POINTS, Dsp.FMIN, Dsp.FMAX)) }
+    /** A denser, independent grid for reporting the realized response. */
+    val EVALUATION_GRID: Dsp.FreqGrid by lazy { Dsp.FreqGrid(Dsp.logFreqs(1024)) }
 
     /**
      * Psychoacoustic frequency weights for AutoEQ fitting (inspired by jaakkopasanen/AutoEq treble transition & Squiglink):
@@ -72,6 +74,7 @@ object AutoEqTargets {
         val maxErrorDb: Double,
         val rmsErrorDb: Double,
         val rmsAbove10kDb: Double = 0.0,
+        val evaluationDesiredDb: DoubleArray? = null,
     )
 
     /** Maximum number of hardware PEQ bands AutoEQ uses (matching AutoEq's 10-band standard so 32-band DACs don't overfit). */
@@ -767,9 +770,15 @@ object AutoEqTargets {
      * Computes honest residuals against the unsmoothed [rawDesiredDb] curve:
      * `(maxErr20to10k, rms20to10k, rmsAbove10k)`.
      */
-    private fun curveBandErrors(rawDesiredDb: DoubleArray, bands: List<Band>, form: ShelfForm): Triple<Double, Double, Double> {
-        val resp = Dsp.responseDb(bands, form, TARGET_GRID)
-        val freqs = TARGET_GRID.freqs
+    private fun curveBandErrors(
+        rawDesiredDb: DoubleArray,
+        bands: List<Band>,
+        form: ShelfForm,
+        grid: Dsp.FreqGrid = TARGET_GRID,
+    ): Triple<Double, Double, Double> {
+        require(rawDesiredDb.size == grid.size)
+        val resp = Dsp.responseDb(bands, form, grid)
+        val freqs = grid.freqs
         var maxLo = 0.0
         var sqLo = 0.0
         var nLo = 0
@@ -802,14 +811,16 @@ object AutoEqTargets {
         targetEq: ImportedEq,
         form: ShelfForm = ShelfForm.Q,
         targetDeltaDb: DoubleArray? = null,
+        grid: Dsp.FreqGrid = TARGET_GRID,
     ): DoubleArray? {
-        if (targetDeltaDb != null && targetDeltaDb.size != GRID_POINTS) return null
-        val grid = TARGET_GRID
+        if (targetDeltaDb != null && targetDeltaDb.size != grid.size) return null
+        if (targetDeltaDb?.any { !it.isFinite() } == true) return null
         val src = alignToMidrangeZero(grid, Dsp.responseDb(sourceEq.bands, form, grid))
         val dst = alignToMidrangeZero(grid, Dsp.responseDb(targetEq.bands, form, grid))
-        return DoubleArray(GRID_POINTS) { i ->
+        val combined = DoubleArray(grid.size) { i ->
             src[i] - dst[i] + (targetDeltaDb?.get(i) ?: 0.0)
         }
+        return alignToMidrangeZero(grid, combined)
     }
 
     /**
@@ -824,8 +835,37 @@ object AutoEqTargets {
         targetDeltaDb: DoubleArray? = null,
         form: ShelfForm = ShelfForm.Q,
     ): RetargetResult? {
-        val raw = peqSimulationDesiredDb(sourceEq, targetEq, form, targetDeltaDb) ?: return null
-        return fitCurveForTarget(raw, prepareFitDesired(raw, TARGET_GRID), emptyList(), target)
+        if (targetDeltaDb != null && targetDeltaDb.size != GRID_POINTS && targetDeltaDb.size != EVALUATION_GRID.size) return null
+        if (targetDeltaDb?.any { !it.isFinite() } == true) return null
+        fun resample(values: DoubleArray, from: Dsp.FreqGrid, to: Dsp.FreqGrid): DoubleArray =
+            evaluateTargetOnGrid(from.freqs.zip(values.toList()), grid = to)
+        val fitDelta = targetDeltaDb?.let {
+            if (it.size == GRID_POINTS) it else resample(it, EVALUATION_GRID, TARGET_GRID)
+        }
+        val raw = peqSimulationDesiredDb(sourceEq, targetEq, form, fitDelta) ?: return null
+        val fitted = fitCurveForTarget(raw, prepareFitDesired(raw, TARGET_GRID), emptyList(), target) ?: return null
+        val denseDelta = targetDeltaDb?.let { delta ->
+            if (delta.size == EVALUATION_GRID.size) delta else resample(delta, TARGET_GRID, EVALUATION_GRID)
+        }
+        val dense = peqSimulationDesiredDb(sourceEq, targetEq, form, denseDelta, EVALUATION_GRID) ?: return null
+        return withRealizedFit(fitted.copy(evaluationDesiredDb = dense), fitted.eq, target)
+    }
+
+    /**
+     * Recalculate headroom and report error after the final device conversion. The reference
+     * uses the unprotected desired curve, evaluated on a grid independent of the fit.
+     */
+    fun withRealizedFit(result: RetargetResult, eq: ImportedEq, target: DeviceTarget): RetargetResult {
+        val bands = normalizeFittedBands(eq.bands, target)
+        val safe = if (target.hasPreamp) {
+            val ceiling = preampForTarget(bands, target)
+            val requested = minOf(eq.preampDb ?: ceiling, ceiling)
+            val preamp = Preamp.floorTo(requested, target.preampStep).coerceIn(target.preampMin, target.preampMax)
+            eq.copy(bands = bands, preampDb = preamp)
+        } else eq.copy(bands = bands)
+        val desired = result.evaluationDesiredDb ?: return result.copy(eq = safe)
+        val (maxErr, rmsErr, rmsHi) = curveBandErrors(desired, safe.bands, target.shelfForm, EVALUATION_GRID)
+        return result.copy(eq = safe, maxErrorDb = maxErr, rmsErrorDb = rmsErr, rmsAbove10kDb = rmsHi)
     }
 
     /**

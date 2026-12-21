@@ -103,6 +103,8 @@ import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
+import io.github.tom3k5.headphonesshapepeq.model.OpraRepository
+import io.github.tom3k5.headphonesshapepeq.model.SimulationTargetStore
 import io.github.tom3k5.headphonesshapepeq.model.DacEditor
 import io.github.tom3k5.headphonesshapepeq.model.ImportFile
 import io.github.tom3k5.headphonesshapepeq.model.Importer
@@ -405,6 +407,12 @@ fun HeadphonesShapeApp(
             pendingTargetCustomName = false
         }
 
+        fun selectedSimulationDelta() = connectedHeadphone?.let { a ->
+            simulatedModel?.let { b ->
+                SimulationTargetStore.load(appContext, OpraRepository.presetId(a), OpraRepository.presetId(b))
+            }
+        }
+
         fun syncProfileUiFromProfile(p: Profile) {
             headphoneRecalcJob?.cancel()
             headphoneRecalcJob = null
@@ -435,6 +443,15 @@ fun HeadphonesShapeApp(
                 simulatedModel = directSim
                 AutoEqRepository.setSelectedTargetId(appContext, key, AutoEqTargets.DEFAULT.id)
                 selectedTargetId = AutoEqTargets.DEFAULT.id
+                directHp?.let { source ->
+                    val a = OpraRepository.presetId(source)
+                    val b = OpraRepository.presetId(directSim)
+                    if (a != b) {
+                        val delta = p.simulationTargetDelta
+                        if (delta != null && SimulationTargetStore.valid(delta)) SimulationTargetStore.save(appContext, a, b, delta)
+                        else SimulationTargetStore.remove(appContext, a, b)
+                    }
+                }
             } else if (p.targetId != null) {
                 val resolvedId = AutoEqTargets.findById(p.targetId).id
                 AutoEqRepository.setSimulatedModel(appContext, key, null)
@@ -975,7 +992,7 @@ fun HeadphonesShapeApp(
                     morphPct = 100
                     pendingTargetName = chosenName.ifBlank { null }
                     pendingTargetCustomName = userEditedName && chosenName.isNotBlank()
-                    model.applyFittedEq(fittedBands, fittedPreamp, targetName = chosenName)
+                    model.applyFittedEq(fittedBands, fittedPreamp, targetName = chosenName, simulationTargetDelta = selectedSimulationDelta())
                 } else null,
                 onDone = close,
                 featureGate = featureGate,
@@ -1062,7 +1079,9 @@ fun HeadphonesShapeApp(
                                     morphPct = 100
                                     pendingTargetName = suggestedName.ifBlank { null }
                                     pendingTargetCustomName = false
-                                    model.applyFittedEq(eq.bands, eq.preampDb, targetName = suggestedName)
+                                    model.applyFittedEq(
+                                        eq.bands, eq.preampDb, targetName = suggestedName, simulationTargetDelta = selectedSimulationDelta(),
+                                    )
                                     toast(UiText.res(R.string.autoeq_target_applied, suggestedName))
                                 }
                             }
