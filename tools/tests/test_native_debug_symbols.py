@@ -1,3 +1,4 @@
+import json
 import struct
 import subprocess
 import sys
@@ -7,7 +8,13 @@ import zipfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from check_native_debug_symbols import SYMBOL_PREFIX, inspect_bundle, inspect_elf
+from check_native_debug_symbols import (
+    SYMBOL_PREFIX,
+    inspect_bundle,
+    inspect_bundle_detailed,
+    inspect_elf,
+    load_allowlist,
+)
 
 
 def make_elf(build_id=b"abcd", symbols=True, wide=True):
@@ -89,6 +96,61 @@ class NativeSymbolsTest(unittest.TestCase):
                 inspect_bundle(path)
         with self.assertRaises(ValueError):
             inspect_elf(b"not an ELF")
+
+    def test_allowlist_matches_exact_build_id_and_rejects_invalid_symbols(self):
+        with tempfile.TemporaryDirectory() as directory:
+            allowlist_path = Path(directory) / "allowlist.json"
+            allowlist_path.write_text(
+                json.dumps({
+                    "libraries": [
+                        {
+                            "abi": "arm64-v8a",
+                            "library": "libtest.so",
+                            "build_id": b"abcd".hex(),
+                            "artifact": "example:lib:1.0.0",
+                            "reason": "upstream stripped",
+                        }
+                    ]
+                }),
+                encoding="utf-8",
+            )
+            allowlist = load_allowlist(str(allowlist_path))
+            matching_bundle = self.make_bundle(directory, make_elf(b"abcd", symbols=False))
+            missing, invalid, allowed = inspect_bundle_detailed(matching_bundle, allowlist=allowlist)
+            self.assertEqual((missing, invalid), ([], []))
+            self.assertEqual(len(allowed), 1)
+
+            script = Path(__file__).resolve().parents[1] / "check_native_debug_symbols.py"
+            res = subprocess.run(
+                [sys.executable, script, matching_bundle, "--allowlist", str(allowlist_path), "--require-symbols", "--github-annotations"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 0)
+            self.assertNotIn("::warning", res.stdout)
+
+            # Different build ID must NOT be allowlisted.
+            other_bundle = self.make_bundle(directory, make_elf(b"efgh", symbols=False))
+            res_other = subprocess.run(
+                [sys.executable, script, other_bundle, "--allowlist", str(allowlist_path), "--require-symbols", "--github-annotations"],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res_other.returncode, 1)
+            self.assertIn("::warning", res_other.stdout)
+
+            # Corrupt/empty symbol metadata must still fail even when the library is allowlisted.
+            bad_sym_bundle = self.make_bundle(directory, make_elf(b"abcd", symbols=False), make_elf(b"abcd", symbols=False))
+            missing_bad, invalid_bad, allowed_bad = inspect_bundle_detailed(bad_sym_bundle, allowlist=allowlist)
+            self.assertTrue(missing_bad)
+            self.assertTrue(invalid_bad)
+            self.assertEqual(allowed_bad, [])
+
+    def test_repo_allowlist_is_valid(self):
+        repo_allowlist = Path(__file__).resolve().parents[1] / "known_stripped_native_libs.json"
+        entries = load_allowlist(str(repo_allowlist))
+        self.assertEqual(len(entries), 4)
+        self.assertEqual({abi for abi, _, _ in entries}, {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"})
 
 
 if __name__ == "__main__":

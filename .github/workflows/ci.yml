@@ -77,7 +77,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          gradle-home-cache-cleanup: true
+          cache-cleanup: on-success
 
       - name: Zero-warning Kotlin compilation check
         working-directory: android
@@ -113,7 +113,11 @@ jobs:
             --no-daemon
 
       - name: Inspect Play native symbols
-        run: python3 tools/check_native_debug_symbols.py android/app/build/outputs/bundle/play/app-play.aab --github-annotations
+        run: >-
+          python3 tools/check_native_debug_symbols.py
+          android/app/build/outputs/bundle/play/app-play.aab
+          --allowlist tools/known_stripped_native_libs.json
+          --github-annotations
 
   instrumented:
     name: Instrumentation Tests (Android Emulator)
@@ -149,7 +153,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6.5.0
         with:
-          gradle-home-cache-cleanup: true
+          cache-cleanup: on-success
 
       - name: Run Compose instrumentation tests on Android API 35 emulator
         uses: reactivecircus/android-emulator-runner@v2.38.0

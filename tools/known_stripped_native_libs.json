@@ -1,0 +1,32 @@
+{
+  "libraries": [
+    {
+      "abi": "arm64-v8a",
+      "library": "libandroidx.graphics.path.so",
+      "build_id": "c33e845872712774256354063517b8473a0c4d77",
+      "artifact": "androidx.graphics:graphics-path:1.1.0",
+      "reason": "Published pre-stripped by AndroidX without symbol artifacts on Google Maven."
+    },
+    {
+      "abi": "armeabi-v7a",
+      "library": "libandroidx.graphics.path.so",
+      "build_id": "67b291dde723f78af6d5cf71c0e9d8d9c49b5ba7",
+      "artifact": "androidx.graphics:graphics-path:1.1.0",
+      "reason": "Published pre-stripped by AndroidX without symbol artifacts on Google Maven."
+    },
+    {
+      "abi": "x86",
+      "library": "libandroidx.graphics.path.so",
+      "build_id": "6da30e0256b3f03fc87b72d16aed8f7a0aad50de",
+      "artifact": "androidx.graphics:graphics-path:1.1.0",
+      "reason": "Published pre-stripped by AndroidX without symbol artifacts on Google Maven."
+    },
+    {
+      "abi": "x86_64",
+      "library": "libandroidx.graphics.path.so",
+      "build_id": "79aa93fbbae30f7c7fa792b44631392bee11a133",
+      "artifact": "androidx.graphics:graphics-path:1.1.0",
+      "reason": "Published pre-stripped by AndroidX without symbol artifacts on Google Maven."
+    }
+  ]
+}

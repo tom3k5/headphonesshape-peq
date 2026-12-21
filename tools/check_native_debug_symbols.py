@@ -2,10 +2,12 @@
 """Inspect native debug metadata in an Android App Bundle without modifying it."""
 
 import argparse
+import json
 import struct
 import sys
 import zipfile
 from dataclasses import dataclass
+from pathlib import Path
 
 
 SYMBOL_PREFIX = "BUNDLE-METADATA/com.android.tools.build.debugsymbols/"
@@ -89,8 +91,36 @@ def inspect_elf(data: bytes) -> ElfInfo:
     return ElfInfo(build_id, has_functions)
 
 
-def inspect_bundle(path: str) -> tuple[list[str], list[str]]:
-    """Return missing symbols and invalid metadata for each packaged native library."""
+def load_allowlist(path: str) -> dict[tuple[str, str, str], str]:
+    """Load known upstream pre-stripped native libraries keyed by (abi, library, build_id)."""
+    raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    entries = raw.get("libraries") if isinstance(raw, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError("allowlist JSON must contain a 'libraries' list")
+    allowlist: dict[tuple[str, str, str], str] = {}
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise ValueError(f"allowlist entry {index} must be an object")
+        abi = entry.get("abi")
+        library = entry.get("library")
+        build_id = entry.get("build_id")
+        if not all(isinstance(v, str) and v.strip() for v in (abi, library, build_id)):
+            raise ValueError(f"allowlist entry {index} requires non-empty abi, library, and build_id")
+        key = (abi.strip(), library.strip(), build_id.strip().lower())
+        if key in allowlist:
+            raise ValueError(f"duplicate allowlist entry for {'/'.join(key[:2])} ({key[2]})")
+        artifact = entry.get("artifact")
+        reason = entry.get("reason")
+        parts = [v.strip() for v in (artifact, reason) if isinstance(v, str) and v.strip()]
+        allowlist[key] = " - ".join(parts) if parts else "known upstream stripped library"
+    return allowlist
+
+
+def inspect_bundle_detailed(
+    path: str,
+    allowlist: dict[tuple[str, str, str], str] | None = None,
+) -> tuple[list[str], list[str], list[str]]:
+    """Return missing, invalid, and allowlisted native library entries for an App Bundle."""
     libraries: dict[tuple[str, str], ElfInfo] = {}
     symbols: dict[tuple[str, str], list[tuple[str, ElfInfo]]] = {}
     with zipfile.ZipFile(path) as bundle:
@@ -113,12 +143,17 @@ def inspect_bundle(path: str) -> tuple[list[str], list[str]]:
                 key = (abi, filename[:-4])
                 symbols.setdefault(key, []).append((name, inspect_elf(bundle.read(name))))
 
-    missing, invalid = [], []
+    missing, invalid, allowed = [], [], []
+    known = allowlist or {}
     for key, library in sorted(libraries.items()):
         label = "/".join(key)
         candidates = symbols.get(key, [])
         if not candidates:
-            missing.append(f"{label} (no metadata)")
+            allow_key = (key[0], key[1], library.build_id.lower()) if library.build_id else None
+            if allow_key and allow_key in known:
+                allowed.append(f"{label} (build_id={allow_key[2]}: {known[allow_key]})")
+            else:
+                missing.append(f"{label} (no metadata)")
             continue
         verified = False
         for name, symbol in candidates:
@@ -130,20 +165,33 @@ def inspect_bundle(path: str) -> tuple[list[str], list[str]]:
                 verified = True
         if not verified:
             missing.append(f"{label} (no verified symbols)")
+    return missing, invalid, allowed
+
+
+def inspect_bundle(
+    path: str,
+    allowlist: dict[tuple[str, str, str], str] | None = None,
+) -> tuple[list[str], list[str]]:
+    """Return missing symbols and invalid metadata for each packaged native library."""
+    missing, invalid, _ = inspect_bundle_detailed(path, allowlist=allowlist)
     return missing, invalid
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bundle", help="path to the .aab file")
-    parser.add_argument("--require-symbols", action="store_true", help="fail if any native library lacks verified symbols")
+    parser.add_argument("--allowlist", help="JSON file of known upstream pre-stripped native libraries by ABI and build ID")
+    parser.add_argument("--require-symbols", action="store_true", help="fail if any non-allowlisted native library lacks verified symbols")
     parser.add_argument("--github-annotations", action="store_true", help="emit a GitHub Actions warning for missing symbols")
     args = parser.parse_args()
     try:
-        missing, invalid = inspect_bundle(args.bundle)
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        allowlist = load_allowlist(args.allowlist) if args.allowlist else None
+        missing, invalid, allowed = inspect_bundle_detailed(args.bundle, allowlist=allowlist)
+    except (OSError, ValueError, zipfile.BadZipFile, json.JSONDecodeError) as exc:
         print(f"Cannot inspect bundle: {exc}", file=sys.stderr)
         return 1
+    for item in allowed:
+        print(f"Known upstream stripped native library (allowlisted): {item}")
     for item in missing:
         print(f"Missing native symbols: {item}")
     for item in invalid:
@@ -151,7 +199,10 @@ def main() -> int:
     if missing and args.github_annotations:
         print("::warning title=Native debug symbols::Some native libraries lack verified symbols. See the inspection output.")
     if not missing and not invalid:
-        print("All packaged native libraries have matching symbols, or the bundle contains no native libraries.")
+        if allowed:
+            print("All non-allowlisted native libraries have matching symbols.")
+        else:
+            print("All packaged native libraries have matching symbols, or the bundle contains no native libraries.")
     return int(bool(invalid or (missing and args.require_symbols)))
 
 
