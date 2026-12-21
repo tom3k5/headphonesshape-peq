@@ -371,7 +371,8 @@ fun AutoEqSheet(
                 val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(sim.eq, model.importTarget, catalogHeadroom = false) }
                 if (fittedNow.first.bands.isEmpty()) {
                     profileLoading = false
-                    profileError = resources.getString(R.string.autoeq_profile_failed, "DeviceFit")
+                    profileError = fittedNow.second?.resolve(context)
+                        ?: resources.getString(R.string.autoeq_profile_failed, "DeviceFit")
                 } else {
                     fitted = fittedNow
                     profileLoading = false
@@ -419,7 +420,8 @@ fun AutoEqSheet(
         if (selectedTarget.isDefault) {
             val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(base, target, catalogHeadroom = true) }
             if (fittedNow.first.bands.isEmpty()) {
-                profileError = resources.getString(R.string.import_error_no_filters)
+                profileError = fittedNow.second?.resolve(context)
+                    ?: resources.getString(R.string.import_error_no_filters)
             } else {
                 fitted = fittedNow
             }
@@ -437,7 +439,8 @@ fun AutoEqSheet(
                 fitRmsHiDb = retargeted.rmsAbove10kDb
                 val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(retargeted.eq, target, catalogHeadroom = true) }
                 if (fittedNow.first.bands.isEmpty()) {
-                    profileError = resources.getString(R.string.import_error_no_filters)
+                    profileError = fittedNow.second?.resolve(context)
+                        ?: resources.getString(R.string.import_error_no_filters)
                 } else {
                     fitted = fittedNow
                 }

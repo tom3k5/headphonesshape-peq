@@ -997,7 +997,7 @@
     <string name="pro_msg_failed">Nie udało się dokończyć zakupu. Spróbuj ponownie.</string>
 
     <string name="opra_logo_desc">Logo OPRA</string>
-    <string name="opra_catalog_blurb">Open Parametric Response Archive. Autor presetu jest przy każdym wierszu. Licencja CC BY-SA 4.0.</string>
+    <string name="opra_catalog_blurb">Open Profiles for Revealing Audio. Autor presetu jest przy każdym wierszu. Licencja CC BY-SA 4.0.</string>
     <string name="opra_warn_target_family">A i B używają różnych rodzin targetu. Różnica targetu nie jest stosowana.</string>
     <string name="opra_warn_subtype">A i B mają inną konstrukcję.</string>
     <string name="opra_warn_few_bands">Ten preset ma mniej niż 7 pasm.</string>

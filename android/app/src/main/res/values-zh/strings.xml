@@ -836,7 +836,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="pro_msg_failed">无法完成购买，请重试。</string>
 
     <string name="opra_logo_desc">OPRA 标志</string>
-    <string name="opra_catalog_blurb">Open Parametric Response Archive。每一行显示预设作者。许可 CC BY-SA 4.0。</string>
+    <string name="opra_catalog_blurb">Open Profiles for Revealing Audio。每一行显示预设作者。许可 CC BY-SA 4.0。</string>
     <string name="opra_warn_target_family">A 与 B 使用不同的目标曲线族，未应用目标差异。</string>
     <string name="opra_warn_subtype">A 与 B 的佩戴形式不同。</string>
     <string name="opra_warn_few_bands">该预设少于 7 个频段。</string>

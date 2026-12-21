@@ -191,7 +191,7 @@ object OpraCatalog {
         targetId?.takeIf { it.startsWith(TARGET_PREFIX) }?.removePrefix(TARGET_PREFIX)?.takeIf { it.isNotBlank() }
 
     fun attributionLines(preset: Preset? = null): List<String> = buildList {
-        add("# OPRA (Open Parametric Response Archive), CC BY-SA 4.0")
+        add("# OPRA (Open Profiles for Revealing Audio), CC BY-SA 4.0")
         add("# License: $LICENSE_URI")
         add("# Database file was gzip-compressed for distribution.")
         add("# Catalog: $CATALOG_PAGE")
@@ -235,13 +235,16 @@ object OpraCatalog {
         return when (val out = DeviceFit.forSend(target, profile)) {
             is DeviceFit.Out.AsIs, is DeviceFit.Out.EnabledOnly ->
                 DeviceApply(ImportedEq(out.profile.bands, out.profile.preampDb ?: ready.preampDb), emptyList())
-            is DeviceFit.Out.Simplified ->
+            is DeviceFit.Out.Simplified -> {
+                val simplified = ImportedEq(out.profile.bands, out.profile.preampDb ?: ready.preampDb)
+                val safe = if (catalogHeadroom) applyCatalogPreset(simplified, target.shelfForm, target.preampStep).eq else simplified
                 DeviceApply(
-                    ImportedEq(out.profile.bands, ready.preampDb),
+                    safe,
                     emptyList(),
                     out.from,
                     out.to,
                 )
+            }
             is DeviceFit.Out.Refused -> DeviceApply(ready, out.issues)
         }
     }

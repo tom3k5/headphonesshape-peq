@@ -9,7 +9,7 @@
 
     <!-- Haptics composes vibration primitives through Vibrator; without this every tick throws SecurityException. -->
     <uses-permission android:name="android.permission.VIBRATE" />
-    <!-- On-demand refresh of the OPRA catalogue (innovibe.pl/opra/, with the official OPRA host as fallback). -->
+    <!-- On-demand refresh of the OPRA catalogue from innovibe.pl/opra/. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

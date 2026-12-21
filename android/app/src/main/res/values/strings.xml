@@ -1101,7 +1101,7 @@
     <string name="pro_msg_failed">Could not complete the purchase. Please try again.</string>
 
     <string name="opra_logo_desc">OPRA logo</string>
-    <string name="opra_catalog_blurb">Open Parametric Response Archive. Preset authors are shown on each row. License CC BY-SA 4.0.</string>
+    <string name="opra_catalog_blurb">Open Profiles for Revealing Audio. Preset authors are shown on each row. License CC BY-SA 4.0.</string>
     <string name="opra_warn_target_family">A and B use different target families. The target difference is not applied.</string>
     <string name="opra_warn_subtype">A and B have different form factors.</string>
     <string name="opra_warn_few_bands">This preset has fewer than 7 bands.</string>

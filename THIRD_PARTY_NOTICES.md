@@ -133,7 +133,7 @@ Nothing was taken from BlackPearlControl-Android (GPL).
 Formulas, formats, reference data, and design inspirations (no external GPL/incompatible code copied):
 - Audio EQ Cookbook by Robert Bristow-Johnson: the biquad formulas for the response graph and normalized Second-Order Sections (`SOS`) export.
 - The Equalizer APO / AutoEQ parametric text format: HeadphonesShape PEQ reads and writes it with its own parser (`TextCodecs.kt`).
-- OPRA (Open Parametric Response Archive), CC BY-SA 4.0 (`https://creativecommons.org/licenses/by-sa/4.0/`):
+- OPRA (Open Profiles for Revealing Audio), CC BY-SA 4.0 (`https://creativecommons.org/licenses/by-sa/4.0/`):
   the OPRA development build reads parametric EQ presets from the OPRA catalogue. The bundled snapshot is
   `database_v1.jsonl` at commit `0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865`, stored gzip-compressed
   (`gzip -n -9`). Attribution belongs to the OPRA project and to each preset author (`oratory1990`, `AutoEQ`,

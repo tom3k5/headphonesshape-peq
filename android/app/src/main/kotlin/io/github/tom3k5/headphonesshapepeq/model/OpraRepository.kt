@@ -9,29 +9,33 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.zip.GZIPInputStream
 
 /**
- * Downloads and caches the OPRA JSONL catalog.
+ * Downloads and caches the OPRA JSONL catalog from the innovibe.pl gzip mirror.
  *
- * Primary URL is the innovibe.pl gzip mirror. Until that file is published, the official
- * OPRA host is used so a test build can still load the catalog. The snapshot bundled in
- * assets is the offline fallback. Runtime never fetches jaakkopasanen/AutoEq.
+ * Play and FOSS builds both refresh exclusively from [MIRROR_GZ_URL] using ETag/If-None-Match
+ * with a 7-day disk cache TTL. The snapshot bundled in assets serves as the offline fallback
+ * without duplicating the 12 MB JSONL on disk. Runtime never fetches jaakkopasanen/AutoEq or
+ * the non-commercial opra.roonlabs.net host.
  */
 object OpraRepository {
     const val MIRROR_GZ_URL = "https://innovibe.pl/opra/database_v1.jsonl.gz"
-    const val OFFICIAL_JSONL_URL = "https://opra.roonlabs.net/database_v1.jsonl"
     private const val ASSET_GZ = "opra/database_v1.jsonl.gz"
     /** AGP unpacks a `.gz` asset and stores it as `database_v1.jsonl` inside the APK. */
     private const val ASSET_JSONL = "opra/database_v1.jsonl"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 60_000
-    private const val MAX_JSONL_BYTES = 20 * 1024 * 1024
-    private const val MAX_GZ_BYTES = 4 * 1024 * 1024
+    internal const val MAX_GZ_BYTES = 4 * 1024 * 1024
+    internal const val MAX_JSONL_BYTES = 20 * 1024 * 1024
+    private const val DISK_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
     data class Loaded(
         val catalog: OpraCatalog.Catalog,
@@ -56,7 +60,7 @@ object OpraRepository {
         mutex.withLock {
             if (!forceRefresh) {
                 memory?.let { return@withLock Result.success(it.copy(fromCache = true)) }
-                readDisk(context)?.let {
+                readDisk(context, requireFresh = true)?.let {
                     memory = it
                     return@withLock Result.success(it)
                 }
@@ -66,7 +70,7 @@ object OpraRepository {
                 memory = it
                 return@withLock Result.success(it)
             }
-            readDisk(context)?.let {
+            readDisk(context, requireFresh = false)?.let {
                 memory = it
                 return@withLock Result.success(it)
             }
@@ -122,9 +126,10 @@ object OpraRepository {
     private fun etagFile(context: Context): File = File(cacheDir(context), "etag.txt")
     private fun sourceFile(context: Context): File = File(cacheDir(context), "source.txt")
 
-    private fun readDisk(context: Context): Loaded? {
+    private fun readDisk(context: Context, requireFresh: Boolean): Loaded? {
         val file = jsonlFile(context)
         if (!file.isFile || file.length() < 32L) return null
+        if (requireFresh && System.currentTimeMillis() - file.lastModified() >= DISK_TTL_MS) return null
         val catalog = runCatching { file.bufferedReader(Charsets.UTF_8).use { OpraCatalog.parse(it.lineSequence()) } }.getOrNull()
             ?: return null
         if (catalog.presets.isEmpty()) return null
@@ -132,33 +137,32 @@ object OpraRepository {
     }
 
     private fun loadBundled(context: Context): Loaded {
-        val jsonl = readBundledJsonl(context)
-        val catalog = OpraCatalog.parse(jsonl)
+        val catalog = parseBundled(context)
         if (catalog.presets.isEmpty()) throw IOException("Bundled OPRA catalog contained no presets")
-        writeAtomic(jsonlFile(context), jsonl)
-        writeAtomic(sourceFile(context), "bundled")
         return Loaded(catalog, catalog.presets.map { it.toEntry() }, fromCache = true)
     }
 
-    private fun readBundledJsonl(context: Context): String {
+    private fun parseBundled(context: Context): OpraCatalog.Catalog {
         val names = context.assets.list("opra")?.toSet().orEmpty()
         if (ASSET_GZ.substringAfterLast('/') in names) {
             return context.assets.open(ASSET_GZ).use { raw ->
-                GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).use { it.readText() }
+                GZIPInputStream(raw).bufferedReader(Charsets.UTF_8).use { OpraCatalog.parse(it.lineSequence()) }
             }
         }
         if (ASSET_JSONL.substringAfterLast('/') in names) {
-            return context.assets.open(ASSET_JSONL).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return context.assets.open(ASSET_JSONL).use { raw ->
+                raw.bufferedReader(Charsets.UTF_8).use { OpraCatalog.parse(it.lineSequence()) }
+            }
         }
         throw IOException("Bundled OPRA catalog is missing")
     }
 
     private fun refreshFromNetwork(context: Context): Loaded {
         val etag = etagFile(context).takeIf { it.isFile }?.readText()?.trim()?.ifBlank { null }
-        val mirror = runCatching { download(MIRROR_GZ_URL, MAX_GZ_BYTES, etag, gzip = true) }
-        val payload = mirror.getOrNull() ?: download(OFFICIAL_JSONL_URL, MAX_JSONL_BYTES, etag = null, gzip = false)
+        val payload = downloadGzipMirror(MIRROR_GZ_URL, etag)
         if (payload.notModified) {
-            return readDisk(context) ?: throw IOException("OPRA catalog not modified and cache is empty")
+            jsonlFile(context).takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
+            return readDisk(context, requireFresh = false) ?: throw IOException("OPRA catalog not modified and cache is empty")
         }
         val jsonl = payload.text ?: throw IOException("OPRA catalog download was empty")
         val catalog = OpraCatalog.parse(jsonl.lineSequence())
@@ -171,7 +175,7 @@ object OpraRepository {
 
     private data class Download(val url: String, val text: String?, val etag: String?, val notModified: Boolean)
 
-    private fun download(urlString: String, maxBytes: Int, etag: String?, gzip: Boolean): Download {
+    private fun downloadGzipMirror(urlString: String, etag: String?): Download {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
@@ -186,24 +190,34 @@ object OpraRepository {
                 return Download(urlString, null, etag, notModified = true)
             }
             if (code !in 200..299) throw IOException("HTTP $code for $urlString")
-            val bytes = conn.inputStream.use { input ->
-                val stream = if (gzip) GZIPInputStream(input) else input
-                stream.readBytesLimited(maxBytes)
+            val text = conn.inputStream.use { input ->
+                decodeGzipLimited(input, MAX_GZ_BYTES, MAX_JSONL_BYTES)
             }
-            val text = ImportFile.decode(bytes)
             return Download(urlString, text, conn.getHeaderField("ETag"), notModified = false)
         } finally {
             conn.disconnect()
         }
     }
 
-    private fun java.io.InputStream.readBytesLimited(maxBytes: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
+    internal fun decodeGzipLimited(
+        input: InputStream,
+        maxCompressedBytes: Int = MAX_GZ_BYTES,
+        maxDecompressedBytes: Int = MAX_JSONL_BYTES,
+    ): String {
+        val gzBytes = input.readBytesLimited(maxCompressedBytes, "Compressed OPRA catalog exceeds size limit")
+        val jsonlBytes = GZIPInputStream(ByteArrayInputStream(gzBytes)).use { gz ->
+            gz.readBytesLimited(maxDecompressedBytes, "Decompressed OPRA catalog exceeds size limit")
+        }
+        return ImportFile.decode(jsonlBytes)
+    }
+
+    private fun InputStream.readBytesLimited(maxBytes: Int, message: String): ByteArray {
+        val out = ByteArrayOutputStream()
         val buf = ByteArray(8192)
         while (true) {
             val n = read(buf)
             if (n < 0) break
-            if (out.size() + n > maxBytes) throw IOException("OPRA catalog exceeds size limit")
+            if (out.size() + n > maxBytes) throw IOException(message)
             out.write(buf, 0, n)
         }
         return out.toByteArray()
