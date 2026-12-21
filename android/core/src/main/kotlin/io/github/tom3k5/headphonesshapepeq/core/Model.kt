@@ -36,6 +36,7 @@ data class Band(
 )
 
 /** AutoEQ headphone measurement linked to a library profile so selecting the profile also selects the headphones on the DAC tab. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ProfileHeadphone(
     val name: String,
@@ -43,6 +44,12 @@ data class ProfileHeadphone(
     val rig: String? = null,
     val formFactor: String? = null,
     val relativeDir: String,
+    /** OPRA EQ id. Omitted from JSON while null so the existing library format stays readable. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val opraEqId: String? = null,
+    /** OPRA product id (`vendor::product`). Omitted from JSON while null. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val opraProductId: String? = null,
+    /** OPRA `details` text for the linked preset. Omitted from JSON while null. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val details: String? = null,
 ) {
     fun toEntry(): AutoEqCatalog.Entry = AutoEqCatalog.Entry(
         name = name,

@@ -623,7 +623,7 @@ object AutoEqTargets {
     private const val MAX_TARGET_FIT_TRIES = 14
     private val bandNumberPattern = Regex("""(?:^Band | band )(\d+)\b""")
 
-    private fun fitCurveForTarget(
+    internal fun fitCurveForTarget(
         rawDesiredDb: DoubleArray,
         fitDesiredDb: DoubleArray,
         initial: List<Band>,
@@ -782,6 +782,60 @@ object AutoEqTargets {
         val rmsLo = if (nLo > 0) sqrt(sqLo / nLo) else 0.0
         val rmsHi = if (nHi > 0) sqrt(sqHi / nHi) else 0.0
         return Triple(maxLo, rmsLo, rmsHi)
+    }
+
+    /**
+     * Desired A → B curve from catalog PEQ responses on [TARGET_GRID] at [Dsp.FS] (96 kHz).
+     * Default [form] is [ShelfForm.Q], matching OPRA shelf Q values and the AutoEq Original reconstruction.
+     * This is midrange-aligned `EQ_A − EQ_B`. It is not [simulateHeadphone] and not [simulateHeadphoneCrossRig].
+     * Catalog `gain_db` is a constant and cancels in the midrange alignment; it is not part of this curve.
+     */
+    fun peqSimulationDesiredDb(
+        sourceEq: ImportedEq,
+        targetEq: ImportedEq,
+        form: ShelfForm = ShelfForm.Q,
+        targetDeltaDb: DoubleArray? = null,
+    ): DoubleArray? {
+        if (targetDeltaDb != null && targetDeltaDb.size != GRID_POINTS) return null
+        val grid = TARGET_GRID
+        val src = alignToMidrangeZero(grid, Dsp.responseDb(sourceEq.bands, form, grid))
+        val dst = alignToMidrangeZero(grid, Dsp.responseDb(targetEq.bands, form, grid))
+        return DoubleArray(GRID_POINTS) { i ->
+            src[i] - dst[i] + (targetDeltaDb?.get(i) ?: 0.0)
+        }
+    }
+
+    /**
+     * Fits [peqSimulationDesiredDb] with [fitCurveForTarget] at scale 1.0.
+     * Preamp comes from the fitted response maximum, not from either catalog `gain_db`.
+     * Morph stays in [scaleBands] after the fit.
+     */
+    fun simulateFromPeq(
+        sourceEq: ImportedEq,
+        targetEq: ImportedEq,
+        target: DeviceTarget,
+        targetDeltaDb: DoubleArray? = null,
+        form: ShelfForm = ShelfForm.Q,
+    ): RetargetResult? {
+        val raw = peqSimulationDesiredDb(sourceEq, targetEq, form, targetDeltaDb) ?: return null
+        return fitCurveForTarget(raw, prepareFitDesired(raw, TARGET_GRID), emptyList(), target)
+    }
+
+    /**
+     * Original curve from a PEQ correction.
+     * With a target curve [targetCurveDb]: `T − EQ`.
+     * Without a target curve: `−EQ` (inverted correction, not a measured frequency response).
+     */
+    fun reconstructOriginalFromPeq(
+        eq: ImportedEq,
+        targetCurveDb: DoubleArray? = null,
+        grid: Dsp.FreqGrid = TARGET_GRID,
+        form: ShelfForm = ShelfForm.Q,
+    ): DoubleArray? {
+        val response = Dsp.responseDb(eq.bands, form, grid)
+        if (targetCurveDb == null) return DoubleArray(grid.size) { i -> -response[i] }
+        if (targetCurveDb.size != grid.size) return null
+        return DoubleArray(grid.size) { i -> targetCurveDb[i] - response[i] }
     }
 
     /** Scales non-pass filter gains of [baseBands] by [factor] (0.0..1.0), quantized to 0.1 dB within [caps]. */
