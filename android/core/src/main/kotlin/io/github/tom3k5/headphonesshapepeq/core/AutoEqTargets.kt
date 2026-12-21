@@ -11,9 +11,12 @@ import kotlin.math.sqrt
 /**
  * Target-curve catalogue and client-side retargeting for jaakkopasanen/AutoEq (`targets` CSV files).
  * Uses [EqSimplify.fitCurve] to recompute DAC-bounded PEQ filters against any selected headphone target curve.
+ *
+ * Runtime target CSV fetches deliberately track [AutoEqCatalog.RUNTIME_REF] (`master`) alongside the live index,
+ * while reproducible solver benchmarks use pinned [AutoEqCatalog.BENCHMARK_REVISION] (`7ae0f56`) test fixtures.
  */
 object AutoEqTargets {
-    const val BASE_TARGETS_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/targets/"
+    const val BASE_TARGETS_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/${AutoEqCatalog.RUNTIME_REF}/targets/"
     const val GRID_POINTS = 128
     val TARGET_GRID: Dsp.FreqGrid by lazy { Dsp.FreqGrid(Dsp.logFreqs(GRID_POINTS, Dsp.FMIN, Dsp.FMAX)) }
 

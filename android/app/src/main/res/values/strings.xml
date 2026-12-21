@@ -986,7 +986,7 @@
     <string name="tune_dac_offline_pill">Offline</string>
     <string name="dac_offline_header">HARDWARE &amp; HEADPHONES</string>
     <string name="dac_offline_title">No USB DAC connected</string>
-    <string name="dac_offline_detail">Your headphones remain active offline — shape curves and simulate models now, then send when you connect your DAC.</string>
+    <string name="dac_offline_detail">No DAC attached — edit local EQ and cached profiles offline, or fetch new AutoEQ models when online, then send when you connect your DAC.</string>
     <string name="autoeq_tab_models">Simulate model</string>
     <string name="autoeq_tab_targets">Target curves</string>
     <string name="autoeq_simulate_apply">APPLY TO EQ</string>
@@ -1005,8 +1005,8 @@
     <string name="onboarding_title">Welcome to HeadphonesShape PEQ</string>
     <string name="onboarding_dac_connected">Connected DAC: %1$s</string>
     <string name="onboarding_dac_permission">USB DAC detected — grant USB access to read device settings.</string>
-    <string name="onboarding_dac_none">No USB DAC detected right now — you can set up headphones offline.</string>
-    <string name="onboarding_body">1. Select the headphones plugged into your DAC on the DAC tab.\n2. Open EQ to pick a target curve or simulate another headphone model.\n3. Fine-tune, Hold to Send to DAC, and save profiles to Profiles.</string>
+    <string name="onboarding_dac_none">No USB DAC detected right now — you can edit local EQ offline without a DAC.</string>
+    <string name="onboarding_body">1. Select your headphones on the DAC tab (first AutoEQ download needs internet; cached afterwards).\n2. Open EQ to pick a target curve, simulate another model, or edit bands offline.\n3. Fine-tune, Hold to Send to DAC, and save profiles to Profiles.</string>
     <string name="onboarding_grant_usb">GRANT USB ACCESS</string>
     <string name="onboarding_pick_headphones">PICK HEADPHONES</string>
     <string name="tune_save_dialog_title">Save EQ profile</string>

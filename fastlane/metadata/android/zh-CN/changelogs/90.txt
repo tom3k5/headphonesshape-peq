@@ -1,0 +1,4 @@
+v1.0.0 (90) — 发布准备与 Google Play Billing 更新：
+- 显式初始化 Google Play Billing 连接（startConnection）并迁移至 Billing Library 9 的 Purchase.productsList（零编译警告）
+- 在所有语言商店说明与引导页中准确标注 USB-C DAC 读写限制及实机验证状态
+- 明确首次在线获取 AutoEQ 目录与本地调音、已保存配置及 USB DAC 离线使用的区别

@@ -17,6 +17,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
 
 class FeatureGateTest {
 
@@ -193,6 +194,30 @@ class FeatureGateTest {
                 priceAmountMicros = { it.priceAmountMicros },
                 offerToken = { it.offerToken },
             ),
+        )
+    }
+
+    @Test
+    fun `awaitBillingSetup handles initial success, duplicate disconnect callbacks, failure, and exceptions`() = runBlocking {
+        // Success followed by a later disconnect callback must resolve true without double-resuming.
+        assertTrue(
+            awaitBillingSetup { onResult ->
+                onResult(true)
+                onResult(false)
+            },
+        )
+        // Disconnect before setup finishes resolves false.
+        assertFalse(
+            awaitBillingSetup { onResult ->
+                onResult(false)
+                onResult(true)
+            },
+        )
+        // Synchronous exception during binding resolves false cleanly.
+        assertFalse(
+            awaitBillingSetup { _ ->
+                throw IllegalStateException("Play Store service unavailable")
+            },
         )
     }
 }

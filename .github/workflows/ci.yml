@@ -1,0 +1,158 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Build, Test, Lint & Policy Gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check git whitespace & LF hygiene
+        run: git diff --check
+
+      - name: Verify EN/PL/ZH strings.xml parity
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          from pathlib import Path
+
+          res = Path("android/app/src/main/res")
+          def load(path: Path):
+              root = ET.parse(path).getroot()
+              strings = {
+                  e.attrib["name"]
+                  for e in root.findall("string")
+                  if e.attrib.get("translatable", "true").lower() != "false"
+              }
+              plurals = {e.attrib["name"] for e in root.findall("plurals")}
+              return strings, plurals
+
+          en_s, en_p = load(res / "values/strings.xml")
+          for loc in ("values-pl", "values-zh"):
+              s, p = load(res / loc / "strings.xml")
+              missing_s = sorted(en_s - s)
+              extra_s = sorted(s - en_s)
+              missing_p = sorted(en_p - p)
+              extra_p = sorted(p - en_p)
+              if missing_s or extra_s or missing_p or extra_p:
+                  raise SystemExit(
+                      f"{loc} parity mismatch: missing_s={missing_s} extra_s={extra_s} "
+                      f"missing_p={missing_p} extra_p={extra_p}"
+                  )
+          print(f"Strings parity OK: {len(en_s)} strings, {len(en_p)} plurals across EN/PL/ZH")
+          PY
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install required Android SDK platform & build-tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-37.2" \
+            "build-tools;37.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Zero-warning Kotlin compilation check
+        working-directory: android
+        run: |
+          set -o pipefail
+          ./gradlew \
+            :core:compileKotlin \
+            :core:compileTestKotlin \
+            :app:compileReleaseKotlin \
+            :app:compileDebugKotlin \
+            :app:compilePlayKotlin \
+            :app:compileDebugAndroidTestKotlin \
+            --rerun-tasks --no-daemon 2>&1 | tee compile.log
+          if grep -qE '^w: ' compile.log; then
+            echo "ERROR: Kotlin compiler warnings detected!" >&2
+            grep -E '^w: ' compile.log >&2
+            exit 1
+          fi
+
+      - name: Run unit tests, Android Lint, and build FOSS & Play artifacts
+        working-directory: android
+        run: |
+          ./gradlew \
+            :core:test \
+            :app:testDebugUnitTest \
+            :app:testPlayUnitTest \
+            :app:lintDebug \
+            :app:lintRelease \
+            :app:lintPlay \
+            :app:assembleRelease \
+            :app:bundlePlay \
+            :app:assembleDebugAndroidTest \
+            --no-daemon
+
+  instrumented:
+    name: Instrumentation Tests (Android Emulator)
+    runs-on: ubuntu-latest
+    needs: verify
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install required Android SDK platform & build-tools
+        run: |
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
+          "$SDKMANAGER" --install \
+            "platform-tools" \
+            "platforms;android-37.2" \
+            "build-tools;37.0.0"
+
+      - name: Enable KVM group perms
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-home-cache-cleanup: true
+
+      - name: Run Compose instrumentation tests on Android API 35 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: default
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          working-directory: android
+          script: ./gradlew :app:connectedDebugAndroidTest --no-daemon

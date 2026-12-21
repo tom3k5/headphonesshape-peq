@@ -26,8 +26,9 @@ android {
         //noinspection OldTargetApi
         targetSdk = 36
         // Monotonic code above 79 so updates over v1.9.8-test6 preserve app data during `install -r`.
-        versionCode = 89
+        versionCode = 90
         versionName = "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "SHOW_DONATE_LINKS", "true")
         buildConfigField("boolean", "IS_PLAY_DISTRIBUTION", "false")
     }
@@ -277,4 +278,9 @@ dependencies {
     // Upgrade transitive fragment:1.0.0 pulled by play-services-base (billing-ktx) so ActivityResult APIs pass lint.
     "playImplementation"(libs.androidx.fragment)
     testImplementation(kotlin("test-junit", libs.versions.kotlin.get()))
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation(libs.compose.ui.test.junit4)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

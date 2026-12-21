@@ -1,0 +1,4 @@
+v1.0.0 (90) — Gotowość wydania i Google Play Billing:
+- Jawna inicjalizacja połączenia Google Play Billing (startConnection) i migracja do Purchase.productsList (Billing Library 9, zero ostrzeżeń)
+- Precyzyjne opisy trybów odczytu/zapisu oraz weryfikacji sprzętowej DAC-ów USB-C we wszystkich językach i onboardingu
+- Doprecyzowanie pierwszego pobrania katalogu AutoEQ online względem pracy offline dla lokalnego EQ, profili i DAC-ów USB

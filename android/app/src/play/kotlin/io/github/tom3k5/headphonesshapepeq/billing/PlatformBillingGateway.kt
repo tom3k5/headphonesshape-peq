@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.android.billingclient.api.AcknowledgePurchaseParams
 import com.android.billingclient.api.BillingClient
 import com.android.billingclient.api.BillingClient.BillingResponseCode
+import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingFlowParams
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.PendingPurchasesParams
@@ -25,6 +26,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /**
@@ -37,6 +40,7 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val connectMutex = Mutex()
 
     override val isBillingAvailable: Boolean = true
 
@@ -105,6 +109,7 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
 
     override fun refresh() {
         scope.launch {
+            if (!ensureConnected()) return@launch
             queryProductDetailsInternal()
             queryExistingPurchases(announceRestore = false)
         }
@@ -114,6 +119,11 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
         if (_entitlement.value == Entitlement.Pro) return
         scope.launch {
             _busy.value = true
+            if (!ensureConnected()) {
+                _busy.value = false
+                _message.value = BillingMessage.UNAVAILABLE
+                return@launch
+            }
             val details = cachedProductDetails ?: queryProductDetailsInternal()
             if (details == null) {
                 _busy.value = false
@@ -151,6 +161,11 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
     override fun restorePurchases() {
         scope.launch {
             _busy.value = true
+            if (!ensureConnected()) {
+                _message.value = BillingMessage.UNAVAILABLE
+                _busy.value = false
+                return@launch
+            }
             queryProductDetailsInternal()
             queryExistingPurchases(announceRestore = true)
             _busy.value = false
@@ -166,6 +181,34 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
         billingClient.endConnection()
     }
 
+    /**
+     * Establishes the initial Google Play Billing service connection via [BillingClient.startConnection]
+     * as documented for Billing Library 9, serializing concurrent callers so startup/onResume/tap flows
+     * share one setup handshake. Subsequent mid-session disconnects are handled by
+     * [BillingClient.Builder.enableAutoServiceReconnection], and any future call made while disconnected
+     * re-enters [BillingClient.startConnection] cleanly.
+     */
+    private suspend fun ensureConnected(): Boolean {
+        if (billingClient.isReady) return true
+        return connectMutex.withLock {
+            if (billingClient.isReady) return@withLock true
+            if (billingClient.connectionState == BillingClient.ConnectionState.CLOSED) return@withLock false
+            awaitBillingSetup { onResult ->
+                billingClient.startConnection(
+                    object : BillingClientStateListener {
+                        override fun onBillingSetupFinished(billingResult: BillingResult) {
+                            onResult(billingResult.responseCode == BillingResponseCode.OK)
+                        }
+
+                        override fun onBillingServiceDisconnected() {
+                            onResult(false)
+                        }
+                    },
+                )
+            }
+        }
+    }
+
     private fun selectOffer(details: ProductDetails): ProductDetails.OneTimePurchaseOfferDetails? =
         selectBestLifetimeOffer(
             offers = details.oneTimePurchaseOfferDetailsList.orEmpty(),
@@ -174,7 +217,11 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
             offerToken = { it.offerToken },
         )
 
+    private fun Purchase.containsProduct(productId: String): Boolean =
+        productsList.any { it.productId == productId }
+
     private suspend fun queryProductDetailsInternal(): ProductDetails? {
+        if (!ensureConnected()) return cachedProductDetails
         val product = QueryProductDetailsParams.Product.newBuilder()
             .setProductId(BillingGateway.SKU_PRO_LIFETIME)
             .setProductType(BillingClient.ProductType.INAPP)
@@ -193,6 +240,10 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
     }
 
     private suspend fun queryExistingPurchases(announceRestore: Boolean) {
+        if (!ensureConnected()) {
+            if (announceRestore) _message.value = BillingMessage.UNAVAILABLE
+            return
+        }
         val params = QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.INAPP)
             .build()
@@ -201,7 +252,7 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
             if (announceRestore) _message.value = BillingMessage.UNAVAILABLE
             return
         }
-        val matching = result.purchasesList.filter { BillingGateway.SKU_PRO_LIFETIME in it.products }
+        val matching = result.purchasesList.filter { it.containsProduct(BillingGateway.SKU_PRO_LIFETIME) }
         val purchased = matching.firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED }
         if (purchased != null) {
             val granted = ensureAcknowledged(purchased)
@@ -224,7 +275,7 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
     }
 
     private suspend fun processUpdatedPurchases(purchases: List<Purchase>) {
-        val matching = purchases.filter { BillingGateway.SKU_PRO_LIFETIME in it.products }
+        val matching = purchases.filter { it.containsProduct(BillingGateway.SKU_PRO_LIFETIME) }
         val purchased = matching.firstOrNull { it.purchaseState == Purchase.PurchaseState.PURCHASED }
         if (purchased != null) {
             val granted = ensureAcknowledged(purchased)
@@ -249,6 +300,7 @@ private class PlayBillingGateway(context: Context) : BillingGateway {
 
     private suspend fun ensureAcknowledged(purchase: Purchase): Boolean {
         if (purchase.isAcknowledged) return true
+        if (!ensureConnected()) return false
         val ackParams = AcknowledgePurchaseParams.newBuilder()
             .setPurchaseToken(purchase.purchaseToken)
             .build()

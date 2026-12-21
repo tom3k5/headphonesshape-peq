@@ -880,7 +880,7 @@
     <string name="tune_dac_offline_pill">Offline</string>
     <string name="dac_offline_header">SPRZĘT I SŁUCHAWKI</string>
     <string name="dac_offline_title">Brak podłączonego DAC USB</string>
-    <string name="dac_offline_detail">Twoje słuchawki pozostają aktywne offline — kształtuj wykres i symuluj inne modele, a po podłączeniu DAC-a wyślij ustawienia.</string>
+    <string name="dac_offline_detail">Brak podłączonego DAC-a — edytuj lokalny EQ i zapisane profile offline lub pobieraj nowe modele AutoEQ online, a potem wyślij po podłączeniu DAC-a.</string>
     <string name="autoeq_tab_models">Symuluj model</string>
     <string name="autoeq_tab_targets">Krzywe docelowe</string>
     <string name="autoeq_simulate_apply">ZASTOSUJ W EQ</string>
@@ -899,8 +899,8 @@
     <string name="onboarding_title">Witaj w HeadphonesShape PEQ</string>
     <string name="onboarding_dac_connected">Podłączony DAC: %1$s</string>
     <string name="onboarding_dac_permission">Wykryto USB DAC — przyznaj dostęp USB, aby odczytać ustawienia urządzenia.</string>
-    <string name="onboarding_dac_none">Nie wykryto teraz USB DAC — możesz skonfigurować słuchawki offline.</string>
-    <string name="onboarding_body">1. Wybierz słuchawki podłączone do DAC-a na zakładce DAC.\n2. Przejdź do EQ, aby wybrać krzywą docelową lub zasymulować inny model słuchawek.\n3. Dopracuj brzmienie, przytrzymaj Wysyłkę na DAC i zapisz profil w Profilach.</string>
+    <string name="onboarding_dac_none">Nie wykryto teraz USB DAC — możesz edytować lokalny EQ bez podłączonego DAC-a.</string>
+    <string name="onboarding_body">1. Wybierz słuchawki na zakładce DAC (pierwsze pobranie z AutoEQ wymaga internetu; potem działa z pamięci podręcznej).\n2. Przejdź do EQ, aby wybrać krzywą celu, zasymulować inny model lub edytować pasma offline.\n3. Dopracuj brzmienie, przytrzymaj Wysyłkę na DAC i zapisz profil w Profilach.</string>
     <string name="onboarding_grant_usb">PRZYZNAJ DOSTĘP USB</string>
     <string name="onboarding_pick_headphones">WYBIERZ SŁUCHAWKI</string>
     <string name="tune_save_dialog_title">Zapisz profil EQ</string>

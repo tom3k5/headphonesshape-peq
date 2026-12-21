@@ -1,0 +1,4 @@
+v1.0.0 (90) — Release readiness & Play Billing update:
+- Explicit Google Play Billing startConnection() lifecycle and Billing Library 9 Purchase.productsList migration (zero compiler warnings)
+- Accurate per-device USB-C DAC read/write & verification notes across all locales and onboarding
+- Clarified first-use online AutoEQ catalog fetch vs offline editing, saved profiles, and USB DAC tuning

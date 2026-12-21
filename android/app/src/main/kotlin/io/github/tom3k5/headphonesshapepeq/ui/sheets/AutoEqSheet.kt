@@ -107,7 +107,7 @@ private val SOURCES = listOf(
     "Rtings" to "Rtings",
 )
 
-private data class MyHeadphoneItem(
+internal data class MyHeadphoneItem(
     val entry: AutoEqCatalog.Entry,
     val note: String,
 )
@@ -806,7 +806,7 @@ fun AutoEqSheet(
 }
 
 @Composable
-private fun HeadphoneBrowser(
+internal fun HeadphoneBrowser(
     entries: List<AutoEqCatalog.Entry>,
     loading: Boolean,
     error: String?,

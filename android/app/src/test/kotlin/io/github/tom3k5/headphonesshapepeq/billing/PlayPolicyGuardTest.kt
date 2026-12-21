@@ -147,4 +147,15 @@ class PlayPolicyGuardTest {
         }
         assertTrue("google play billing" in lower, "PRIVACY_PLAY.md must disclose Google Play Billing")
     }
+
+    @Test
+    fun `Play billing gateway initializes startConnection and uses non-deprecated productsList`() {
+        val src = appSrcDir()
+        val gateway = File(src, "play/kotlin/io/github/tom3k5/headphonesshapepeq/billing/PlatformBillingGateway.kt")
+        assertTrue(gateway.isFile, "Play PlatformBillingGateway.kt must exist")
+        val code = gateway.readText()
+        assertTrue("startConnection(" in code, "PlayBillingGateway must call BillingClient.startConnection()")
+        assertTrue("productsList" in code, "PlayBillingGateway must use Purchase.productsList (Billing Library 9)")
+        assertFalse(".products)" in code || ".products " in code, "PlayBillingGateway must not use deprecated Purchase.products")
+    }
 }

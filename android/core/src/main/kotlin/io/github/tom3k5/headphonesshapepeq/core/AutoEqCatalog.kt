@@ -3,10 +3,17 @@ package io.github.tom3k5.headphonesshapepeq.core
 /**
  * Index parser and search helper for the jaakkopasanen/AutoEq headphone measurement catalogue (`results/INDEX.md`).
  * Pure JVM so both `:app` and `:core` unit tests share the exact URL and search behaviour.
+ *
+ * Revision policy: runtime fetches deliberately track upstream [RUNTIME_REF] (`master`) so newly measured
+ * headphone models become available without an app update (with on-disk caching for offline resilience),
+ * while reproducible solver benchmarks remain pinned to [BENCHMARK_REVISION] (`7ae0f56`) via fixed test fixtures
+ * in `android/core/src/test/resources/autoeq/`.
  */
 object AutoEqCatalog {
-    const val INDEX_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/INDEX.md"
-    const val BASE_RESULTS_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/master/results/"
+    const val RUNTIME_REF = "master"
+    const val BENCHMARK_REVISION = "7ae0f56"
+    const val INDEX_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/$RUNTIME_REF/results/INDEX.md"
+    const val BASE_RESULTS_URL = "https://raw.githubusercontent.com/jaakkopasanen/AutoEq/$RUNTIME_REF/results/"
     const val REPO_URL = "https://github.com/jaakkopasanen/AutoEq"
 
     data class Entry(
