@@ -1062,6 +1062,7 @@
     <string name="autoeq_source_my">MY</string>
     <string name="autoeq_my_recent">Recent</string>
     <string name="autoeq_my_profile">Profile: %1$s</string>
+    <string name="autoeq_my_remove_description">Remove from My</string>
     <string name="autoeq_my_empty">No recent headphones or headphone profiles yet</string>
     <string name="autoeq_search_in_all">Search all OPRA models</string>
     <string name="save_changes_title">Save profile changes</string>

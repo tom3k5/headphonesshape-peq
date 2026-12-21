@@ -1,8 +1,11 @@
 package io.github.tom3k5.headphonesshapepeq.ui.sheets
 
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -10,15 +13,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -37,30 +44,46 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.billing.Entitlement
@@ -84,10 +107,18 @@ import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.asString
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
+import io.github.tom3k5.headphonesshapepeq.ui.kit.SwipeFeel
+import io.github.tom3k5.headphonesshapepeq.ui.kit.layoutSign
+import io.github.tom3k5.headphonesshapepeq.ui.library.fullSwipeArmed
 import io.github.tom3k5.headphonesshapepeq.ui.lift
 import io.github.tom3k5.headphonesshapepeq.ui.oneDecimalDb
 import io.github.tom3k5.headphonesshapepeq.ui.pal
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -139,6 +170,7 @@ private fun rememberMyHeadphoneItems(
     val recentLabel = stringResource(R.string.autoeq_my_recent)
     val recentVersion = AutoEqRepository.recentVersion
     val activeProfiles = model.active.toList()
+    val hidden = remember(recentVersion) { AutoEqRepository.getHiddenMyHeadphones(context) }
     val recent = remember(recentVersion, maxItems) { AutoEqRepository.getRecentHeadphones(context, limit = maxItems) }
     val resolvedProfilePairs = remember(activeProfiles, indexEntries) {
         activeProfiles.mapNotNull { p ->
@@ -152,7 +184,7 @@ private fun rememberMyHeadphoneItems(
         resolvedProfilePairs.groupBy({ it.second.relativeDir }, { it.first })
     }
     val profileFormat = stringResource(R.string.autoeq_my_profile, "__PROFILE__")
-    return remember(recent, resolvedProfilePairs, profilesByDir, recentLabel, profileFormat, maxItems) {
+    return remember(recent, hidden, resolvedProfilePairs, profilesByDir, recentLabel, profileFormat, maxItems) {
         val seen = HashSet<String>()
         val out = ArrayList<MyHeadphoneItem>()
         fun profileNote(dir: String): String? {
@@ -162,12 +194,12 @@ private fun rememberMyHeadphoneItems(
             return profileFormat.replace("__PROFILE__", summary)
         }
         for (entry in recent) {
-            if (!seen.add(entry.relativeDir)) continue
+            if (entry.relativeDir in hidden || !seen.add(entry.relativeDir)) continue
             val note = listOfNotNull(recentLabel, profileNote(entry.relativeDir)).joinToString(" · ")
             out += MyHeadphoneItem(entry, note)
         }
         for ((_, entry) in resolvedProfilePairs) {
-            if (!seen.add(entry.relativeDir)) continue
+            if (entry.relativeDir in hidden || !seen.add(entry.relativeDir)) continue
             val note = profileNote(entry.relativeDir).orEmpty()
             out += MyHeadphoneItem(entry, note)
         }
@@ -223,6 +255,7 @@ fun HeadphonePickerSheet(
     onUpgradePro: (() -> Unit)? = null,
 ) {
     val c = pal
+    val context = LocalContext.current
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
     val state = rememberBottomSheetState(
@@ -268,6 +301,7 @@ fun HeadphonePickerSheet(
                 myItems = myItems,
                 onRetry = { index.refresh() },
                 onPick = { entry -> onSelect(entry) },
+                onRemoveMy = { entry -> AutoEqRepository.removeMyHeadphone(context, entry.relativeDir) },
                 myLimited = featureGate.maxMyHeadphones != null,
                 onUpgradePro = onUpgradePro,
             )
@@ -600,6 +634,7 @@ fun AutoEqSheet(
                             }
                             selected = entry
                         },
+                        onRemoveMy = { entry -> AutoEqRepository.removeMyHeadphone(context, entry.relativeDir) },
                         myLimited = featureGate.maxMyHeadphones != null,
                         onUpgradePro = onUpgradePro,
                         preferMyFilter = !forTune,
@@ -850,6 +885,7 @@ internal fun HeadphoneBrowser(
     myItems: List<MyHeadphoneItem>,
     onRetry: () -> Unit,
     onPick: (AutoEqCatalog.Entry) -> Unit,
+    onRemoveMy: ((AutoEqCatalog.Entry) -> Unit)? = null,
     myLimited: Boolean = false,
     onUpgradePro: (() -> Unit)? = null,
     preferMyFilter: Boolean = true,
@@ -857,9 +893,14 @@ internal fun HeadphoneBrowser(
     val c = pal
     val haptics = LocalHaptics.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
+    var openMyDir by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var userPickedFilter by remember { mutableStateOf(false) }
     var sourceFilter by remember { mutableStateOf(defaultHeadphoneSourceFilter(preferMyFilter, myItems.isNotEmpty())) }
+    LaunchedEffect(listState.isScrollInProgress, sourceFilter, query) {
+        if (listState.isScrollInProgress || sourceFilter != FILTER_MY) openMyDir = null
+    }
     LaunchedEffect(myItems.isNotEmpty(), preferMyFilter) {
         if (!userPickedFilter) {
             sourceFilter = defaultHeadphoneSourceFilter(preferMyFilter, myItems.isNotEmpty())
@@ -1033,28 +1074,50 @@ internal fun HeadphoneBrowser(
         else -> {
             LazyColumn(
                 Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp).testTag("autoeq_list"),
+                state = listState,
                 contentPadding = PaddingValues(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(Grid.GAP),
             ) {
                 items(results, key = { it.relativeDir }) { item ->
                     val myNote = if (isMyFilter) myNotesByDir[item.relativeDir] else null
                     val detailLine = listOfNotNull(myNote?.takeIf { it.isNotBlank() }, item.subtitle).joinToString(" · ")
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .clip(RoundedCornerShape(Radii.L))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable(role = Role.Button) {
+                    if (isMyFilter && onRemoveMy != null) {
+                        SwipeableMyHeadphoneRow(
+                            item = item,
+                            detailLine = detailLine,
+                            open = openMyDir == item.relativeDir,
+                            onOpenChange = { shouldOpen ->
+                                openMyDir = if (shouldOpen) item.relativeDir else if (openMyDir == item.relativeDir) null else openMyDir
+                            },
+                            onPick = {
+                                openMyDir = null
                                 haptics.tap()
                                 keyboard?.hide()
                                 onPick(item)
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            onRemove = {
+                                openMyDir = null
+                                onRemoveMy(item)
+                            },
+                        )
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .clip(RoundedCornerShape(Radii.L))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable(role = Role.Button) {
+                                    haptics.tap()
+                                    keyboard?.hide()
+                                    onPick(item)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 if (isMyFilter && myLimited && onUpgradePro != null) {
@@ -1079,6 +1142,234 @@ internal fun HeadphoneBrowser(
                     }
                 }
             }
+        }
+    }
+}
+
+private val MY_SWIPE_ACTION_WIDTH = 82.dp
+private val MY_SWIPE_FULL_MARGIN = 24.dp
+private val MY_SWIPE_PILL_INSET = 6.dp
+
+/**
+ * Swipe-left row for the MY headphones list matching the Profiles delete-pill gesture:
+ * partial swipe reveals the DELETE pill, full swipe arms with [SwipeFeel] tension and removes on release.
+ */
+@Composable
+private fun SwipeableMyHeadphoneRow(
+    item: AutoEqCatalog.Entry,
+    detailLine: String,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val c = pal
+    val haptics = LocalHaptics.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val sign = layoutSign()
+    val reveal = with(density) { MY_SWIPE_ACTION_WIDTH.toPx() }
+    val fullMargin = with(density) { MY_SWIPE_FULL_MARGIN.toPx() }
+    val rowShape = RoundedCornerShape(Radii.L)
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val under = MaterialTheme.colorScheme.surfaceContainerLow
+
+    var width by remember { mutableIntStateOf(1) }
+    var offset by remember { mutableFloatStateOf(0f) } // negative = right strip (DELETE) revealed
+    var anim by remember { mutableStateOf<Job?>(null) }
+    var fullSwipeStart by remember { mutableStateOf<Float?>(null) }
+
+    fun fullAt() = maxOf(0.55f * width, reveal + fullMargin)
+
+    fun animateTo(target: Float) {
+        anim?.cancel()
+        anim = scope.launch { animate(offset, target) { v, _ -> offset = v } }
+    }
+
+    val resting = rememberUpdatedState(if (open) -reveal else 0f)
+    LaunchedEffect(open, reveal) {
+        if (offset != resting.value || anim?.isActive == true) animateTo(resting.value)
+    }
+    LaunchedEffect(fullMargin, reveal) {
+        var was = false
+        snapshotFlow { fullSwipeArmed(-offset, fullAt(), fullSwipeStart) }.distinctUntilChanged().collectLatest { armed ->
+            if (armed) haptics.swipeSnap() else if (was && fullSwipeStart != null) haptics.threshold(false)
+            was = armed
+        }
+    }
+
+    val openNow = rememberUpdatedState(open)
+    val setOpen = rememberUpdatedState(onOpenChange)
+    val pickNow = rememberUpdatedState(onPick)
+    val removeNow = rememberUpdatedState(onRemove)
+    val deleteLabel = stringResource(R.string.library_action_delete)
+    val deleteDescription = stringResource(R.string.autoeq_my_remove_description)
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .onSizeChanged { width = it.width }
+            .clip(rowShape)
+            .background(under)
+            .pointerInput(item.relativeDir, sign, reveal) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val slop = viewConfiguration.touchSlop
+                    val wasOpen = openNow.value || offset < -1f
+                    var total = Offset.Zero
+                    // 1 = tap, 2 = horizontal swipe, 3 = not ours (vertical scroll / sheet drag)
+                    var phase = 3
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (ch.changedToUp()) {
+                            phase = if (ch.isConsumed) 3 else 1
+                            break
+                        }
+                        if (ch.isConsumed) break
+                        total += ch.positionChange().let { Offset(it.x * sign, it.y) }
+                        if (total.getDistance() > slop) {
+                            val horizontal = abs(total.x) > abs(total.y)
+                            if (horizontal && (wasOpen || total.x < 0f)) {
+                                ch.consume()
+                                phase = 2
+                            }
+                            break
+                        }
+                    }
+                    when (phase) {
+                        1 -> if (wasOpen) setOpen.value(false) else pickNow.value()
+                        2 -> {
+                            anim?.cancel()
+                            fullSwipeStart = if (wasOpen) abs(offset) else 0f
+                            var x = offset + total.x
+                            val tension = SwipeFeel(haptics)
+                            val feelTension = {
+                                val shownNow = -offset
+                                val fullPx = fullAt()
+                                tension.move(shownNow, fullPx, fullSwipeArmed(shownNow, fullPx, fullSwipeStart))
+                            }
+                            tension.start(abs(offset))
+                            var released = false
+                            val fireFull = try {
+                                offset = x.coerceIn(-width.toFloat(), 0f)
+                                feelTension()
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                    if (ch.changedToUp()) {
+                                        released = true
+                                        break
+                                    }
+                                    if (!ch.pressed || ch.isConsumed) return@awaitEachGesture
+                                    x += ch.positionChange().x * sign
+                                    ch.consume()
+                                    offset = x.coerceIn(-width.toFloat(), 0f)
+                                    feelTension()
+                                }
+                                fullSwipeArmed(-offset, fullAt(), fullSwipeStart)
+                            } finally {
+                                fullSwipeStart = null
+                                if (!released) offset = resting.value
+                            }
+                            val shown = -offset
+                            when {
+                                fireFull -> {
+                                    setOpen.value(false)
+                                    anim?.cancel()
+                                    offset = 0f
+                                    haptics.commit()
+                                    removeNow.value()
+                                }
+                                shown > reveal / 2f -> {
+                                    setOpen.value(true)
+                                    animateTo(-reveal)
+                                }
+                                else -> {
+                                    setOpen.value(false)
+                                    animateTo(0f)
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                onClick {
+                    if (openNow.value) setOpen.value(false) else pickNow.value()
+                    true
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction(deleteDescription) {
+                        setOpen.value(false)
+                        haptics.commit()
+                        removeNow.value()
+                        true
+                    },
+                )
+            }
+            .testTag("my_row_${item.relativeDir}"),
+    ) {
+        val revealedPx = (-offset).coerceAtLeast(0f)
+        val progress = (revealedPx / reveal).coerceIn(0f, 1f)
+        val pillWidthDp = with(density) { (revealedPx - MY_SWIPE_PILL_INSET.toPx()).coerceAtLeast(0f).toDp() }
+        if (revealedPx > 1f) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(vertical = MY_SWIPE_PILL_INSET)
+                    .padding(end = MY_SWIPE_PILL_INSET)
+                    .width(pillWidthDp)
+                    .fillMaxHeight()
+                    .clip(rowShape)
+                    .drawBehind { drawRect(c.text, alpha = progress) }
+                    .clickable(enabled = open) {
+                        setOpen.value(false)
+                        offset = 0f
+                        haptics.commit()
+                        removeNow.value()
+                    }
+                    .semantics {
+                        if (open) contentDescription = deleteDescription else hideFromAccessibility()
+                    }
+                    .testTag("my_row_${item.relativeDir}_delete"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    modifier = Modifier.graphicsLayer { alpha = progress },
+                ) {
+                    Icon(
+                        MaterialIcons.Outlined.Delete,
+                        contentDescription = null,
+                        tint = c.bg,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        deleteLabel,
+                        style = Type.segment,
+                        color = c.bg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier
+                .offset { IntOffset(offset.roundToInt(), 0) }
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .clip(rowShape)
+                .background(surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

@@ -19,6 +19,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.tom3k5.headphonesshapepeq.billing.BillingGateway
 import io.github.tom3k5.headphonesshapepeq.billing.BillingMessage
@@ -35,6 +37,7 @@ import io.github.tom3k5.headphonesshapepeq.ui.LicencesScreen
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.kit.rememberHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.HeadphoneBrowser
+import io.github.tom3k5.headphonesshapepeq.ui.sheets.MyHeadphoneItem
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.SaveProfileDialog
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.WelcomeOnboardingDialog
 import io.github.tom3k5.headphonesshapepeq.usb.DeviceController
@@ -226,6 +229,47 @@ class ReleaseReadinessUiTest {
 
         assertEquals(1, retries)
         composeRule.onNodeWithText("Sennheiser HD 600").assertIsDisplayed()
+    }
+
+    @Test
+    fun myHeadphones_fullSwipeLeftRemovesItem() {
+        val sampleEntry = AutoEqCatalog.Entry(
+            name = "Sennheiser HD 600",
+            source = "oratory1990",
+            rig = null,
+            formFactor = "over-ear",
+            relativeDir = "opra::sennheiser::hd_600",
+        )
+        var myItems by mutableStateOf(listOf(MyHeadphoneItem(sampleEntry, "Recent")))
+        var removed: AutoEqCatalog.Entry? = null
+
+        composeRule.setContent {
+            TestHost {
+                Column {
+                    HeadphoneBrowser(
+                        entries = listOf(sampleEntry),
+                        loading = false,
+                        error = null,
+                        myItems = myItems,
+                        onRetry = {},
+                        onPick = {},
+                        onRemoveMy = { item ->
+                            removed = item
+                            myItems = myItems.filterNot { it.entry.relativeDir == item.relativeDir }
+                        },
+                        preferMyFilter = true,
+                    )
+                }
+            }
+        }
+
+        composeRule.onNodeWithTag("my_row_${sampleEntry.relativeDir}")
+            .assertIsDisplayed()
+            .performTouchInput { swipeLeft(startX = right - 12f, endX = left + 12f) }
+        composeRule.waitForIdle()
+
+        assertEquals(sampleEntry, removed)
+        composeRule.onNodeWithTag("my_row_${sampleEntry.relativeDir}").assertDoesNotExist()
     }
 
     @Test

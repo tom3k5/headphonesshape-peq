@@ -958,6 +958,7 @@
     <string name="autoeq_source_my">MOJE</string>
     <string name="autoeq_my_recent">Ostatnie</string>
     <string name="autoeq_my_profile">Profil: %1$s</string>
+    <string name="autoeq_my_remove_description">Usuń z Moje</string>
     <string name="autoeq_my_empty">Brak ostatnich słuchawek ani aktywnych profili ze słuchawkami</string>
     <string name="autoeq_search_in_all">Szukaj we wszystkich modelach OPRA</string>
     <string name="save_changes_title">Zapisz zmiany profilu</string>

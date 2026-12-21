@@ -41,6 +41,9 @@ object AutoEqRepository {
     @Volatile
     private var recentHeadphonesCache: List<AutoEqCatalog.Entry>? = null
 
+    @Volatile
+    private var hiddenMyHeadphonesCache: Set<String>? = null
+
     /** Increments whenever the MRU recent headphones list changes so Compose consumers can re-read. */
     var recentVersion by mutableIntStateOf(0)
         private set
@@ -150,6 +153,7 @@ object AutoEqRepository {
     private const val KEY_PREFIX = "dac:"
     private const val LAST_HEADPHONE_KEY = "last_connected_headphone"
     private const val RECENT_HEADPHONES_KEY = "recent_headphones"
+    private const val HIDDEN_MY_HEADPHONES_KEY = "hidden_my_headphones"
     private const val MAX_RECENT_HEADPHONES = 12
     private const val CLEARED_SENTINEL = "__cleared__"
     private const val TARGET_PREFIX = "target:"
@@ -208,6 +212,25 @@ object AutoEqRepository {
         return arr.toString()
     }
 
+    private fun parseHiddenSet(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildSet(arr.length()) {
+                for (i in 0 until arr.length()) {
+                    val dir = arr.optString(i)
+                    if (dir.isNotBlank()) add(dir)
+                }
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    private fun encodeHiddenSet(dirs: Set<String>): String {
+        val arr = JSONArray()
+        for (dir in dirs) arr.put(dir)
+        return arr.toString()
+    }
+
     fun warmPrefs(context: Context) {
         if (prefsWarmed) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -240,18 +263,57 @@ object AutoEqRepository {
                     }
                 }
             }
+            if (hiddenMyHeadphonesCache == null) {
+                hiddenMyHeadphonesCache = parseHiddenSet(snapshot[HIDDEN_MY_HEADPHONES_KEY] as? String)
+            }
             if (recentHeadphonesCache == null) {
-                val storedRecent = parseRecentList(snapshot[RECENT_HEADPHONES_KEY] as? String)
-                recentHeadphonesCache = if (storedRecent.isNotEmpty()) {
+                val rawRecent = snapshot[RECENT_HEADPHONES_KEY] as? String
+                val storedRecent = parseRecentList(rawRecent)
+                recentHeadphonesCache = if (rawRecent != null) {
                     storedRecent
                 } else {
+                    val hidden = hiddenMyHeadphonesCache.orEmpty()
                     (listOfNotNull(lastHeadphone) + dacEntries)
+                        .filterNot { it.relativeDir in hidden }
                         .distinctBy { it.relativeDir }
                         .take(MAX_RECENT_HEADPHONES)
                 }
             }
             prefsWarmed = true
         }
+    }
+
+    fun getHiddenMyHeadphones(context: Context): Set<String> {
+        return hiddenMyHeadphonesCache ?: run {
+            warmPrefs(context)
+            hiddenMyHeadphonesCache ?: emptySet()
+        }
+    }
+
+    fun removeMyHeadphone(context: Context, relativeDir: String) {
+        if (relativeDir.isBlank()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        synchronized(prefsLock) {
+            val existingRecent = recentHeadphonesCache ?: parseRecentList(prefs.getString(RECENT_HEADPHONES_KEY, null))
+            val updatedRecent = existingRecent.filterNot { it.relativeDir == relativeDir }
+            recentHeadphonesCache = updatedRecent
+
+            val existingHidden = hiddenMyHeadphonesCache ?: parseHiddenSet(prefs.getString(HIDDEN_MY_HEADPHONES_KEY, null))
+            val updatedHidden = existingHidden + relativeDir
+            hiddenMyHeadphonesCache = updatedHidden
+
+            val lastHp = (headphoneCache[LAST_HEADPHONE_KEY] as? AutoEqCatalog.Entry)
+                ?: prefs.getString(LAST_HEADPHONE_KEY, null)?.let(::parseHeadphone)
+            val clearLast = lastHp?.relativeDir == relativeDir
+            if (clearLast) headphoneCache.remove(LAST_HEADPHONE_KEY)
+
+            prefs.edit {
+                putString(RECENT_HEADPHONES_KEY, encodeRecentList(updatedRecent))
+                    .putString(HIDDEN_MY_HEADPHONES_KEY, encodeHiddenSet(updatedHidden))
+                if (clearLast) remove(LAST_HEADPHONE_KEY)
+            }
+        }
+        recentVersion++
     }
 
     fun getRecentHeadphones(context: Context, limit: Int? = null): List<AutoEqCatalog.Entry> {
@@ -304,10 +366,14 @@ object AutoEqRepository {
             val updatedRecent = (listOf(entry) + existingRecent.filterNot { it.relativeDir == entry.relativeDir })
                 .take(MAX_RECENT_HEADPHONES)
             recentHeadphonesCache = updatedRecent
+            val existingHidden = hiddenMyHeadphonesCache ?: parseHiddenSet(prefs.getString(HIDDEN_MY_HEADPHONES_KEY, null))
+            val updatedHidden = existingHidden - entry.relativeDir
+            hiddenMyHeadphonesCache = updatedHidden
             prefs.edit {
                 putString("$KEY_PREFIX$dacKey", json)
                     .putString(LAST_HEADPHONE_KEY, json)
                     .putString(RECENT_HEADPHONES_KEY, encodeRecentList(updatedRecent))
+                    .putString(HIDDEN_MY_HEADPHONES_KEY, encodeHiddenSet(updatedHidden))
             }
         }
         recentVersion++
