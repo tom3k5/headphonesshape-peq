@@ -911,6 +911,9 @@
     <string name="autoeq_fit_rms">RMS %.2f dB (20–10k)</string>
     <string name="autoeq_fit_rms_hi">&gt;10k: %.1f dB</string>
     <string name="autoeq_refresh">Refresh OPRA catalogue</string>
+    <string name="autoeq_refresh_updated">OPRA catalogue updated</string>
+    <string name="autoeq_refresh_up_to_date">OPRA catalogue is up to date</string>
+    <string name="autoeq_refresh_offline">Offline — using saved OPRA catalogue</string>
     <string name="autoeq_search_label">Headphone or IEM model</string>
     <string name="autoeq_search_hint">e.g. HD 600, Blessing 3, Chu II</string>
     <string name="autoeq_clear_search">Clear search</string>

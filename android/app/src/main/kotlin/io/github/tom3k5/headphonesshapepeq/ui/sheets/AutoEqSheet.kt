@@ -97,6 +97,7 @@ import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.Importer
 import io.github.tom3k5.headphonesshapepeq.model.Notice
+import io.github.tom3k5.headphonesshapepeq.model.OpraRepository
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
@@ -117,6 +118,7 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
@@ -211,11 +213,14 @@ private class AutoEqIndexState {
     var entries by mutableStateOf<List<AutoEqCatalog.Entry>>(emptyList())
     var loading by mutableStateOf(true)
     var error by mutableStateOf<String?>(null)
+    var refreshStatus by mutableStateOf<String?>(null)
+    var refreshMessageTick by mutableIntStateOf(0)
     var refreshTick by mutableIntStateOf(0)
     var forceRefresh by mutableStateOf(false)
 
     fun refresh() {
         forceRefresh = true
+        refreshStatus = null
         refreshTick++
     }
 }
@@ -226,18 +231,69 @@ private fun rememberAutoEqIndexState(skipLoad: Boolean = false): AutoEqIndexStat
     val resources = LocalResources.current
     val state = remember { AutoEqIndexState() }
     val skipNow = rememberUpdatedState(skipLoad)
+    LaunchedEffect(state.refreshMessageTick) {
+        if (state.refreshMessageTick == 0 || state.refreshStatus == null) return@LaunchedEffect
+        delay(3_000L)
+        state.refreshStatus = null
+    }
     LaunchedEffect(state.refreshTick) {
-        if (skipNow.value && state.entries.isNotEmpty()) return@LaunchedEffect
+        val force = state.forceRefresh
+        if (!force && skipNow.value && state.entries.isNotEmpty()) return@LaunchedEffect
         state.loading = true
         state.error = null
-        val force = state.forceRefresh
         state.forceRefresh = false
+        val startedAt = if (force) System.currentTimeMillis() else 0L
         val res = AutoEqRepository.loadIndex(context.applicationContext, forceRefresh = force)
+        if (force) {
+            val remaining = 250L - (System.currentTimeMillis() - startedAt)
+            if (remaining > 0L) delay(remaining)
+        }
         state.loading = false
-        res.onSuccess { state.entries = it.entries }
-            .onFailure { state.error = it.message ?: resources.getString(R.string.autoeq_error_generic) }
+        res.onSuccess { loaded ->
+            state.entries = loaded.entries
+            if (force) {
+                state.refreshStatus = when (loaded.status) {
+                    OpraRepository.RefreshStatus.UPDATED -> resources.getString(R.string.autoeq_refresh_updated)
+                    OpraRepository.RefreshStatus.UP_TO_DATE -> resources.getString(R.string.autoeq_refresh_up_to_date)
+                    OpraRepository.RefreshStatus.OFFLINE_FALLBACK -> resources.getString(R.string.autoeq_refresh_offline)
+                    OpraRepository.RefreshStatus.LOADED -> resources.getString(R.string.autoeq_refresh_up_to_date)
+                }
+                state.refreshMessageTick++
+            }
+        }.onFailure {
+            val msg = it.message ?: resources.getString(R.string.autoeq_error_generic)
+            state.error = msg
+            if (force) {
+                state.refreshStatus = resources.getString(R.string.autoeq_refresh_offline)
+                state.refreshMessageTick++
+            }
+        }
     }
     return state
+}
+
+@Composable
+private fun CatalogRefreshButton(
+    loading: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+) {
+    val c = pal
+    IconButton(
+        onClick = onClick,
+        enabled = !loading,
+        modifier = Modifier.size(48.dp).testTag(tag),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = c.accent,
+            )
+        } else {
+            Icon(MaterialIcons.Rounded.Refresh, contentDescription = stringResource(R.string.autoeq_refresh), tint = c.textDim)
+        }
+    }
 }
 
 /**
@@ -261,7 +317,6 @@ fun HeadphonePickerSheet(
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        confirmValueChange = { it != SheetValue.Hidden },
     )
     val index = rememberAutoEqIndexState()
     val myItems = rememberMyHeadphoneItems(model, index.entries, maxItems = featureGate.maxMyHeadphones)
@@ -282,16 +337,22 @@ fun HeadphonePickerSheet(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SheetTitle(stringResource(R.string.headphones_picker_title))
-                    val sub = current?.let { "${it.name} · ${it.source}" } ?: stringResource(R.string.dac_headphones_default_detail, dacName)
-                    Text(sub, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = index.refreshStatus
+                        ?: current?.let { "${it.name} · ${it.source}" }
+                        ?: stringResource(R.string.dac_headphones_default_detail, dacName)
+                    Text(
+                        sub,
+                        style = Type.small,
+                        color = if (index.refreshStatus != null) c.accent else c.textDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                IconButton(
+                CatalogRefreshButton(
+                    loading = index.loading,
                     onClick = { haptics.tap(); index.refresh() },
-                    enabled = !index.loading,
-                    modifier = Modifier.size(48.dp).testTag("headphones_refresh"),
-                ) {
-                    Icon(MaterialIcons.Rounded.Refresh, contentDescription = stringResource(R.string.autoeq_refresh), tint = c.textDim)
-                }
+                    tag = "headphones_refresh",
+                )
             }
 
             HeadphoneBrowser(
@@ -347,7 +408,6 @@ fun AutoEqSheet(
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        confirmValueChange = { it != SheetValue.Hidden },
     )
 
     var selected by remember { mutableStateOf<AutoEqCatalog.Entry?>(null) }
@@ -504,22 +564,22 @@ fun AutoEqSheet(
                     SheetTitle(stringResource(if (forTune) R.string.autoeq_title else R.string.library_autoeq))
                     val targetCaps = model.importTarget.caps
                     val countNote = if (index.entries.isNotEmpty() && selected == null) " · ${index.entries.size}" else ""
+                    val sub = index.refreshStatus
+                        ?: (pluralStringResource(R.plurals.autoeq_target_line, targetCaps.bands, targetCaps.name, targetCaps.bands) + countNote)
                     Text(
-                        pluralStringResource(R.plurals.autoeq_target_line, targetCaps.bands, targetCaps.name, targetCaps.bands) + countNote,
+                        sub,
                         style = Type.small,
-                        color = c.textDim,
+                        color = if (index.refreshStatus != null) c.accent else c.textDim,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (selected == null) {
-                    IconButton(
+                    CatalogRefreshButton(
+                        loading = index.loading,
                         onClick = { haptics.tap(); index.refresh() },
-                        enabled = !index.loading,
-                        modifier = Modifier.size(48.dp).testTag("autoeq_refresh"),
-                    ) {
-                        Icon(MaterialIcons.Rounded.Refresh, contentDescription = stringResource(R.string.autoeq_refresh), tint = c.textDim)
-                    }
+                        tag = "autoeq_refresh",
+                    )
                 }
             }
 

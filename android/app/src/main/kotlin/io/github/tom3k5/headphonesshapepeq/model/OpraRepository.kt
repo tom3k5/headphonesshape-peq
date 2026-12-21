@@ -38,10 +38,13 @@ object OpraRepository {
     internal const val MAX_JSONL_BYTES = 20 * 1024 * 1024
     private const val DISK_TTL_MS = 7L * 24L * 60L * 60L * 1000L
 
+    enum class RefreshStatus { LOADED, UPDATED, UP_TO_DATE, OFFLINE_FALLBACK }
+
     data class Loaded(
         val catalog: OpraCatalog.Catalog,
         val entries: List<AutoEqCatalog.Entry>,
         val fromCache: Boolean,
+        val status: RefreshStatus = if (fromCache) RefreshStatus.LOADED else RefreshStatus.UPDATED,
     )
 
     @Volatile
@@ -56,11 +59,11 @@ object OpraRepository {
 
     suspend fun load(context: Context, forceRefresh: Boolean = false): Result<Loaded> = withContext(Dispatchers.IO) {
         if (!forceRefresh) {
-            memory?.let { return@withContext Result.success(it.copy(fromCache = true)) }
+            memory?.let { return@withContext Result.success(it.copy(fromCache = true, status = RefreshStatus.LOADED)) }
         }
         mutex.withLock {
             if (!forceRefresh) {
-                memory?.let { return@withLock Result.success(it.copy(fromCache = true)) }
+                memory?.let { return@withLock Result.success(it.copy(fromCache = true, status = RefreshStatus.LOADED)) }
                 readDisk(context, requireFresh = true)?.let {
                     memory = it
                     return@withLock Result.success(it)
@@ -71,14 +74,17 @@ object OpraRepository {
                 memory = it
                 return@withLock Result.success(it)
             }
+            val fallbackStatus = if (forceRefresh) RefreshStatus.OFFLINE_FALLBACK else RefreshStatus.LOADED
             readDisk(context, requireFresh = false)?.let {
-                memory = it
-                return@withLock Result.success(it)
+                val out = it.copy(status = fallbackStatus)
+                memory = out
+                return@withLock Result.success(out)
             }
             runCatching { loadBundled(context) }.fold(
                 onSuccess = {
-                    memory = it
-                    Result.success(it)
+                    val out = it.copy(status = fallbackStatus)
+                    memory = out
+                    Result.success(out)
                 },
                 onFailure = { bundledError ->
                     Result.failure(refreshed.exceptionOrNull() ?: bundledError)
@@ -168,7 +174,8 @@ object OpraRepository {
             jsonlFile(context).takeIf { it.isFile }?.setLastModified(System.currentTimeMillis())
             payload.etag?.let { writeAtomic(etagFile(context), it) }
             payload.lastModified?.let { writeAtomic(lastModifiedFile(context), it) }
-            return readDisk(context, requireFresh = false) ?: throw IOException("OPRA catalog not modified and cache is empty")
+            return readDisk(context, requireFresh = false)?.copy(status = RefreshStatus.UP_TO_DATE)
+                ?: throw IOException("OPRA catalog not modified and cache is empty")
         }
         val jsonl = payload.text ?: throw IOException("OPRA catalog download was empty")
         val catalog = OpraCatalog.parse(jsonl.lineSequence())
@@ -177,7 +184,7 @@ object OpraRepository {
         payload.etag?.let { writeAtomic(etagFile(context), it) }
         payload.lastModified?.let { writeAtomic(lastModifiedFile(context), it) }
         writeAtomic(sourceFile(context), payload.url)
-        return Loaded(catalog, catalog.presets.map { it.toEntry() }, fromCache = false)
+        return Loaded(catalog, catalog.presets.map { it.toEntry() }, fromCache = false, status = RefreshStatus.UPDATED)
     }
 
     internal data class Download(

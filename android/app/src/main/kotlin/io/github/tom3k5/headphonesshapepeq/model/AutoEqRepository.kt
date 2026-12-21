@@ -27,6 +27,7 @@ object AutoEqRepository {
     data class IndexState(
         val entries: List<AutoEqCatalog.Entry>,
         val fromCache: Boolean,
+        val status: OpraRepository.RefreshStatus = OpraRepository.RefreshStatus.LOADED,
     )
 
     private val memoryOriginalCurves = ConcurrentHashMap<String, DoubleArray>()
@@ -54,7 +55,7 @@ object AutoEqRepository {
     private var prefsWarmed = false
 
     suspend fun loadIndex(context: Context, forceRefresh: Boolean = false): Result<IndexState> =
-        OpraRepository.load(context, forceRefresh).map { IndexState(it.entries, it.fromCache) }
+        OpraRepository.load(context, forceRefresh).map { IndexState(it.entries, it.fromCache, it.status) }
 
     suspend fun fetchProfile(context: Context, entry: AutoEqCatalog.Entry): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
