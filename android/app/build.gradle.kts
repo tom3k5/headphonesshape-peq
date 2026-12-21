@@ -81,6 +81,8 @@ android {
         //   android/wsl-build.sh :app:bundlePlay  ->  app/build/outputs/bundle/play/app-play.aab
         create("play") {
             initWith(getByName("release"))
+            // Include native debug information when a dependency supplies it.
+            ndk { debugSymbolLevel = "FULL" }
             buildConfigField("boolean", "SHOW_DONATE_LINKS", "false")
             buildConfigField("boolean", "IS_PLAY_DISTRIBUTION", "true")
             matchingFallbacks += "release"

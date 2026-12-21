@@ -24,6 +24,9 @@ jobs:
       - name: Check git whitespace & LF hygiene
         run: git diff --check
 
+      - name: Test native symbol inspection
+        run: python3 -m unittest discover -s tools/tests -v
+
       - name: Verify EN/PL/ZH strings.xml parity
         run: |
           python3 - <<'PY'
@@ -108,6 +111,9 @@ jobs:
             :app:bundlePlay \
             :app:assembleDebugAndroidTest \
             --no-daemon
+
+      - name: Inspect Play native symbols
+        run: python3 tools/check_native_debug_symbols.py android/app/build/outputs/bundle/play/app-play.aab --github-annotations
 
   instrumented:
     name: Instrumentation Tests (Android Emulator)
