@@ -1,0 +1,2 @@
+v1.0.0 (94) — Internal test build.
+- The About screen and footer now show the release name and build number.

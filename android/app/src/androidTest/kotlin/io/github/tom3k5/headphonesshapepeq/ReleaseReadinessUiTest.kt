@@ -31,6 +31,7 @@ import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.ProfileNames
 import io.github.tom3k5.headphonesshapepeq.model.ProfileStore
 import io.github.tom3k5.headphonesshapepeq.ui.HeadphonesShapeTheme
+import io.github.tom3k5.headphonesshapepeq.ui.LicencesScreen
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.kit.rememberHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.HeadphoneBrowser
@@ -65,6 +66,18 @@ class ReleaseReadinessUiTest {
 
     @get:Rule
     val composeRule = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun about_showsReleaseNameAndBuildCode() {
+        composeRule.setContent {
+            TestHost { LicencesScreen(onClose = {}) }
+        }
+
+        composeRule.onNodeWithText(
+            "HeadphonesShape PEQ ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+            substring = true,
+        ).assertIsDisplayed()
+    }
 
     @Composable
     private fun TestHost(content: @Composable () -> Unit) {

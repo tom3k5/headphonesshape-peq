@@ -125,6 +125,7 @@ import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.BuildConfig
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
+import io.github.tom3k5.headphonesshapepeq.ui.appVersionLabel
 import io.github.tom3k5.headphonesshapepeq.ui.DeviceStatus
 import io.github.tom3k5.headphonesshapepeq.ui.TabHeader
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
@@ -760,7 +761,7 @@ private fun LibraryBottomFooter(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                "${stringResource(R.string.library_about)} · ${BuildConfig.VERSION_NAME}",
+                "${stringResource(R.string.library_about)} · $appVersionLabel",
                 style = Type.small, color = c.textMute, maxLines = 2, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
             )
         }

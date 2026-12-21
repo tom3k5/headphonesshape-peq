@@ -1,0 +1,2 @@
+v1.0.0 (94) — Wersja do testów wewnętrznych.
+- Ekran „O aplikacji” i stopka pokazują nazwę wydania oraz numer kompilacji.

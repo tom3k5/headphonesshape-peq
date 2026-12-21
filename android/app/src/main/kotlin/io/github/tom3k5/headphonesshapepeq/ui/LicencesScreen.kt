@@ -70,9 +70,7 @@ fun LicencesScreen(onClose: () -> Unit) {
         }
     }
     val expanded = remember { mutableStateMapOf<String, Boolean>() }
-    val version = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: ""
-    }
+    val version = appVersionLabel
     val cardShape = RoundedCornerShape(Radii.L)
     val proseStyle = Type.notice.copy(lineBreak = LineBreak.Simple)
 
