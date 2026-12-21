@@ -121,7 +121,7 @@ fun LicencesScreen(onClose: () -> Unit) {
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(Radii.S))
                             .clickable(role = Role.Button) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, websiteUrl.toUri())) }
+                                val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, websiteUrl.toUri())) }
                             }
                             .padding(vertical = 12.dp),
                     )
@@ -146,7 +146,7 @@ fun LicencesScreen(onClose: () -> Unit) {
                                 .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(Radii.S))
                                 .clickable(role = Role.Button) {
-                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, sourceCodeUrl.toUri())) }
+                                    val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, sourceCodeUrl.toUri())) }
                                 }
                                 .padding(vertical = 12.dp),
                         )
@@ -188,7 +188,7 @@ fun LicencesScreen(onClose: () -> Unit) {
                             .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(Radii.S))
                             .clickable(role = Role.Button) {
-                                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl.toUri())) }
+                                val _ = runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, privacyUrl.toUri())) }
                             }
                             .padding(vertical = 12.dp),
                     )

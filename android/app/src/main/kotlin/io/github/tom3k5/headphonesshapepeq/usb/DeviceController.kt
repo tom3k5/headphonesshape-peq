@@ -779,7 +779,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     fun writeTest(id: String, to: Int?) {
         val safe = ProbePlan.safeLabel(id)
         val file = runCatching { java.io.File(context.getExternalFilesDir(null), "probe").also { it.mkdirs() }.resolve("writetest-$safe.txt") }.getOrNull()
-        val sink: (String) -> Unit = { line -> UsbLog.line(line); runCatching { file?.appendText(line + '\u000A') } }
+        val sink: (String) -> Unit = { line -> UsbLog.line(line); val _ = runCatching { file?.appendText(line + '\u000A') } }
         if (writeTestJob?.isActive == true) return sink("WRITETEST $safe busy: a self-test is already running")
         writeTestJob = scope.launch {
             val d = findDac()
@@ -815,7 +815,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     fun probe(label: String) {
         val safe = ProbePlan.safeLabel(label)
         val file = runCatching { java.io.File(context.getExternalFilesDir(null), "probe").also { it.mkdirs() }.resolve("$safe.txt") }.getOrNull()
-        val sink: (String) -> Unit = { line -> UsbLog.line(line); runCatching { file?.appendText(line + '\u000A') } }
+        val sink: (String) -> Unit = { line -> UsbLog.line(line); val _ = runCatching { file?.appendText(line + '\u000A') } }
         if (simulated != null) return sink("PROBE $safe skipped: a simulated DAC has no USB to read")
         if (probeJob?.isActive == true) return sink("PROBE $safe busy: a probe is already running")
         probeJob = scope.launch {
@@ -1372,7 +1372,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     }
 
     fun stop() {
-        runCatching { context.unregisterReceiver(receiver) }
+        val _ = runCatching { context.unregisterReceiver(receiver) }
         bluetooth.stop()
         client.shutdown()
     }
@@ -1994,7 +1994,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                         if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
                         if (!result.verified) {
                             (abSavedLevel as? AbSavedLevel.MoondropGlobal)?.let { saved ->
-                                runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, saved.db) }
+                                val _ = runCatching { client.writeDawnGain(d, MoondropCodec.GainRegister.GLOBAL, saved.db) }
                             }
                             abSavedLevel = null
                             val msg = result.mismatches.firstOrNull() ?: "Slot switch failed"
@@ -2078,7 +2078,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                         if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
                         if (confirmed != bypassSlot) {
                             (abSavedLevel as? AbSavedLevel.FiioVolume)?.let { saved ->
-                                runCatching { client.writeSetting(d, "volume", saved.steps) }
+                                val _ = runCatching { client.writeSetting(d, "volume", saved.steps) }
                             }
                             abSavedLevel = null
                             abBypassed = false
@@ -2101,7 +2101,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                             return SendOutcome(false, UiText.res(R.string.error_switch_failed), "Slot switch asked $userSlot, got $confirmed")
                         }
                         if (savedVol != null) {
-                            runCatching { client.writeSetting(d, "volume", savedVol.steps) }
+                            val _ = runCatching { client.writeSetting(d, "volume", savedVol.steps) }
                         }
                         abBypassed = false
                         abReference = null
@@ -2134,7 +2134,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                         if (epoch != connectionEpoch) return refused(R.string.reason_dac_detached, "DAC DETACHED")
                         if (!result.verified) {
                             (abSavedLevel as? AbSavedLevel.FosiVolume)?.let { saved ->
-                                runCatching { client.writeFosiSetting(d, FamilySettings.VOLUME, saved.steps, confirmed = false) }
+                                val _ = runCatching { client.writeFosiSetting(d, FamilySettings.VOLUME, saved.steps, confirmed = false) }
                             }
                             abSavedLevel = null
                             val msg = result.mismatches.firstOrNull() ?: "EQ switch failed"

@@ -591,7 +591,7 @@ class DacClient(private val manager: UsbManager, private val guardFor: (DacHandl
     private fun persistSlot7Cache(app: Context) {
         synchronized(slot7Lock) {
             val (bands, preGainDb) = cachedSlot7 ?: return
-            runCatching {
+            val _ = runCatching {
                 val arr = JSONArray()
                 bands.forEach { b ->
                     arr.put(JSONObject().apply {

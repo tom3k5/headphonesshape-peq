@@ -29,7 +29,11 @@ tasks.named<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>("compileTestKotlin"
 
 dependencies {
     api(libs.kotlinx.serialization.json)
+    constraints {
+        implementation("org.jetbrains:annotations:26.1.0")
+    }
     testImplementation(libs.kotlin.test)
+    testImplementation(platform(libs.junit.bom))
 }
 
 // The parity test reads the device captures in research/protocol/ and, when present, the maintainer's profiles

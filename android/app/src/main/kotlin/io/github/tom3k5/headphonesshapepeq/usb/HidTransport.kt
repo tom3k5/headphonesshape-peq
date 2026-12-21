@@ -225,7 +225,7 @@ class HidTransport private constructor(
                     controlReplyWaitMs = gen1?.replyWaitMs ?: fosi?.replyWaitMs, controlReplyKind = if (fosi != null) NativeHidReports.Kind.FEATURE else NativeHidReports.Kind.INPUT,
                     replyInputIds = target.replies).also { it.drain() }
             } catch (e: Throwable) {
-                claimed.forEach { runCatching { connection.releaseInterface(it) } }
+                claimed.forEach { val _ = runCatching { connection.releaseInterface(it) } }
                 connection.close(); throw e
             }
         }
@@ -369,7 +369,7 @@ class HidTransport private constructor(
     }
 
     override fun close() {
-        runCatching { connection.releaseInterface(intf) }
+        val _ = runCatching { connection.releaseInterface(intf) }
         connection.close()
         UsbLog.line("close: interface ${intf.id} released")
     }

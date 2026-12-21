@@ -118,7 +118,7 @@ class BtDac(private val context: Context, private val scope: CoroutineScope, pri
             idleClose?.cancel()
             closeNow("stopped")
         }
-        runCatching { audio.unregisterAudioDeviceCallback(callback) }
+        val _ = runCatching { audio.unregisterAudioDeviceCallback(callback) }
     }
 
     /** The unit is an A2DP output right now (no permission needed). */
@@ -194,7 +194,7 @@ class BtDac(private val context: Context, private val scope: CoroutineScope, pri
 
     @Synchronized
     fun closeNow(why: String) {
-        connecting?.let { runCatching { it.close() } }
+        connecting?.let { val _ = runCatching { it.close() } }
         connecting = null
         val p = port ?: return
         port = null
@@ -250,7 +250,7 @@ class BtDac(private val context: Context, private val scope: CoroutineScope, pri
                 val cancelled = synchronized(this) {
                     if (connecting !== socket) true else { connecting = null; false }
                 }
-                runCatching { socket.close() }
+                val _ = runCatching { socket.close() }
                 if (e !is IOException || cancelled || !current(key)) throw e
                 last = e
                 UsbLog.line("bt: connect failed: ${e.message}")

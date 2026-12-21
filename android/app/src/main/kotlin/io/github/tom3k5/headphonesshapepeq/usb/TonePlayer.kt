@@ -57,8 +57,8 @@ class TonePlayer(context: Context, private val guide: TestWatch.Guide?) {
     fun stop() {
         val t = track ?: return
         track = null
-        runCatching { t.stop() }
-        runCatching { t.release() }
+        val _ = runCatching { t.stop() }
+        val _ = runCatching { t.release() }
     }
 
     fun release() = stop()

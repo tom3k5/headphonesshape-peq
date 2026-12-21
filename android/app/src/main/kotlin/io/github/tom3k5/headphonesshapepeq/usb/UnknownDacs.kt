@@ -147,7 +147,7 @@ class UnknownDacs(private val context: Context) {
     fun stop() {
         AirLinkFallback.onChange = null
         notices.cancel()
-        runCatching { context.unregisterReceiver(receiver) }
+        val _ = runCatching { context.unregisterReceiver(receiver) }
     }
 
     /** Lists the bus again; [except] is a device path that has just been detached and may still be listed. */

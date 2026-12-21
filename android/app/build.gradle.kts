@@ -15,18 +15,18 @@ val signing = signingFile?.let { f -> Properties().apply { f.inputStream().use {
 
 android {
     namespace = "io.github.tom3k5.headphonesshapepeq"
-    // Compose BOM 2026.09.00 (compose 1.12.1, lifecycle 2.11.0) requires compiling against API 37; targetSdk stays 36.
+    // Current Compose BOM and AndroidX libraries require compiling against API 37. The Play target remains 36.
     compileSdk = 37
     compileSdkMinor = 2
 
     defaultConfig {
         applicationId = "io.github.tom3k5.headphonesshapepeq"
         minSdk = 28
-        // Compose BOM 2026.09.00 requires compiling against API 37 while Google Play targetSdk remains 36.
+        // Compile against API 37 while the Google Play target remains 36.
         //noinspection OldTargetApi
         targetSdk = 36
         // Monotonic code above 79 so updates over v1.9.8-test6 preserve app data during `install -r`.
-        versionCode = 91
+        versionCode = 92
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "SHOW_DONATE_LINKS", "true")
@@ -276,6 +276,49 @@ dependencies {
     implementation(libs.activity.compose)
     implementation(libs.core.ktx)
     implementation(libs.lifecycle.runtime.compose)
+    implementation(platform(libs.coroutines.bom))
+    constraints {
+        implementation(libs.androidx.graphics.path)
+        // Keep transitive modules on their latest stable releases without adding unused libraries.
+        listOf(
+            "androidx.annotation:annotation:1.11.0",
+            "androidx.annotation:annotation-experimental:1.6.0",
+            "androidx.autofill:autofill:1.3.0",
+            "androidx.collection:collection:1.7.0",
+            "androidx.collection:collection-ktx:1.7.0",
+            "androidx.concurrent:concurrent-futures:1.3.0",
+            "androidx.concurrent:concurrent-futures-ktx:1.3.0",
+            "androidx.customview:customview:1.2.0",
+            "androidx.customview:customview-poolingcontainer:1.1.0",
+            "androidx.graphics:graphics-shapes:1.1.0",
+            "androidx.loader:loader:1.2.0",
+            "androidx.navigationevent:navigationevent:1.2.0",
+            "androidx.navigationevent:navigationevent-compose:1.2.0",
+            "androidx.profileinstaller:profileinstaller:1.4.1",
+            "androidx.startup:startup-runtime:1.2.0",
+            "androidx.tracing:tracing:2.0.5",
+            "androidx.versionedparcelable:versionedparcelable:1.2.1",
+            "androidx.viewpager:viewpager:1.1.0",
+            "androidx.window:window:1.5.1",
+            "androidx.window:window-core:1.5.1",
+            "com.google.android.datatransport:transport-api:5.0.0",
+            "com.google.android.datatransport:transport-backend-cct:5.0.1",
+            "com.google.android.datatransport:transport-runtime:5.0.1",
+            "com.google.android.gms:play-services-base:18.11.1",
+            "com.google.android.gms:play-services-basement:18.12.1",
+            "com.google.android.gms:play-services-location:21.4.0",
+            "com.google.android.gms:play-services-places-placereport:17.1.0",
+            "com.google.android.gms:play-services-tasks:18.4.1",
+            "com.google.firebase:firebase-encoders:18.0.0",
+            "com.google.firebase:firebase-encoders-json:19.0.0",
+            "com.google.firebase:firebase-encoders-proto:17.0.0",
+            "org.jetbrains:annotations:26.1.0",
+            "org.jspecify:jspecify:1.0.1",
+        ).forEach { implementation(it) }
+        add("androidTestImplementation", "com.google.errorprone:error_prone_annotations:2.54.0")
+        add("androidTestImplementation", "org.hamcrest:hamcrest-core:3.0")
+        add("androidTestImplementation", "org.hamcrest:hamcrest-library:3.0")
+    }
     "playImplementation"(libs.play.billing.ktx)
     // Upgrade transitive fragment:1.0.0 pulled by play-services-base (billing-ktx) so ActivityResult APIs pass lint.
     "playImplementation"(libs.androidx.fragment)

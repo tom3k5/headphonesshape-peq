@@ -43,7 +43,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,7 +141,11 @@ sealed interface Sheet {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun SheetFrame(onDismiss: () -> Unit, dismissible: Boolean = true, doneHandle: Boolean = false, content: @Composable () -> Unit) {
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true, confirmValueChange = { dismissible || it != SheetValue.Hidden })
+    val state = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        confirmValueChange = { dismissible || it != SheetValue.Hidden },
+    )
     val scope = rememberCoroutineScope()
     // [doneHandle]: the grab handle is a wider pressed-in pill with an orange DONE in it (maintainer 16.11.2026): tap it or pull the sheet down.
     // It is the sheet's first row, not Material's dragHandle: in that slot Material wraps it in a clickable of its own, two clickables on one spot
@@ -374,7 +378,10 @@ private fun IconCard(icon: String, scale: () -> Float, onClick: () -> Unit) {
 @Composable
 private fun IconBoard(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = pal
-    val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val state = rememberBottomSheetState(
+        initialValue = SheetValue.Hidden,
+        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+    )
     val scope = rememberCoroutineScope()
     val close = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }; Unit }
     val shown = ProfileIcons.shown(current)
@@ -722,7 +729,7 @@ fun ValueSheet(model: AppModel, param: Param, onDone: () -> Unit) {
             AppButton(stringResource(R.string.action_done), { commit() }, Modifier.weight(1f).testTag("value_done"), primary = true)
         }
     }
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
 }
 
 /** Long-press on a band chip: BYPASS / ENABLE and DELETE. */
@@ -1037,7 +1044,7 @@ fun SaveProfileDialog(
         },
         modifier = Modifier.testTag("save_profile_dialog"),
     )
-    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+    LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
 }
 
 /**

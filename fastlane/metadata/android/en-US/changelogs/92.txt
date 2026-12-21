@@ -1,0 +1,3 @@
+v1.0.0 (92) — Internal test build.
+- Updated Kotlin, Android build tools, Jetpack Compose and AndroidX dependencies.
+- Please check the interface, AutoEQ, USB-C DAC controls and Pro Lifetime purchases.

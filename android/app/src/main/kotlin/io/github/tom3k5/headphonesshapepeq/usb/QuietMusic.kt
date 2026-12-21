@@ -77,7 +77,7 @@ internal class QuietMusic(private val context: Context) {
                 }
             }
         } finally {
-            noise?.let { runCatching { it.stop() }; it.release() }
+            noise?.let { val _ = runCatching { it.stop() }; it.release() }
             if (!before) am.adjustStreamVolume(MUSIC, AudioManager.ADJUST_UNMUTE, 0)
         }
     }

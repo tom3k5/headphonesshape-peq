@@ -462,7 +462,7 @@ object EqSimplify {
             )
             seeded += band
             val resp = DoubleArray(grid.size)
-            runCatching { Dsp.addBandDb(band, form, grid, resp) }
+            val _ = runCatching { Dsp.addBandDb(band, form, grid, resp) }
             for (i in rem.indices) rem[i] -= resp[i]
         }
         if (includeLowShelf && seeded.size < maxBands) {

@@ -230,7 +230,7 @@ class ProvenTest {
     }
 
     @Test fun `asChannel puts the channel back even when the block throws`() {
-        runCatching { Proven.asChannel(BuildChannel.PERF) { error("x") } }
+        val _ = runCatching { Proven.asChannel(BuildChannel.PERF) { error("x") } }
         assertEquals(BuildChannel.RELEASE, Proven.channel)
     }
 }

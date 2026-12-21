@@ -87,7 +87,7 @@ object ReportLink {
         val newTask = context.activity() == null
         val page = Intent(Intent.ACTION_VIEW, url.toUri()).apply { if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
         if (runCatching { context.startActivity(page) }.isSuccess) return true
-        runCatching {
+        val _ = runCatching {
             context.getSystemService(ClipboardManager::class.java)
                 ?.setPrimaryClip(ClipData.newPlainText(url, url))
         }

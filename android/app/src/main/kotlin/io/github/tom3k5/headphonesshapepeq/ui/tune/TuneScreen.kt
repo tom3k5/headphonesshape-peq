@@ -112,6 +112,7 @@ import io.github.tom3k5.headphonesshapepeq.core.AutoEqTargets
 import io.github.tom3k5.headphonesshapepeq.core.BandStripPlan
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.RectangleShape
@@ -1457,10 +1458,14 @@ private fun AssistBar(
                 if (next == morphPct) haptics.reject() else { haptics.tap(); onMorphPctChange(next) }
             },
         )
+        val morphSliderState = remember { SliderState(value = morphPct.toFloat(), trackRange = 0f..100f) }
+        morphSliderState.value = morphPct.toFloat()
         Slider(
-            value = morphPct.toFloat(),
-            onValueChange = { onMorphPctChange(it.roundToInt().coerceIn(0, 100)) },
-            valueRange = 0f..100f,
+            state = morphSliderState,
+            onValueChange = {
+                morphSliderState.value = it
+                onMorphPctChange(it.roundToInt().coerceIn(0, 100))
+            },
             enabled = enabled,
             colors = SliderDefaults.colors(
                 thumbColor = c.fill,
@@ -1591,10 +1596,16 @@ private fun ToneTiltPanel(
                 iconSize = 14.dp,
                 onClick = { stepTilt(-1) },
             )
+            val tiltSliderState = remember {
+                SliderState(value = valueDb.toFloat(), trackRange = ToneTilt.MIN_DB.toFloat()..ToneTilt.MAX_DB.toFloat())
+            }
+            tiltSliderState.value = valueDb.toFloat()
             Slider(
-                value = valueDb.toFloat(),
-                onValueChange = { onSlide(snap(it)) },
-                valueRange = ToneTilt.MIN_DB.toFloat()..ToneTilt.MAX_DB.toFloat(),
+                state = tiltSliderState,
+                onValueChange = {
+                    tiltSliderState.value = it
+                    onSlide(snap(it))
+                },
                 enabled = enabled,
                 colors = SliderDefaults.colors(
                     thumbColor = c.fill,
@@ -2930,7 +2941,7 @@ private fun PreampBar(model: AppModel, p: Profile, db: Double?, auto: Boolean, v
                     else Modifier.clip(shape).background(c.track).sink(shape),
                 )
                 .pressStart(valid) { haptics.segPress(autoPress) }
-                .clickable(enabled = valid) { haptics.segCommit(autoPress); switchTo(!auto) }
+                .clickable(enabled = valid) { haptics.segCommit(autoPress); val _ = switchTo(!auto) }
                 .testTag("preamp_auto"),
             contentAlignment = Alignment.Center,
         ) { Text(stringResource(R.string.tune_preamp_auto), style = Type.segment, color = if (auto) c.onAccent else c.textDim, maxLines = 1) }

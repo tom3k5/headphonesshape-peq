@@ -82,7 +82,7 @@ class BtGaiaPort(private val socket: BluetoothSocket) : GaiaPort, Closeable {
     override fun close() {
         if (closing) return
         closing = true
-        runCatching { socket.close() } // ends the reader's blocking read; no interrupt (see the reader)
+        val _ = runCatching { socket.close() } // ends the reader's blocking read; no interrupt (see the reader)
     }
 
     private companion object {

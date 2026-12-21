@@ -632,7 +632,7 @@ object UnknownTest {
         val sentSomething = s.wrote || s.slotMoved
         val confirmed = (!s.wrote || s.restoreDone) && (!s.slotMoved || s.slotBack)
         // nothing owed: nothing was written and nothing moved, or both are confirmed back
-        if (!sentSomething || confirmed) runCatching { s.deleteSaved() }
+        if (!sentSomething || confirmed) { val _ = runCatching { s.deleteSaved() } }
         if (s.restoreDone) onStep(Step.RESTORED)
         val kept = sentSomething && !confirmed
         val status = when {
@@ -715,7 +715,7 @@ object UnknownTest {
         } finally {
             plan.writeContext = null
         }
-        if (ok) { runCatching { s.deleteSaved() }; onStep(Step.RESTORED) }
+        if (ok) { val _ = runCatching { s.deleteSaved() }; onStep(Step.RESTORED) }
         return ok
     }
 }

@@ -1,0 +1,3 @@
+v1.0.0 (92) — Wersja do testów wewnętrznych.
+- Zaktualizowano Kotlin, narzędzia Androida, Jetpack Compose i biblioteki AndroidX.
+- Prosimy o sprawdzenie interfejsu, AutoEQ, sterowania DAC USB-C i zakupów Pro Lifetime.

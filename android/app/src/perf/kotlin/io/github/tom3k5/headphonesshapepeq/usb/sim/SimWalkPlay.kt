@@ -44,7 +44,7 @@ internal class SimWalkPlay(private val profile: WalkPlayProfile, peakOnly: Boole
             Band("d1", if (peakOnly) FilterType.PEAK else FilterType.LOW_SHELF, 105.0, 4.0, 0.7),
             Band("d2", FilterType.PEAK, 1000.0, -3.0, 1.5),
             Band("d3", if (peakOnly) FilterType.PEAK else FilterType.HIGH_SHELF, 8000.0, 2.0, 0.7)), preampDb = -3.0, createdAt = 0, updatedAt = 0)
-        runCatching { WalkPlaySession(profile, this).write(demo, explicitHold = true) }
+        val _ = runCatching { WalkPlaySession(profile, this).write(demo, explicitHold = true) }
         if (profile.id == "trn") { filter = 1; work = 0; gain = 1 }
     }
 

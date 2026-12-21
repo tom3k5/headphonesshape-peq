@@ -191,12 +191,12 @@ class ChipCheck(private val context: Context) {
     private suspend fun askPermission(device: UsbDevice): Boolean = suspendCancellableCoroutine { cont ->
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(c: Context, intent: Intent) {
-                runCatching { context.unregisterReceiver(this) }
+                val _ = runCatching { context.unregisterReceiver(this) }
                 if (cont.isActive) cont.resume(intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false))
             }
         }
         ContextCompat.registerReceiver(context, receiver, IntentFilter(ACTION_PERMISSION), ContextCompat.RECEIVER_NOT_EXPORTED)
-        cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+        cont.invokeOnCancellation { val _ = runCatching { context.unregisterReceiver(receiver) } }
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         manager.requestPermission(device, PendingIntent.getBroadcast(context, 0, Intent(ACTION_PERMISSION).setPackage(context.packageName), flags))
     }
@@ -230,7 +230,7 @@ class ChipCheck(private val context: Context) {
             log("${hids.size} descriptor(s), " + (plan?.let { "row ${it.family.label}, interface ${it.interfaceId}" } ?: "no row: no frame is sent"))
             return Access.Ok(work(Opened(device, connection, hids, plan, claimed)))
         } finally {
-            claimed.forEach { runCatching { connection.releaseInterface(it) }; log("released HID interface ${it.id}") }
+            claimed.forEach { val _ = runCatching { connection.releaseInterface(it) }; log("released HID interface ${it.id}") }
             connection.close()
             log("connection closed")
         }

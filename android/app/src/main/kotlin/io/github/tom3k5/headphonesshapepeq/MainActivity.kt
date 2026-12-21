@@ -182,7 +182,7 @@ class MainActivity : ComponentActivity() {
             }
             // The dialog already created a document. After a failure remove it only if we opened it for writing or it is empty (just created), as BACKUP does:
             // a non-empty document we never opened is a file the person chose to replace and stays as it was (up to 1.9.6 SAVE .TXT deleted it whatever it held).
-            if (!ok) withContext(Dispatchers.IO) { if (opened || isEmptyDocument(resolver, uri)) runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
+            if (!ok) withContext(Dispatchers.IO) { if (opened || isEmptyDocument(resolver, uri)) { val _ = runCatching { DocumentsContract.deleteDocument(resolver, uri) } } }
             Toast.makeText(app, textContext(app).getString(if (ok) R.string.save_txt_saved else R.string.save_txt_failed), Toast.LENGTH_SHORT).show()
         }
     }
@@ -233,7 +233,7 @@ class MainActivity : ComponentActivity() {
                 }.getOrElse { R.string.backup_failed }
                 // The dialog already created a document. After a failure remove it only if we opened it for writing or it is empty (just created);
                 // a non-empty document we never opened is a file the person chose to replace and stays as it was.
-                if (error != null && (opened || isEmptyDocument(resolver, uri))) runCatching { DocumentsContract.deleteDocument(resolver, uri) }
+                if (error != null && (opened || isEmptyDocument(resolver, uri))) { val _ = runCatching { DocumentsContract.deleteDocument(resolver, uri) } }
                 error
             }
             val words = textContext(app)

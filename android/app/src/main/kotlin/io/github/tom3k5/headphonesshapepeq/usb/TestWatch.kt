@@ -116,7 +116,7 @@ object TestWatch {
         ready = true
         records.clear()
         var reopened = 0
-        runCatching {
+        val _ = runCatching {
             val f = file(context).takeIf { it.isFile } ?: return@runCatching
             val arr = JSONArray(f.readText())
             for (i in 0 until arr.length()) {

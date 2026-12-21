@@ -54,7 +54,7 @@ class UsbAudioKeepAlive private constructor(private val track: AudioTrack) : Aut
     }
 
     override fun close() {
-        runCatching { track.stop() }
+        val _ = runCatching { track.stop() }
         track.release()
         UsbLog.line("audio keep-alive: stopped")
     }

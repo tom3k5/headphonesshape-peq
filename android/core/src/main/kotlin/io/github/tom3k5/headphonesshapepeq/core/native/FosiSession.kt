@@ -235,7 +235,7 @@ class FosiSession(val model: FosiCatalog.Model, port: NativePort, private val si
         FosiCodec.requireSendable(model, frame.payload)
         return io.guarded {
             proveDescriptor()
-            read() // the unit has to answer before it is written to
+            val _ = read() // the unit has to answer before it is written to
             val reply = tell(frame)
             val status = if (frame.payload[1] == FosiCodec.CMD_SELECT.toByte()) reply?.let { it[2].toInt() and 255 } else null
             var got = read()

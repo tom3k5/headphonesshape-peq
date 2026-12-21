@@ -189,7 +189,7 @@ private fun PlainReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiTe
             stringResource(R.string.report_copy),
             onClick = {
                 val text = DeviceReport.text(dac, env, chip)
-                runCatching { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("HeadphonesShape PEQ device report", text)) }
+                val _ = runCatching { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("HeadphonesShape PEQ device report", text)) }
                 onToast(UiText.res(R.string.report_copied))
             },
             modifier = Modifier.fillMaxWidth().testTag("report_copy"),

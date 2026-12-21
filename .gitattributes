@@ -1,7 +1,7 @@
 # Line endings: LF for every text file (sources are edited from Windows and WSL).
 * text=auto eol=lf
 # Tracked with CRLF in the index before this file existed: left exactly as they are.
-android/gradlew.bat -text
+android/gradlew.bat -text whitespace=cr-at-eol
 research/protocol/device-backup-2026-09-25.json -text
 research/protocol/device-backup-2026-09-25.txt -text
 research/protocol/devicepeq-ref/LICENSE-devicePEQ.txt -text
