@@ -26,7 +26,7 @@ android {
         //noinspection OldTargetApi
         targetSdk = 36
         // Monotonic code above 79 so updates over v1.9.8-test6 preserve app data during `install -r`.
-        versionCode = 94
+        versionCode = 95
         versionName = "1.0.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "SHOW_DONATE_LINKS", "true")

@@ -1,0 +1,3 @@
+v1.0.0 (95) — Internal test build (OPRA).
+- Switched headphone catalogue to OPRA (CC BY-SA 4.0) with bundled offline snapshot and innovibe.pl mirror.
+- Added A→B simulation pair compatibility warnings, optional user target CSV delta, swipe-to-remove in MY, refresh progress/status, and dismissible headphone sheets.
