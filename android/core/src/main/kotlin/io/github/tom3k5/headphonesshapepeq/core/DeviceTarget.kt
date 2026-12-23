@@ -496,6 +496,14 @@ data class DeviceTarget private constructor(
         // Community sends and unplug checks on 2026-12-09, issues #23 and #49. Keep the tested template frames.
         val TRUTHEAR_KEYX = forRecordTemplate(AddedDac.Kind.WALKPLAY_SCHEME15, GeneratedDevices.TRUTHEAR_KEYX_USB, GeneratedDevices.TRUTHEAR_KEYX_BANDS)
         val LETSHUOER_LC01 = forRecordTemplate(AddedDac.Kind.WALKPLAY_MAX, GeneratedDevices.LETSHUOER_LC01_USB, GeneratedDevices.LETSHUOER_LC01_BANDS)
+        val EPZ_TP35_PRO = forRecordTemplate(AddedDac.Kind.WALKPLAY_MAX, GeneratedDevices.EPZ_TP35_PRO_USB, GeneratedDevices.EPZ_TP35_PRO_BANDS)
+        val TANCHJIM_SPACE_PRO = forRecordTemplate(AddedDac.Kind.WALKPLAY_MAX, GeneratedDevices.TANCHJIM_SPACE_PRO_USB, GeneratedDevices.TANCHJIM_SPACE_PRO_BANDS)
+        val TANCHJIM_STARGATE_II = forRecordTemplate(AddedDac.Kind.WALKPLAY_SCHEME15, GeneratedDevices.TANCHJIM_STARGATE_II_USB, GeneratedDevices.TANCHJIM_STARGATE_II_BANDS)
+        val BGVP_MX1 = forRecordTemplate(AddedDac.Kind.WALKPLAY_SCHEME15, GeneratedDevices.BGVP_MX1_USB, GeneratedDevices.BGVP_MX1_BANDS)
+        val BGVP_MX1_PRO = forRecordTemplate(AddedDac.Kind.WALKPLAY_MAX, GeneratedDevices.BGVP_MX1_PRO_USB, GeneratedDevices.BGVP_MX1_PRO_BANDS)
+        val JCALLY_JM98MAX2 = forRecordTemplate(AddedDac.Kind.WALKPLAY_SCHEME15, GeneratedDevices.JCALLY_JM98MAX2_USB, GeneratedDevices.JCALLY_JM98MAX2_BANDS)
+        val IBASSO_DC04_ULTRA = forRecordTemplate(AddedDac.Kind.WALKPLAY_MAX, GeneratedDevices.IBASSO_DC04_ULTRA_USB, GeneratedDevices.IBASSO_DC04_ULTRA_BANDS)
+        val MUSE_HIFI_U3 = DeviceTarget(ktMicro = KtMicroCatalog.u3Models.first())
         /** The templates of added DACs without an identity: what [of] answers for a read of an added one; no lookup returns them. */
         private val SCHEME_15 = DeviceTarget(walkplay = DeviceProtocol.SCHEME_15)
         private val SCHEME_16 = DeviceTarget(walkplay = DeviceProtocol.SCHEME_16)
@@ -600,6 +608,14 @@ data class DeviceTarget private constructor(
             GeneratedDevices.HI_MAX_USB.recordId to HI_MAX,
             GeneratedDevices.TRUTHEAR_KEYX_USB.recordId to TRUTHEAR_KEYX,
             GeneratedDevices.LETSHUOER_LC01_USB.recordId to LETSHUOER_LC01,
+            GeneratedDevices.EPZ_TP35_PRO_USB.recordId to EPZ_TP35_PRO,
+            GeneratedDevices.TANCHJIM_SPACE_PRO_USB.recordId to TANCHJIM_SPACE_PRO,
+            GeneratedDevices.TANCHJIM_STARGATE_II_USB.recordId to TANCHJIM_STARGATE_II,
+            GeneratedDevices.BGVP_MX1_USB.recordId to BGVP_MX1,
+            GeneratedDevices.BGVP_MX1_PRO_USB.recordId to BGVP_MX1_PRO,
+            GeneratedDevices.JCALLY_JM98MAX2_USB.recordId to JCALLY_JM98MAX2,
+            GeneratedDevices.IBASSO_DC04_ULTRA_USB.recordId to IBASSO_DC04_ULTRA,
+            GeneratedDevices.MUSE_HIFI_U3_USB.recordId to MUSE_HIFI_U3,
         ).plus(KIWI_EARS_AD1_PRO?.let { mapOf(GeneratedDevices.KIWI_EARS_AD1_PRO_USB.recordId to it) }.orEmpty())
             .plus(FIIO_AIR_LINK?.let { mapOf(GeneratedDevices.FIIO_AIR_LINK_USB.recordId to it) }.orEmpty())
             .plus(if (MoondropGen1Catalog.MAY_TESTER_WRITE) mapOf(GeneratedDevices.MOONDROP_MAY_USB.recordId to MOONDROP_MAY) else emptyMap())

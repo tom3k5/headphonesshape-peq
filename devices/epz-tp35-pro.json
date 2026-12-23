@@ -1,0 +1,121 @@
+{
+  "id": "epz-tp35-pro",
+  "name": "EPZ TP35 Pro",
+  "shortName": "TP35 Pro",
+  "productName": "TP35 Pro",
+  "vendor": "EPZ",
+  "status": "stable",
+  "usb": {
+    "vid": "0x3302",
+    "pid": "0x43E6",
+    "productName": "TP35 Pro",
+    "hidInterface": 0,
+    "matchByName": true,
+    "nameAliases": [],
+    "recognisedBy": "findDevice",
+    "listOrder": 42,
+    "notes": [
+      "WalkPlay SchemeNo16 (devicePEQ usbDeviceConfig.js, FreeDSP-Studio dsp2.rs, and WalkPlay catalog both list 0x3302:0x43E6 \"TP35 Pro\" under SchemeNo16).",
+      "Confirmed by devicePEQ capture walkplay_schemeno16_tp35_pro.json (firmware 1.5, productName \"TP35 Pro\", 10 bands, +-10 dB, PK/LS/HS, pregain).",
+      "Uses the SchemeNo16 template write sequence (devicepeq-v022: changed bands, preamp 01 03, 01 0A, 01 01 01; WalkPlayGuard refuses 01 05, 01 17, and reset)."
+    ]
+  },
+  "family": "walkplay",
+  "driver": {
+    "reportId": 75,
+    "schemeNo": 16,
+    "bandLen": 24,
+    "writeSequence": "devicepeq-v022",
+    "strictParse": true,
+    "importMode": "strict",
+    "ab": false,
+    "designRateHz": 96000
+  },
+  "peq": {
+    "bands": 10,
+    "fixedBandCount": true,
+    "freqHz": [20, 20000],
+    "gainDb": [-10, 10],
+    "q": [0.1, 10],
+    "types": { "PEAK": 2, "LOW_SHELF": 1, "HIGH_SHELF": 3 },
+    "heldTypes": {},
+    "shelfQScale": "sqrt2",
+    "shelfForm": "q",
+    "coefficientRateHz": 96000,
+    "emulation": null
+  },
+  "preamp": {
+    "present": true,
+    "db": [-30, 0],
+    "step": 0.1,
+    "wholeDb": true,
+    "registerOffsetDb": 0
+  },
+  "slots": {
+    "user": [101],
+    "declaredWritable": [101],
+    "stock": [],
+    "bypass": null,
+    "labels": {
+      "101": "Custom"
+    },
+    "picker": false,
+    "names": "none",
+    "slotByte": "echo-read-value",
+    "factoryFlat": [
+      [31, 0.7109375, "PEAK"],
+      [62, 0.7109375, "PEAK"],
+      [125, 0.7109375, "PEAK"],
+      [250, 0.7109375, "PEAK"],
+      [500, 0.7109375, "PEAK"],
+      [1000, 0.7109375, "PEAK"],
+      [2000, 0.7109375, "PEAK"],
+      [4000, 0.7109375, "PEAK"],
+      [8000, 0.7109375, "PEAK"],
+      [16000, 0.7109375, "PEAK"]
+    ]
+  },
+  "pacing": {
+    "writeGapMs": 20,
+    "consumeEchoes": false,
+    "checksum": false,
+    "needsAudioStream": false,
+    "probeGapMs": null,
+    "afterSaveMs": 200,
+    "sequence": [
+      "every band write, 20 ms after it (120 ms after the last band)",
+      "preamp write 01 03 02 00 g, 50 ms",
+      "commit TEMP_WRITE 01 0A 04 00 00 FF FF, 50 ms; FLASH_EQ 01 01 01, then 200 ms; no 01 05 and no 01 17",
+      "then a full strict read-back of every band, the preamp and the slot byte; any mismatch is a failure, not ON DAC"
+    ]
+  },
+  "readback": {
+    "qSlack": "q256",
+    "readBoundsHz": [1, 48000],
+    "readBoundsDb": [-60, 60]
+  },
+  "settings": [],
+  "info": [],
+  "preview": {},
+  "reset": {
+    "offered": false,
+    "src": "no reset frame is ever sent to it"
+  },
+  "hwVolume": {
+    "inScope": "unknown",
+    "src": "not recorded"
+  },
+  "upstream": {
+    "sourceUrl": "https://github.com/jeromeof/devicePEQ/blob/master/tests/captures/walkplay_schemeno16_tp35_pro.json",
+    "constraintsRef": "peq10Band10dBFullShelves",
+    "vendorIds": [13058],
+    "oracle": false,
+    "status": "stable",
+    "experimental": false,
+    "bestGuessProductName": false,
+    "codecBlockers": [],
+    "evidenceCaveats": [
+      "Specs and USB identity from devicePEQ capture (0x3302:0x43E6, \"TP35 Pro\", FW 1.5) and WalkPlay catalog."
+    ]
+  }
+}

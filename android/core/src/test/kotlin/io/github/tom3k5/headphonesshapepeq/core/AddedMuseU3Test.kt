@@ -67,21 +67,13 @@ class AddedMuseU3Test {
         override fun delete(key: String) { files.remove(key) }
     }
 
-    @Test fun `the U3 of issue 25 is read, tested, added at 24000 Hz, takes the tester's send and reads back equal after SAVE and a replug`() {
-        val unit = U3()
-        val plan = assertNotNull(UnknownProbe.plan(vid, listOf(UnknownProbe.Hid(2, descriptor)), false))
-        val read = UnknownRead.read(plan, unit)
-        assertTrue(read.complete); assertEquals(listOf(1000L, 2000L, 5000L, 8000L, 10000L), read.bands.map { it.f })
-        assertTrue(UnknownTest.run(UnknownTest.Consent.fromTap(), plan, unit, store, name, pid).passed)
-        // the row is the beta's ([KtDesignRates.U3_TESTER]): the whole way is the beta's, so it is asked with the switch on, whatever this build says
-        assertEquals("design rate 24000 Hz: from the chip name KT02H20, not measured on this product id", KtDesignRates.note(vid, pid, name, read.bands.map { it.f.toInt() }, u3Tester = true))
-        val added = assertNotNull(AddedDacs.templateFor(read, plan, name, pid, u3Tester = true))
-        assertEquals(24000, added.designRateHz)
-        AddedDacs.set(listOf(added))
-        val target = assertNotNull(DeviceTarget.forAdded(added, u3Tester = true)) // what findDevice makes of the entry with the switch on
+    @Test fun `the U3 of issue 25 is now a supported record, reads, writes at 24000 Hz and reads back equal after SAVE and a replug`() {
+        val target = assertNotNull(DeviceTarget.findDevice(vid, pid, name))
+        assertEquals(DeviceTarget.MUSE_HIFI_U3, target)
         val model = requireNotNull(target.ktMicro)
-
-        // what the tester sends: PEAK -12 dB at 1000 Hz, Q 3. The register is 500, the number WalkPlay's own page writes for 1000 Hz on this product (class KT02H20: freqs / 2)
+        assertTrue(target.settings.any { it.id == "eq-switch" && it.writeEnabled })
+        assertTrue(target.settings.any { it.id == "global-gain" && it.writeEnabled })
+        val unit = U3().also { it.ram[0x66] = ByteArray(4) }
         val profile = Profile("id", "t", bands = listOf(Band("a", FilterType.PEAK, 1000.0, -12.0, 3.0)), preampDb = 0.0, createdAt = 0, updatedAt = 0)
         assertTrue(target.issues(profile).isEmpty())
         unit.writes.clear()
@@ -91,43 +83,30 @@ class AddedMuseU3Test {
         assertEquals(listOf("24 00 00 00 57 00 03 00 00 00", "26 00 00 00 57 00 88 FF F4 01", "27 00 00 00 57 00 B8 0B 00 00") +
             (0x28..0x2F).map { "%02X 00 00 00 57 00 ".format(it) + off[it % 2] } + "00 00 00 00 53 00 00 00 00 00", unit.writes)
 
-        // SAVE, the DAC leaves the bus, comes back from its flash: the read proves the write, and 0x66 is what it was
+        // SAVE, the DAC leaves the bus, comes back from its flash: the read proves the write
         unit.replug()
         val back = KtMicroSession(model, unit).read()
         assertTrue(KtMicroCodec.mismatches(requireNotNull(session.lastPlan), back).isEmpty()); assertTrue(back.eqEnabled)
         assertEquals(1000.0, model.intendedFrequency(back.bands[0].storedFrequencyHz))
-        assertEquals("01 00 00 00", hex(unit.ram.getValue(0x66)))
-        assertNull(unit.writes.firstOrNull { it.startsWith("66") })
-        // the read after SAVE compares 0x66 too: a unit that changed it is not VERIFIED
-        unit.ram[0x66] = ByteArray(4)
-        assertTrue(KtMicroCodec.mismatches(requireNotNull(session.lastPlan), KtMicroSession(model, unit).read()).single().startsWith("register 0x66"))
-        // a gain that is not known (0x01 silent, 0x66 = 01) is refused: no ADD TO HEADPHONESSHAPE PEQ, and no frame from the codec
-        val silent = U3().also { it.ram.remove(0x01) }
-        assertNull(AddedDacs.templateFor(UnknownRead.read(plan, silent), plan, name, pid, u3Tester = true))
-        assertFailsWith<IllegalArgumentException> { KtMicroSession(model, silent).write(profile, explicitHold = true, eqEnabled = model.sendEqEnabled) }
-        assertTrue(silent.writes.isEmpty())
-        // a supported record still refuses a digital gain that is not zero: only an added DAC leaves it as found
-        val jm12 = requireNotNull(DeviceTarget.JCALLY_JM12.ktMicro)
-        assertFailsWith<IllegalArgumentException> { KtMicroCodec.compile(profile, KtMicroSession(jm12, U3()).read(), jm12.sendEqEnabled) }
+        // a supported record still refuses a digital gain that is not zero
+        val nonzero = U3()
+        assertFailsWith<IllegalArgumentException> { KtMicroCodec.compile(profile, KtMicroSession(model, nonzero).read(), model.sendEqEnabled) }
+        // and AddedDacs.templateFor returns null because a record already supports it
+        val plan = assertNotNull(UnknownProbe.plan(vid, listOf(UnknownProbe.Hid(2, descriptor)), false))
+        assertNull(AddedDacs.templateFor(UnknownRead.read(plan, unit), plan, name, pid, u3Tester = true))
     }
 
-    @Test fun `the U3 row is the beta's, with U3_TESTER off the U3 is report only unless the tone probe opens it as a unit of unknown rate`() {
+    @Test fun `the U3 row in KtDesignRates still resolves 24000 Hz when u3Tester is true`() {
         val plan = assertNotNull(UnknownProbe.plan(vid, listOf(UnknownProbe.Hid(2, descriptor)), false))
         val read = UnknownRead.read(plan, U3())
         val regs = read.bands.map { it.f.toInt() }
         for (probe in listOf(false, true)) {
-            // the row: 24 000 Hz from the chip name, whatever the other switch says
             val row = assertNotNull(KtDesignRates.rateFor(vid, pid, name, regs, ktRateTester = probe, u3Tester = true))
             assertEquals(24000, row.hz); assertEquals(KtDesignRates.Basis.CHIP_NAME, row.basis)
-            assertEquals(24000, assertNotNull(AddedDacs.templateFor(read, plan, name, pid, ktRateTester = probe, u3Tester = true)).designRateHz)
         }
-        // no row, no probe: the test and the report only, the note says the rate is not known
         assertNull(KtDesignRates.rateFor(vid, pid, name, regs, ktRateTester = false, u3Tester = false))
-        assertNull(AddedDacs.templateFor(read, plan, name, pid, ktRateTester = false, u3Tester = false))
         assertEquals("design rate unknown for this product id: report only", KtDesignRates.note(vid, pid, name, regs, ktRateTester = false, u3Tester = false))
-        // no row, the probe on: a unit of unknown rate, 24 000 Hz assumed
         val assumed = assertNotNull(KtDesignRates.rateFor(vid, pid, name, regs, ktRateTester = true, u3Tester = false))
         assertEquals(24000, assumed.hz); assertEquals(KtDesignRates.Basis.ASSUMED, assumed.basis)
-        assertEquals(24000, assertNotNull(AddedDacs.templateFor(read, plan, name, pid, ktRateTester = true, u3Tester = false)).designRateHz)
     }
 }

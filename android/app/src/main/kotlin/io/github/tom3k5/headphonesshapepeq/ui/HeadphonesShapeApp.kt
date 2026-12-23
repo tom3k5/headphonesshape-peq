@@ -433,6 +433,9 @@ fun HeadphonesShapeApp(
                 } else {
                     needAsyncHp = true
                 }
+            } else {
+                AutoEqRepository.setConnectedHeadphone(appContext, key, null)
+                connectedHeadphone = null
             }
 
             // 2) Simulated headphone model & Target curve ("Simulate / Target")
@@ -491,10 +494,9 @@ fun HeadphonesShapeApp(
                     if (model.currentId != p.id) return@launch
                     val curKey = dacKeyNow.value
                     if (needAsyncHp) {
-                        AutoEqCatalog.matchProfileSubtitle(entries, p.subtitle)?.let { matched ->
-                            AutoEqRepository.setConnectedHeadphone(appContext, curKey, matched)
-                            connectedHeadphone = matched
-                        }
+                        val matched = AutoEqCatalog.matchProfileSubtitle(entries, p.subtitle)
+                        AutoEqRepository.setConnectedHeadphone(appContext, curKey, matched)
+                        connectedHeadphone = matched
                     }
                     if (needAsyncSim) {
                         AutoEqCatalog.matchSimulatedModelName(entries, p.name)?.let { matchedSim ->
@@ -515,8 +517,8 @@ fun HeadphonesShapeApp(
             }
         }
 
-        // Keep Tune's headphone/target UI aligned with the active saved profile on startup and across DAC swaps.
-        LaunchedEffect(dacKey) {
+        // Keep Tune's headphone/target UI aligned with the active saved profile on startup, profile switches, and across DAC swaps.
+        LaunchedEffect(dacKey, model.currentId, model.profileLoadEpoch) {
             model.current?.let { syncProfileUiFromProfile(it) }
         }
 
