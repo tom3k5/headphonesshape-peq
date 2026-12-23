@@ -406,7 +406,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         simulatedModel: ProfileHeadphone? = null,
     ): Profile? {
         val d = draft ?: return null
-        if (d.bands.isEmpty()) return null
+        if (d.bands.isEmpty() && d.dacSettings.isEmpty() && dacSettings.isEmpty()) return null
         val created = create(
             bands = d.bands,
             preampDb = d.preampDb,
@@ -414,10 +414,10 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             sub = subtitle.trim().take(40),
             icon = d.icon,
             open = false,
-            headphone = headphone,
-            dacSettings = dacSettings,
-            targetId = targetId,
-            simulatedModel = simulatedModel,
+            headphone = headphone ?: d.headphone,
+            dacSettings = dacSettings.ifEmpty { d.dacSettings },
+            targetId = targetId ?: d.targetId,
+            simulatedModel = simulatedModel ?: d.simulatedModel,
             simulationTargetDelta = d.simulationTargetDelta,
         )
         draft = null
@@ -563,34 +563,52 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     /** RESTORE has something to bring back: the working copy differs from its SAVED version (or a non-empty unsaved session can be saved). */
     fun canRevertToSent(p: Profile?): Boolean {
         if (p == null) return false
-        if (p.id == DRAFT_ID) return p.bands.isNotEmpty()
+        if (p.id == DRAFT_ID) return p.bands.isNotEmpty() || p.dacSettings.isNotEmpty() || p.headphone != null || p.simulatedModel != null
         val s = history[p.id]?.sent ?: return false
         return s != EqState(p)
     }
 
     fun editedParts(p: Profile?): EditedParts {
-        if (p == null || p.id == DRAFT_ID) return EditedParts(eq = p?.bands?.isNotEmpty() == true, headphone = false, dacSettings = false)
+        if (p == null || p.id == DRAFT_ID) return EditedParts(
+            eq = p?.bands?.isNotEmpty() == true,
+            headphone = p?.headphone != null || p?.simulatedModel != null,
+            dacSettings = p?.dacSettings?.isNotEmpty() == true,
+        )
         val s = history[p.id]?.sent ?: return EditedParts(eq = false, headphone = false, dacSettings = false)
         return EditedParts(
             eq = s.bands != p.bands || s.preampDb != p.preampDb,
-            headphone = s.headphone != p.headphone,
+            headphone = s.headphone != p.headphone || s.targetId != p.targetId || s.simulatedModel != p.simulatedModel || s.simulationTargetDelta != p.simulationTargetDelta,
             dacSettings = s.dacSettings != p.dacSettings,
         )
     }
 
-    /** Updates the active saved profile's linked headphones after a change on the DAC tab, marking it modified. */
+    /** Updates the active profile's linked headphones after a change on the DAC or Tune tab, marking it modified. */
     fun updateCurrentHeadphone(headphone: ProfileHeadphone?) {
-        val id = currentId ?: return
-        update(id) { p ->
+        val target = currentId ?: ensureDraft().id
+        update(target) { p ->
             if (p.headphone == headphone) p else p.copy(headphone = headphone)
         }
     }
 
-    /** Updates one playback DAC setting on the active saved profile, marking it modified. */
+    /** Updates the active profile's target / simulated headphone state, marking it modified. */
+    fun updateCurrentTargetState(
+        headphone: ProfileHeadphone?,
+        targetId: String?,
+        simulatedModel: ProfileHeadphone?,
+        simulationTargetDelta: SimulationTargetDelta? = null,
+    ) {
+        val target = currentId ?: if (headphone != null || simulatedModel != null || targetId != null) ensureDraft().id else return
+        update(target) { p ->
+            if (p.headphone == headphone && p.targetId == targetId && p.simulatedModel == simulatedModel && p.simulationTargetDelta == simulationTargetDelta) p
+            else p.copy(headphone = headphone, targetId = targetId, simulatedModel = simulatedModel, simulationTargetDelta = simulationTargetDelta)
+        }
+    }
+
+    /** Updates one playback DAC setting on the active profile (saved or draft), marking it modified. */
     fun updateCurrentDacSetting(settingId: String, value: Int, baselineSettings: Map<String, Int> = emptyMap()) {
-        val id = currentId ?: return
         if (!ProfileDacSettings.isPlaybackSettingId(settingId)) return
-        update(id) { p ->
+        val target = currentId ?: ensureDraft().id
+        update(target) { p ->
             val base = p.dacSettings.ifEmpty { baselineSettings }
             val next = base + (settingId to value)
             if (next == p.dacSettings) p else p.copy(dacSettings = next)
@@ -869,6 +887,10 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         bands: List<Band>,
         preampDb: Double? = null,
         targetName: String = "",
+        headphone: ProfileHeadphone? = null,
+        dacSettings: Map<String, Int> = emptyMap(),
+        targetId: String? = null,
+        simulatedModel: ProfileHeadphone? = null,
         simulationTargetDelta: SimulationTargetDelta? = null,
     ) {
         if (bands.isEmpty()) return
@@ -886,6 +908,10 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             preampDb,
             draft?.createdAt ?: now,
             now,
+            headphone = headphone,
+            dacSettings = dacSettings,
+            targetId = targetId,
+            simulatedModel = simulatedModel,
             simulationTargetDelta = simulationTargetDelta,
         )
         history.remove(DRAFT_ID)

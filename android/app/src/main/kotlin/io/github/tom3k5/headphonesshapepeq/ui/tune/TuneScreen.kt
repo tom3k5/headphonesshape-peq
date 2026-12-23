@@ -1047,7 +1047,7 @@ private fun Header(
         }
         if (p != null) {
             HistoryButton(MaterialIcons.AutoMirrored.Rounded.Undo, "undo", stringResource(R.string.tune_undo), model.canUndo(p)) { sender.leaveAb { model.undo() } }
-            val dirty = model.canRevertToSent(p) || (isDraft && p.bands.isNotEmpty())
+            val dirty = model.canRevertToSent(p)
             QuickSaveButton(dirty = dirty, onClick = { actions.quickSave(p) })
         }
         DacStatusPill(device = device, onClick = onOpenDacTab)

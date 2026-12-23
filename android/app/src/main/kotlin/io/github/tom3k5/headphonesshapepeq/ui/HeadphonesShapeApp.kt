@@ -614,7 +614,7 @@ fun HeadphonesShapeApp(
                 override fun sendDetails() { sheet = Sheet.SendFailure(sender.failure) }
                 override fun quickSave(p: Profile) {
                     if (model.isDraft(p)) {
-                        if (p.bands.isEmpty()) {
+                        if (p.bands.isEmpty() && p.dacSettings.isEmpty() && device.currentPlaybackSettings().isEmpty()) {
                             toast(UiText.res(R.string.tune_save_need_eq))
                             return
                         }
@@ -707,13 +707,11 @@ fun HeadphonesShapeApp(
                                     }
                                 },
                                 onSettingCommitted = { id, value ->
-                                    if (model.currentId != null) {
-                                        model.updateCurrentDacSetting(
-                                            settingId = id,
-                                            value = value,
-                                            baselineSettings = device.currentPlaybackSettings(),
-                                        )
-                                    }
+                                    model.updateCurrentDacSetting(
+                                        settingId = id,
+                                        value = value,
+                                        baselineSettings = device.currentPlaybackSettings(),
+                                    )
                                 },
                             )
                         }
@@ -734,6 +732,12 @@ fun HeadphonesShapeApp(
                             onSelectTargetId = { id ->
                                 AutoEqRepository.setSelectedTargetId(appContext, dacKey, id)
                                 selectedTargetId = id
+                                model.updateCurrentTargetState(
+                                    headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                                    targetId = if (simulatedModel != null) null else id,
+                                    simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
+                                    simulationTargetDelta = selectedSimulationDelta(),
+                                )
                             },
                             onPickHeadphones = { sender.leaveAb { sheet = Sheet.Headphones } },
                             onPickTarget = { sender.leaveAb { sheet = Sheet.AutoEq(forTune = true) } },
@@ -972,12 +976,24 @@ fun HeadphonesShapeApp(
                     headphoneRecalcJob = null
                     AutoEqRepository.setSelectedTargetId(appContext, dacKey, targetId)
                     selectedTargetId = targetId
+                    model.updateCurrentTargetState(
+                        headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                        targetId = if (simulatedModel != null) null else targetId,
+                        simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
+                        simulationTargetDelta = selectedSimulationDelta(),
+                    )
                 },
                 onSimulatedModelSelected = { entry ->
                     headphoneRecalcJob?.cancel()
                     headphoneRecalcJob = null
                     AutoEqRepository.setSimulatedModel(appContext, dacKey, entry)
                     simulatedModel = entry
+                    model.updateCurrentTargetState(
+                        headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                        targetId = if (entry != null) null else selectedTargetId,
+                        simulatedModel = entry?.let(ProfileHeadphone::fromEntry),
+                        simulationTargetDelta = selectedSimulationDelta(),
+                    )
                 },
                 onImportedProfileHeadphone = { entry ->
                     headphoneRecalcJob?.cancel()
@@ -986,6 +1002,12 @@ fun HeadphonesShapeApp(
                     connectedHeadphone = entry
                     pendingTargetName = null
                     pendingTargetCustomName = false
+                    model.updateCurrentTargetState(
+                        headphone = entry.let(ProfileHeadphone::fromEntry),
+                        targetId = if (simulatedModel != null) null else selectedTargetId,
+                        simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
+                        simulationTargetDelta = selectedSimulationDelta(),
+                    )
                 },
                 onApplyToTune = if (s.forTune) { fittedBands, fittedPreamp, chosenName, userEditedName ->
                     headphoneRecalcJob?.cancel()
@@ -994,7 +1016,16 @@ fun HeadphonesShapeApp(
                     morphPct = 100
                     pendingTargetName = chosenName.ifBlank { null }
                     pendingTargetCustomName = userEditedName && chosenName.isNotBlank()
-                    model.applyFittedEq(fittedBands, fittedPreamp, targetName = chosenName, simulationTargetDelta = selectedSimulationDelta())
+                    model.applyFittedEq(
+                        fittedBands,
+                        fittedPreamp,
+                        targetName = chosenName,
+                        headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                        dacSettings = device.currentPlaybackSettings(),
+                        targetId = if (simulatedModel != null) null else selectedTargetId,
+                        simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
+                        simulationTargetDelta = selectedSimulationDelta(),
+                    )
                 } else null,
                 onDone = close,
                 featureGate = featureGate,
@@ -1018,6 +1049,12 @@ fun HeadphonesShapeApp(
                     if (entry == null) {
                         AutoEqRepository.setSimulatedModel(appContext, key, null)
                         simulatedModel = null
+                        model.updateCurrentTargetState(
+                            headphone = null,
+                            targetId = selectedTargetId,
+                            simulatedModel = null,
+                            simulationTargetDelta = null,
+                        )
                         return@HeadphonePickerSheet
                     }
                     if (entry.relativeDir == prevHeadphone?.relativeDir) return@HeadphonePickerSheet
@@ -1047,6 +1084,12 @@ fun HeadphonesShapeApp(
                     simulatedModel = nextSim
                     AutoEqRepository.setSelectedTargetId(appContext, key, nextTarget.id)
                     selectedTargetId = nextTarget.id
+                    model.updateCurrentTargetState(
+                        headphone = ProfileHeadphone.fromEntry(entry),
+                        targetId = if (nextSim != null) null else nextTarget.id,
+                        simulatedModel = nextSim?.let(ProfileHeadphone::fromEntry),
+                        simulationTargetDelta = selectedSimulationDelta(),
+                    )
 
                     if (!shouldRecalculate) return@HeadphonePickerSheet
 
@@ -1082,7 +1125,14 @@ fun HeadphonesShapeApp(
                                     pendingTargetName = suggestedName.ifBlank { null }
                                     pendingTargetCustomName = false
                                     model.applyFittedEq(
-                                        eq.bands, eq.preampDb, targetName = suggestedName, simulationTargetDelta = selectedSimulationDelta(),
+                                        eq.bands,
+                                        eq.preampDb,
+                                        targetName = suggestedName,
+                                        headphone = ProfileHeadphone.fromEntry(entry),
+                                        dacSettings = device.currentPlaybackSettings(),
+                                        targetId = if (nextSim != null) null else nextTarget.id,
+                                        simulatedModel = nextSim?.let(ProfileHeadphone::fromEntry),
+                                        simulationTargetDelta = selectedSimulationDelta(),
                                     )
                                     toast(UiText.res(R.string.autoeq_target_applied, suggestedName))
                                 }
