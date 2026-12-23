@@ -446,7 +446,7 @@
     <string name="feedback_url_label">REPORT BUG OR SEND FEEDBACK</string>
     <string name="source_code_label">SOURCE CODE · GITHUB</string>
     <string name="privacy_section_title">PRIVACY (OFFLINE-FIRST · APACHE-2.0)</string>
-    <string name="privacy_minimal_body">No personal data, analytics, ads, or telemetry are collected.\n\n• Profiles, headphone pairings, and settings stay strictly on your device.\n• USB access is used only for the connected DAC; network requests run only on your action (AutoEQ fetch or external links).</string>
+    <string name="privacy_minimal_body">No personal data, analytics, ads, or telemetry are collected.\n\n• Profiles, headphone pairings, and settings stay strictly on your device.\n• USB access is used only for the connected DAC; network requests run only on your action (OPRA catalogue fetch or external links).</string>
     <string name="licences_section_title">LICENCES &amp; NOTICES</string>
     <string name="licences_tap_expand">Tap to read full text</string>
     <string name="licences_tap_collapse">Tap to collapse</string>
@@ -894,15 +894,15 @@
     <string name="send_eq_simplified">EQ simplified</string>
 
     <!-- Headphone AutoEQ profile downloader (Library + NEW PROFILE sheet) -->
-    <string name="library_autoeq">AUTOEQ PROFILES</string>
-    <string name="new_autoeq">AUTOEQ PROFILES</string>
-    <string name="new_autoeq_detail">Download EQ for a headphone or IEM model</string>
-    <string name="autoeq_title">AUTOEQ PROFILES</string>
+    <string name="library_autoeq">OPRA PROFILES</string>
+    <string name="new_autoeq">OPRA PROFILES</string>
+    <string name="new_autoeq_detail">Load an OPRA EQ preset for a headphone or IEM</string>
+    <string name="autoeq_title">SIMULATE / OPRA</string>
     <plurals name="autoeq_target_line">
         <item quantity="one">DAC: %1$s · %2$d band</item>
         <item quantity="other">DAC: %1$s · %2$d bands</item>
     </plurals>
-    <string name="autoeq_curve_target_label">Sound target</string>
+    <string name="autoeq_curve_target_label">OPRA profile</string>
     <string name="autoeq_retargeting">Fitting to %1$s…</string>
     <plurals name="autoeq_fit_filters">
         <item quantity="one">%d filter</item>
@@ -910,18 +910,17 @@
     </plurals>
     <string name="autoeq_fit_rms">RMS %.2f dB (20–10k)</string>
     <string name="autoeq_fit_rms_hi">&gt;10k: %.1f dB</string>
-    <string name="autoeq_rig_mismatch_tag">different rig</string>
-    <string name="autoeq_rig_mismatch_note">Target uses a different measurement rig — treble above 3 kHz may differ.</string>
-    <string name="autoeq_show_other_rigs">Show targets for other rigs</string>
-    <string name="autoeq_hide_other_rigs">Hide targets for other rigs</string>
-    <string name="autoeq_refresh">Refresh AutoEQ index</string>
+    <string name="autoeq_refresh">Refresh OPRA catalogue</string>
+    <string name="autoeq_refresh_updated">OPRA catalogue updated</string>
+    <string name="autoeq_refresh_up_to_date">OPRA catalogue is up to date</string>
+    <string name="autoeq_refresh_offline">Offline — using saved OPRA catalogue</string>
     <string name="autoeq_search_label">Headphone or IEM model</string>
     <string name="autoeq_search_hint">e.g. HD 600, Blessing 3, Chu II</string>
     <string name="autoeq_clear_search">Clear search</string>
     <string name="autoeq_source_all">ALL</string>
-    <string name="autoeq_loading_index">Downloading AutoEQ catalogue…</string>
-    <string name="autoeq_loading_profile">Downloading ParametricEQ profile…</string>
-    <string name="autoeq_index_failed">Could not load AutoEQ catalogue: %1$s</string>
+    <string name="autoeq_loading_index">Loading OPRA catalogue…</string>
+    <string name="autoeq_loading_profile">Loading OPRA preset…</string>
+    <string name="autoeq_index_failed">Could not load OPRA catalogue: %1$s</string>
     <string name="autoeq_profile_failed">Could not load profile: %1$s</string>
     <string name="autoeq_error_generic">network error</string>
     <string name="autoeq_no_results">No matching headphone profiles found</string>
@@ -932,12 +931,12 @@
     <string name="autoeq_all_models">ALL MODELS</string>
     <string name="autoeq_connected_on_dac">Connected on DAC · %1$s</string>
     <string name="autoeq_import">ADD TO LIBRARY</string>
-    <string name="autoeq_credit">Profiles fetched on demand from jaakkopasanen/AutoEq (MIT); Original curves above ~6 kHz are AutoEq-smoothed</string>
+    <string name="autoeq_credit">OPRA catalogue, CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). Database file is gzip-compressed. Catalog page: innovibe.pl/opra/. Original is the inverted correction (−EQ), not a measured FR.</string>
 
     <!-- Connected headphones selector on DAC tab -->
     <string name="dac_headphones">HEADPHONES</string>
     <string name="dac_headphones_default_short">DEFAULT</string>
-    <string name="dac_headphones_default_detail">Default: %1$s (choose headphones from AutoEQ)</string>
+    <string name="dac_headphones_default_detail">Default: %1$s (choose headphones from OPRA)</string>
     <string name="headphones_picker_title">CONNECTED HEADPHONES</string>
     <string name="headphones_picker_clear">RESET TO DEFAULT (%1$s)</string>
     <string name="filter_notch">NOTCH</string>
@@ -960,7 +959,7 @@
     <string name="graph_curve_original">ORIGINAL</string>
     <string name="graph_curve_custom">CUSTOM</string>
     <string name="graph_target_picker_desc">Select target curve</string>
-    <string name="graph_original_toggle_desc">Toggle original headphone response</string>
+    <string name="graph_original_toggle_desc">Toggle inverted correction (−EQ), not a measured frequency response</string>
     <string name="graph_custom_mode_desc">Custom frequency response</string>
 
     <!-- Hybrid Studio UI: Pair cards, Assist bar, Mixer, Hold +/- band strip, Offline DAC, Unified AutoEQ -->
@@ -986,9 +985,9 @@
     <string name="tune_dac_offline_pill">Offline</string>
     <string name="dac_offline_header">HARDWARE &amp; HEADPHONES</string>
     <string name="dac_offline_title">No USB DAC connected</string>
-    <string name="dac_offline_detail">No DAC attached — edit local EQ and cached profiles offline, or fetch new AutoEQ models when online, then send when you connect your DAC.</string>
+    <string name="dac_offline_detail">No DAC attached — edit local EQ and cached profiles offline, or refresh the OPRA catalogue when online, then send when you connect your DAC.</string>
     <string name="autoeq_tab_models">Simulate model</string>
-    <string name="autoeq_tab_targets">Target curves</string>
+    <string name="autoeq_tab_targets">OPRA profiles</string>
     <string name="autoeq_simulate_apply">APPLY TO EQ</string>
     <string name="autoeq_simulate_need_source">Select YOUR HEADPHONES first to simulate another model</string>
     <string name="autoeq_simulate_fitting">Simulating %1$s on %2$s…</string>
@@ -1006,7 +1005,7 @@
     <string name="onboarding_dac_connected">Connected DAC: %1$s</string>
     <string name="onboarding_dac_permission">USB DAC detected — grant USB access to read device settings.</string>
     <string name="onboarding_dac_none">No USB DAC detected right now — you can edit local EQ offline without a DAC.</string>
-    <string name="onboarding_body">1. Select your headphones on the DAC tab (first AutoEQ download needs internet; cached afterwards).\n2. Open EQ to pick a target curve, simulate another model, or edit bands offline.\n3. Fine-tune, Hold to Send to DAC, and save profiles to Profiles.</string>
+    <string name="onboarding_body">1. Select your headphones on the DAC tab (the OPRA catalogue is bundled and can refresh online).\n2. Open EQ to switch OPRA profiles, simulate another model, or edit bands offline.\n3. Fine-tune, Hold to Send to DAC, and save profiles to Profiles.</string>
     <string name="onboarding_grant_usb">GRANT USB ACCESS</string>
     <string name="onboarding_pick_headphones">PICK HEADPHONES</string>
     <string name="tune_save_dialog_title">Save EQ profile</string>
@@ -1066,8 +1065,9 @@
     <string name="autoeq_source_my">MY</string>
     <string name="autoeq_my_recent">Recent</string>
     <string name="autoeq_my_profile">Profile: %1$s</string>
+    <string name="autoeq_my_remove_description">Remove from My</string>
     <string name="autoeq_my_empty">No recent headphones or headphone profiles yet</string>
-    <string name="autoeq_search_in_all">Search all AutoEQ models</string>
+    <string name="autoeq_search_in_all">Search all OPRA models</string>
     <string name="save_changes_title">Save profile changes</string>
     <string name="save_changes_summary">Changed: %1$s</string>
     <string name="save_changes_part_eq">EQ</string>
@@ -1081,7 +1081,7 @@
     <!-- Google Play Pro Lifetime upgrade & billing -->
     <string name="pro_sheet_title">PRO LIFETIME</string>
     <string name="pro_sheet_owned_title">PRO LIFETIME · ACTIVE</string>
-    <string name="pro_sheet_subtitle">Keep the full DSP engine, DAC control, and AutoEQ free. Unlock the full library and exports forever with a single purchase.</string>
+    <string name="pro_sheet_subtitle">Keep the full DSP engine, DAC control, and OPRA catalogue free. Unlock the full library and exports forever with a single purchase.</string>
     <string name="pro_sheet_owned_body">Thank you! All Pro Lifetime features are unlocked on this Google Play account.</string>
     <string name="pro_benefit_profiles">Unlimited saved EQ profiles, duplication, and library organization</string>
     <string name="pro_benefit_headphones">Unlimited saved headphones in the MY quick switcher</string>
@@ -1103,4 +1103,30 @@
     <string name="pro_msg_nothing_to_restore">No Pro Lifetime purchase found on this Google Play account</string>
     <string name="pro_msg_unavailable">Google Play Billing is currently unavailable</string>
     <string name="pro_msg_failed">Could not complete the purchase. Please try again.</string>
+
+    <string name="opra_logo_desc">OPRA logo</string>
+    <string name="opra_catalog_blurb">Open Profiles for Revealing Audio. Preset authors are shown on each row. License CC BY-SA 4.0.</string>
+    <string name="opra_repository_link">OPRA project on GitHub ↗</string>
+    <string name="opra_warn_target_unknown">The target curves are not identified for both presets.</string>
+    <string name="opra_warn_target_label">The target labels differ.</string>
+    <string name="opra_warn_measurement_unknown">The measurement source is unknown for one or both presets.</string>
+    <string name="opra_warn_measurement_source">The measurement sources differ. Check the rig before comparing.</string>
+    <string name="opra_warn_rig_unknown">The measurement rig and target revision are unconfirmed.</string>
+    <string name="opra_target_import_hint">For a target correction, select the actual target curves used for A and B on the same measurement rig. CSV format is frequency in Hz, then dB, covering 20 Hz–20 kHz. Use only curves you may use and share results from.</string>
+    <string name="opra_target_applied">Target correction applied · %1$s</string>
+    <string name="opra_target_remove">Remove target correction</string>
+    <string name="opra_target_a">Target A CSV</string>
+    <string name="opra_target_b">Target B CSV</string>
+    <string name="opra_target_a_loaded">A loaded</string>
+    <string name="opra_target_b_loaded">B loaded</string>
+    <string name="opra_target_invalid">Invalid CSV. Use increasing frequency, dB pairs covering 20 Hz–20 kHz.</string>
+    <string name="opra_target_attribution">Target sources and license</string>
+    <string name="opra_target_confirm">These are the targets for A and B on the same rig, and I may use and share the result.</string>
+    <string name="opra_target_apply">Apply target correction</string>
+    <string name="opra_warn_target_family">A and B use different target families. The target difference is not applied.</string>
+    <string name="opra_warn_subtype">A and B have different form factors.</string>
+    <string name="opra_warn_few_bands">This preset has fewer than 7 bands.</string>
+    <string name="opra_export_attribution">This export includes OPRA bands. Attribution: OPRA, CC BY-SA 4.0, innovibe.pl/opra/.</string>
+    <string name="graph_curve_original_inverted">ORIGINAL (−EQ)</string>
+
 </resources>

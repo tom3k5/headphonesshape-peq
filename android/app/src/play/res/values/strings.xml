@@ -4,11 +4,12 @@
     <string name="website_url">https://innovibe.pl/en/headphonesshape-peq/play/</string>
     <string name="privacy_url" translatable="false">https://innovibe.pl/en/headphonesshape-peq/privacy/</string>
     <string name="privacy_url_label">PRIVACY POLICY · INNOVIBE.PL</string>
-    <string name="privacy_minimal_body">No ads, analytics, or telemetry are collected.\n\n• Profiles, headphone pairings, and settings stay strictly on your device.\n• USB access is used only for the connected DAC; network requests run only for on-demand AutoEQ fetches, Google Play Billing (Pro Lifetime purchase/restore), or links you open.</string>
+    <string name="privacy_minimal_body">No ads, analytics, or telemetry are collected.\n\n• Profiles, headphone pairings, and settings stay strictly on your device.\n• USB access is used only for the connected DAC; network requests run only for on-demand OPRA catalogue fetches, Google Play Billing (Pro Lifetime purchase/restore), or links you open.</string>
     <string name="feedback_url" translatable="false">mailto:hspeq@innovibe.pl</string>
     <string name="report_url" translatable="false">mailto:hspeq@innovibe.pl</string>
     <string name="rejected_url" translatable="false">mailto:hspeq@innovibe.pl</string>
     <string name="rejected_link" translatable="false">hspeq@innovibe.pl</string>
     <string name="source_code_url" translatable="false" />
     <string name="support_coffee_url" />
+    <string name="opra_repository_link">OPRA catalogue &amp; licence · innovibe.pl ↗</string>
 </resources>

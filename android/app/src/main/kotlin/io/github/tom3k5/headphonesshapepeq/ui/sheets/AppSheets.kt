@@ -77,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.billing.Entitlement
 import io.github.tom3k5.headphonesshapepeq.billing.FeatureGate
 import io.github.tom3k5.headphonesshapepeq.core.ApoText
+import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
 import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.EqExport
 import io.github.tom3k5.headphonesshapepeq.core.ExportFormat
@@ -243,7 +244,13 @@ fun EditSheet(
                         return@AppButton
                     }
                     val cur = model.byId(id) ?: return@AppButton
-                    val text = runCatching { ApoText.formatProfile(cur, model.protocol) }.getOrNull() ?: return@AppButton
+                    val body = runCatching { ApoText.formatProfile(cur, model.protocol) }.getOrNull() ?: return@AppButton
+                    val attribution = OpraCatalog.attributionLines(
+                        cur,
+                        io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog(),
+                        includeRepositoryUri = !io.github.tom3k5.headphonesshapepeq.BuildConfig.IS_PLAY_DISTRIBUTION,
+                    )
+                    val text = if (attribution.isNotEmpty()) attribution.joinToString("\n", postfix = "\n") + body else body
                     val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                         .putExtra(Intent.EXTRA_SUBJECT, cur.name)
                         .putExtra(Intent.EXTRA_TEXT, text)
@@ -294,6 +301,9 @@ fun EditSheet(
                 enabled = sharePreamp != null,
                 modifier = Modifier.weight(1f).testTag("edit_save_biquad"),
             )
+        }
+        if (p.headphone?.opraEqId != null || p.simulatedModel?.opraEqId != null) {
+            Text(stringResource(R.string.opra_export_attribution), style = Type.small, color = pal.textDim)
         }
         if (sharePreamp == null) Text(stringResource(R.string.edit_cannot_share))
         val clear = model.byId(id)?.let { model.isClear(it) } ?: true

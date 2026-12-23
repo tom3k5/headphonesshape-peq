@@ -43,6 +43,7 @@ import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
 import io.github.tom3k5.headphonesshapepeq.core.EqExport
 import io.github.tom3k5.headphonesshapepeq.core.ExportFormat
 import io.github.tom3k5.headphonesshapepeq.core.LibraryFile
+import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
 import io.github.tom3k5.headphonesshapepeq.core.Proven
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
@@ -169,8 +170,15 @@ class MainActivity : ComponentActivity() {
         persistenceScope.launch {
             // after process death the library is still loading: wait for it, "not loaded yet" is not "gone"
             snapshotFlow { model.loading }.first { !it }
-            val text = id?.let(model::byId)?.let {
-                runCatching { EqExport.fileText(it, capturedTarget ?: model.protocol, capturedFormat) }.getOrNull()
+            val text = id?.let(model::byId)?.let { profile ->
+                val attribution = OpraCatalog.attributionLines(
+                    profile,
+                    io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog(),
+                    includeRepositoryUri = !BuildConfig.IS_PLAY_DISTRIBUTION,
+                )
+                runCatching {
+                    EqExport.fileText(profile, capturedTarget ?: model.protocol, capturedFormat, attribution = attribution)
+                }.getOrNull()
             }
             var opened = false
             val ok = text != null && withContext(Dispatchers.IO) {

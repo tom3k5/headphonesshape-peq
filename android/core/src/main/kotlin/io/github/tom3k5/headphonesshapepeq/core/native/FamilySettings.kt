@@ -143,6 +143,8 @@ object FamilySettings {
      */
     private val ad1Pro = KtMicroCatalog.ad1ProModels.firstOrNull()?.let { m -> listOf(ktSwitch(writeVerified = m.writesInRelease), ktGlobalGain(m, writeVerified = m.writesInRelease)) }.orEmpty()
 
+    private val u3 = listOf(ktSwitch(writeVerified = true), ktGlobalGain(KtMicroCatalog.u3Models.first(), writeVerified = true))
+
     /**
      * The preset row of a Moondrop gen-1 cable: the Custom EQ and the firmware presets of the record (`slots.labels`), when the record offers the stock picker (`slots.stockPicker`). Choosing one selects it
      * (`5a 00 [5a, idx]`, the commit `dc 00 [ff]`) and reads the index back ([MoondropGen1Session.selectPreset]); a send always goes to the Custom EQ and leaves the cable on it. The row's write is
@@ -199,6 +201,7 @@ object FamilySettings {
             target.ktMicro in KtMicroCatalog.ad1Models -> ad1
             target.ktMicro in KtMicroCatalog.chu2Models -> chu2
             target.ktMicro in KtMicroCatalog.ad1ProModels -> ad1Pro
+            target.ktMicro in KtMicroCatalog.u3Models -> u3
             else -> allegro
         }
         else -> emptyList()

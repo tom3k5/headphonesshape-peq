@@ -38,14 +38,26 @@ object EqExport {
         }
     }
 
-    fun fileText(profile: Profile, target: DeviceTarget, format: ExportFormat, fs: Double = 48_000.0): String = when (format) {
-        ExportFormat.APO_TXT -> ApoText.fileText(profile, target)
-        ExportFormat.EASYEFFECTS_JSON -> easyEffectsJson(profile, target)
-        ExportFormat.BIQUAD_SOS -> biquadSosText(profile, target, fs)
+    fun fileText(
+        profile: Profile,
+        target: DeviceTarget,
+        format: ExportFormat,
+        fs: Double = 48_000.0,
+        attribution: List<String> = emptyList(),
+    ): String = when (format) {
+        ExportFormat.APO_TXT -> withAttribution(ApoText.fileText(profile, target), attribution)
+        ExportFormat.EASYEFFECTS_JSON -> easyEffectsJson(profile, target, attribution)
+        ExportFormat.BIQUAD_SOS -> withAttribution(biquadSosText(profile, target, fs), attribution)
+    }
+
+    private fun withAttribution(text: String, attribution: List<String>): String {
+        if (attribution.isEmpty()) return text
+        val header = attribution.joinToString(separator = "\n", postfix = "\n")
+        return header + text
     }
 
     /** Formats a PipeWire / EasyEffects v7+ output preset containing a single IIR `equalizer#0` block. */
-    fun easyEffectsJson(profile: Profile, target: DeviceTarget): String {
+    fun easyEffectsJson(profile: Profile, target: DeviceTarget, attribution: List<String> = emptyList()): String {
         val normalized = normalizeForTarget(profile, target)
         val bands = normalized.bands
         val preampDb = target.shownPreamp(normalized)
@@ -78,6 +90,11 @@ object EqExport {
             put("split-channels", false)
         }
         val root = buildJsonObject {
+            // EasyEffects reads the input/output pipeline. Keep attribution in a separate
+            // top-level field so it travels with the JSON without changing the equalizer.
+            if (attribution.isNotEmpty()) {
+                put("headphonesshape_peq_attribution", JsonArray(attribution.map(::JsonPrimitive)))
+            }
             putJsonObject("output") {
                 put("blocklist", JsonArray(emptyList()))
                 putJsonObject("equalizer#0") {

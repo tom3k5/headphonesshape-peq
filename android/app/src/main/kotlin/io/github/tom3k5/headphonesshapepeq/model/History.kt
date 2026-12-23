@@ -3,6 +3,7 @@ package io.github.tom3k5.headphonesshapepeq.model
 import io.github.tom3k5.headphonesshapepeq.core.Band
 import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
+import io.github.tom3k5.headphonesshapepeq.core.SimulationTargetDelta
 import kotlinx.serialization.EncodeDefault
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
@@ -17,8 +18,9 @@ data class EqState(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val targetId: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val simulatedModel: ProfileHeadphone? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val simulationTargetDelta: SimulationTargetDelta? = null,
 ) {
-    constructor(p: Profile) : this(p.bands, p.preampDb, p.headphone, p.dacSettings, p.targetId, p.simulatedModel)
+    constructor(p: Profile) : this(p.bands, p.preampDb, p.headphone, p.dacSettings, p.targetId, p.simulatedModel, p.simulationTargetDelta)
 }
 
 /**

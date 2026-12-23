@@ -1,0 +1,3 @@
+v1.0.0 (95) — Wersja do testów wewnętrznych (OPRA).
+- Przejście katalogu słuchawek na OPRA (CC BY-SA 4.0) z wbudowanym snapshotem offline i mirrorem innovibe.pl.
+- Dodano ostrzeżenia zgodności par w symulacji A→B, opcjonalną korekcję z własnych plików targetów CSV, usuwanie z MOJE przez przeciągnięcie, wskaźnik odświeżania i zamykanie szuflad gestem.

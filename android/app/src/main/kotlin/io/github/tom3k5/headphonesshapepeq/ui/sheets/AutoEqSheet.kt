@@ -1,7 +1,14 @@
 package io.github.tom3k5.headphonesshapepeq.ui.sheets
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animate
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -9,21 +16,26 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -36,40 +48,66 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import io.github.tom3k5.headphonesshapepeq.BuildConfig
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.billing.Entitlement
 import io.github.tom3k5.headphonesshapepeq.billing.FeatureGate
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqTargets
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
+import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
+import io.github.tom3k5.headphonesshapepeq.core.OpraTargetCurves
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
+import io.github.tom3k5.headphonesshapepeq.core.SimulationTargetDelta
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.Importer
+import io.github.tom3k5.headphonesshapepeq.model.ImportFile
 import io.github.tom3k5.headphonesshapepeq.model.Notice
+import io.github.tom3k5.headphonesshapepeq.model.OpraRepository
+import io.github.tom3k5.headphonesshapepeq.model.SimulationTargetStore
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
@@ -80,12 +118,22 @@ import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.asString
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
+import io.github.tom3k5.headphonesshapepeq.ui.kit.SwipeFeel
+import io.github.tom3k5.headphonesshapepeq.ui.kit.layoutSign
+import io.github.tom3k5.headphonesshapepeq.ui.library.fullSwipeArmed
 import io.github.tom3k5.headphonesshapepeq.ui.lift
 import io.github.tom3k5.headphonesshapepeq.ui.oneDecimalDb
 import io.github.tom3k5.headphonesshapepeq.ui.pal
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
 
 private const val FILTER_MY = "__my__"
 
@@ -101,11 +149,24 @@ private val SOURCES = listOf(
     FILTER_MY to "MY",
     null to "ALL",
     "oratory1990" to "oratory1990",
-    "crinacle" to "crinacle",
-    "Super Review" to "Super Review",
-    "HypetheSonics" to "HypetheSonics",
-    "Rtings" to "Rtings",
+    "AutoEQ" to "AutoEQ",
+    "Rtings/AutoEQ" to "Rtings/AutoEQ",
 )
+
+private fun fitOpraEq(
+    eq: ImportedEq,
+    target: io.github.tom3k5.headphonesshapepeq.core.DeviceTarget,
+    catalogHeadroom: Boolean,
+): Pair<ImportedEq, UiText?> {
+    val applied = OpraCatalog.fitForDevice(eq, target, catalogHeadroom)
+    if (applied.refused) {
+        return ImportedEq(emptyList(), eq.preampDb) to UiText.plain(applied.issues.joinToString("; "))
+    }
+    val report = if (applied.simplifiedFrom != null && applied.simplifiedTo != null) {
+        UiText.plain("${applied.simplifiedFrom} → ${applied.simplifiedTo}")
+    } else null
+    return applied.eq to report
+}
 
 internal data class MyHeadphoneItem(
     val entry: AutoEqCatalog.Entry,
@@ -122,6 +183,7 @@ private fun rememberMyHeadphoneItems(
     val recentLabel = stringResource(R.string.autoeq_my_recent)
     val recentVersion = AutoEqRepository.recentVersion
     val activeProfiles = model.active.toList()
+    val hidden = remember(recentVersion) { AutoEqRepository.getHiddenMyHeadphones(context) }
     val recent = remember(recentVersion, maxItems) { AutoEqRepository.getRecentHeadphones(context, limit = maxItems) }
     val resolvedProfilePairs = remember(activeProfiles, indexEntries) {
         activeProfiles.mapNotNull { p ->
@@ -135,7 +197,7 @@ private fun rememberMyHeadphoneItems(
         resolvedProfilePairs.groupBy({ it.second.relativeDir }, { it.first })
     }
     val profileFormat = stringResource(R.string.autoeq_my_profile, "__PROFILE__")
-    return remember(recent, resolvedProfilePairs, profilesByDir, recentLabel, profileFormat, maxItems) {
+    return remember(recent, hidden, resolvedProfilePairs, profilesByDir, recentLabel, profileFormat, maxItems) {
         val seen = HashSet<String>()
         val out = ArrayList<MyHeadphoneItem>()
         fun profileNote(dir: String): String? {
@@ -145,12 +207,12 @@ private fun rememberMyHeadphoneItems(
             return profileFormat.replace("__PROFILE__", summary)
         }
         for (entry in recent) {
-            if (!seen.add(entry.relativeDir)) continue
+            if (entry.relativeDir in hidden || !seen.add(entry.relativeDir)) continue
             val note = listOfNotNull(recentLabel, profileNote(entry.relativeDir)).joinToString(" · ")
             out += MyHeadphoneItem(entry, note)
         }
         for ((_, entry) in resolvedProfilePairs) {
-            if (!seen.add(entry.relativeDir)) continue
+            if (entry.relativeDir in hidden || !seen.add(entry.relativeDir)) continue
             val note = profileNote(entry.relativeDir).orEmpty()
             out += MyHeadphoneItem(entry, note)
         }
@@ -162,11 +224,14 @@ private class AutoEqIndexState {
     var entries by mutableStateOf<List<AutoEqCatalog.Entry>>(emptyList())
     var loading by mutableStateOf(true)
     var error by mutableStateOf<String?>(null)
+    var refreshStatus by mutableStateOf<String?>(null)
+    var refreshMessageTick by mutableIntStateOf(0)
     var refreshTick by mutableIntStateOf(0)
     var forceRefresh by mutableStateOf(false)
 
     fun refresh() {
         forceRefresh = true
+        refreshStatus = null
         refreshTick++
     }
 }
@@ -177,18 +242,69 @@ private fun rememberAutoEqIndexState(skipLoad: Boolean = false): AutoEqIndexStat
     val resources = LocalResources.current
     val state = remember { AutoEqIndexState() }
     val skipNow = rememberUpdatedState(skipLoad)
+    LaunchedEffect(state.refreshMessageTick) {
+        if (state.refreshMessageTick == 0 || state.refreshStatus == null) return@LaunchedEffect
+        delay(3_000L)
+        state.refreshStatus = null
+    }
     LaunchedEffect(state.refreshTick) {
-        if (skipNow.value && state.entries.isNotEmpty()) return@LaunchedEffect
+        val force = state.forceRefresh
+        if (!force && skipNow.value && state.entries.isNotEmpty()) return@LaunchedEffect
         state.loading = true
         state.error = null
-        val force = state.forceRefresh
         state.forceRefresh = false
+        val startedAt = if (force) System.currentTimeMillis() else 0L
         val res = AutoEqRepository.loadIndex(context.applicationContext, forceRefresh = force)
+        if (force) {
+            val remaining = 250L - (System.currentTimeMillis() - startedAt)
+            if (remaining > 0L) delay(remaining)
+        }
         state.loading = false
-        res.onSuccess { state.entries = it.entries }
-            .onFailure { state.error = it.message ?: resources.getString(R.string.autoeq_error_generic) }
+        res.onSuccess { loaded ->
+            state.entries = loaded.entries
+            if (force) {
+                state.refreshStatus = when (loaded.status) {
+                    OpraRepository.RefreshStatus.UPDATED -> resources.getString(R.string.autoeq_refresh_updated)
+                    OpraRepository.RefreshStatus.UP_TO_DATE -> resources.getString(R.string.autoeq_refresh_up_to_date)
+                    OpraRepository.RefreshStatus.OFFLINE_FALLBACK -> resources.getString(R.string.autoeq_refresh_offline)
+                    OpraRepository.RefreshStatus.LOADED -> resources.getString(R.string.autoeq_refresh_up_to_date)
+                }
+                state.refreshMessageTick++
+            }
+        }.onFailure {
+            val msg = it.message ?: resources.getString(R.string.autoeq_error_generic)
+            state.error = msg
+            if (force) {
+                state.refreshStatus = resources.getString(R.string.autoeq_refresh_offline)
+                state.refreshMessageTick++
+            }
+        }
     }
     return state
+}
+
+@Composable
+private fun CatalogRefreshButton(
+    loading: Boolean,
+    onClick: () -> Unit,
+    tag: String,
+) {
+    val c = pal
+    IconButton(
+        onClick = onClick,
+        enabled = !loading,
+        modifier = Modifier.size(48.dp).testTag(tag),
+    ) {
+        if (loading) {
+            CircularProgressIndicator(
+                modifier = Modifier.size(20.dp),
+                strokeWidth = 2.dp,
+                color = c.accent,
+            )
+        } else {
+            Icon(MaterialIcons.Rounded.Refresh, contentDescription = stringResource(R.string.autoeq_refresh), tint = c.textDim)
+        }
+    }
 }
 
 /**
@@ -206,12 +322,12 @@ fun HeadphonePickerSheet(
     onUpgradePro: (() -> Unit)? = null,
 ) {
     val c = pal
+    val context = LocalContext.current
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        confirmValueChange = { it != SheetValue.Hidden },
     )
     val index = rememberAutoEqIndexState()
     val myItems = rememberMyHeadphoneItems(model, index.entries, maxItems = featureGate.maxMyHeadphones)
@@ -228,19 +344,26 @@ fun HeadphonePickerSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(Grid.GAP),
         ) {
+            OpraAttributionHeader()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SheetTitle(stringResource(R.string.headphones_picker_title))
-                    val sub = current?.let { "${it.name} · ${it.source}" } ?: stringResource(R.string.dac_headphones_default_detail, dacName)
-                    Text(sub, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val sub = index.refreshStatus
+                        ?: current?.let { "${it.name} · ${it.source}" }
+                        ?: stringResource(R.string.dac_headphones_default_detail, dacName)
+                    Text(
+                        sub,
+                        style = Type.small,
+                        color = if (index.refreshStatus != null) c.accent else c.textDim,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
-                IconButton(
+                CatalogRefreshButton(
+                    loading = index.loading,
                     onClick = { haptics.tap(); index.refresh() },
-                    enabled = !index.loading,
-                    modifier = Modifier.size(48.dp).testTag("headphones_refresh"),
-                ) {
-                    Icon(MaterialIcons.Rounded.Refresh, contentDescription = stringResource(R.string.autoeq_refresh), tint = c.textDim)
-                }
+                    tag = "headphones_refresh",
+                )
             }
 
             HeadphoneBrowser(
@@ -250,6 +373,7 @@ fun HeadphonePickerSheet(
                 myItems = myItems,
                 onRetry = { index.refresh() },
                 onPick = { entry -> onSelect(entry) },
+                onRemoveMy = { entry -> AutoEqRepository.removeMyHeadphone(context, entry.relativeDir) },
                 myLimited = featureGate.maxMyHeadphones != null,
                 onUpgradePro = onUpgradePro,
             )
@@ -295,16 +419,14 @@ fun AutoEqSheet(
     val state = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        confirmValueChange = { it != SheetValue.Hidden },
     )
 
     var selected by remember { mutableStateOf<AutoEqCatalog.Entry?>(null) }
     var tuneTab by remember(forTune) { mutableIntStateOf(0) } // 0 = Simulate / Browse models, 1 = Target curves
-    val index = rememberAutoEqIndexState(skipLoad = selected != null || (forTune && tuneTab == 1))
+    val index = rememberAutoEqIndexState(skipLoad = selected != null)
     var selectedTarget by remember(initialTargetId) {
         mutableStateOf(AutoEqTargets.findById(initialTargetId))
     }
-    var showOtherRigs by remember { mutableStateOf(false) }
     var rawText by remember(selected) { mutableStateOf<String?>(null) }
     var baselineEq by remember(selected) { mutableStateOf<ImportedEq?>(null) }
 
@@ -321,7 +443,16 @@ fun AutoEqSheet(
     // Step 1: fetch & parse the baseline ParametricEQ.txt when the headphone selection changes.
     // When simulating another model on Tune with `initialEntry != null`, we compute delta (TargetModel - MyHeadphone) directly.
     val simulatingOther = forTune && tuneTab == 0 && selected != null && initialEntry != null && selected?.relativeDir != initialEntry.relativeDir && selectedTarget.isDefault
-    LaunchedEffect(selected, profileFetchTick, simulatingOther) {
+    val pairIds = remember(initialEntry, selected, simulatingOther) {
+        val dst = selected
+        if (simulatingOther && dst != null) {
+            OpraRepository.presetId(initialEntry) to OpraRepository.presetId(dst)
+        } else null
+    }
+    var targetAdjustment by remember(pairIds) {
+        mutableStateOf(pairIds?.let { SimulationTargetStore.load(context, it.first, it.second) })
+    }
+    LaunchedEffect(selected, profileFetchTick, simulatingOther, model.importTarget, targetAdjustment) {
         val entry = selected ?: return@LaunchedEffect
         profileLoading = true
         profileError = null
@@ -349,10 +480,20 @@ fun AutoEqSheet(
                 scale = 1.0,
             )
             res.onSuccess { sim ->
-                fitRmsDb = sim.rmsErrorDb
-                fitRmsHiDb = sim.rmsAbove10kDb
-                fitted = withContext(Dispatchers.Default) { Importer.fit(sim.eq, model.importTarget) }
-                profileLoading = false
+                val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(sim.eq, model.importTarget, catalogHeadroom = false) }
+                if (fittedNow.first.bands.isEmpty()) {
+                    profileLoading = false
+                    profileError = fittedNow.second?.resolve(context)
+                        ?: resources.getString(R.string.autoeq_profile_failed, "DeviceFit")
+                } else {
+                    val realized = withContext(Dispatchers.Default) {
+                        AutoEqTargets.withRealizedFit(sim, fittedNow.first, model.importTarget)
+                    }
+                    fitRmsDb = realized.rmsErrorDb
+                    fitRmsHiDb = realized.rmsAbove10kDb
+                    fitted = realized.eq to fittedNow.second
+                    profileLoading = false
+                }
             }.onFailure {
                 profileLoading = false
                 profileError = it.message ?: resources.getString(R.string.autoeq_error_generic)
@@ -394,7 +535,13 @@ fun AutoEqSheet(
         fitRmsDb = null
         fitRmsHiDb = null
         if (selectedTarget.isDefault) {
-            fitted = withContext(Dispatchers.Default) { Importer.fit(base, target) }
+            val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(base, target, catalogHeadroom = true) }
+            if (fittedNow.first.bands.isEmpty()) {
+                profileError = fittedNow.second?.resolve(context)
+                    ?: resources.getString(R.string.import_error_no_filters)
+            } else {
+                fitted = fittedNow
+            }
             profileLoading = false
         } else {
             val res = AutoEqRepository.retargetProfile(
@@ -405,9 +552,18 @@ fun AutoEqSheet(
                 targetDevice = target,
             )
             res.onSuccess { retargeted ->
-                fitRmsDb = retargeted.rmsErrorDb
-                fitRmsHiDb = retargeted.rmsAbove10kDb
-                fitted = withContext(Dispatchers.Default) { Importer.fit(retargeted.eq, target) }
+                val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(retargeted.eq, target, catalogHeadroom = true) }
+                if (fittedNow.first.bands.isEmpty()) {
+                    profileError = fittedNow.second?.resolve(context)
+                        ?: resources.getString(R.string.import_error_no_filters)
+                } else {
+                    val realized = withContext(Dispatchers.Default) {
+                        AutoEqTargets.withRealizedFit(retargeted, fittedNow.first, target)
+                    }
+                    fitRmsDb = realized.rmsErrorDb
+                    fitRmsHiDb = realized.rmsAbove10kDb
+                    fitted = realized.eq to fittedNow.second
+                }
                 profileLoading = false
             }.onFailure {
                 profileLoading = false
@@ -428,27 +584,28 @@ fun AutoEqSheet(
                 .imePadding(),
             verticalArrangement = Arrangement.spacedBy(Grid.GAP),
         ) {
+            OpraAttributionHeader()
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     SheetTitle(stringResource(if (forTune) R.string.autoeq_title else R.string.library_autoeq))
                     val targetCaps = model.importTarget.caps
                     val countNote = if (index.entries.isNotEmpty() && selected == null) " · ${index.entries.size}" else ""
+                    val sub = index.refreshStatus
+                        ?: (pluralStringResource(R.plurals.autoeq_target_line, targetCaps.bands, targetCaps.name, targetCaps.bands) + countNote)
                     Text(
-                        pluralStringResource(R.plurals.autoeq_target_line, targetCaps.bands, targetCaps.name, targetCaps.bands) + countNote,
+                        sub,
                         style = Type.small,
-                        color = c.textDim,
+                        color = if (index.refreshStatus != null) c.accent else c.textDim,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
                 if (selected == null) {
-                    IconButton(
+                    CatalogRefreshButton(
+                        loading = index.loading,
                         onClick = { haptics.tap(); index.refresh() },
-                        enabled = !index.loading,
-                        modifier = Modifier.size(48.dp).testTag("autoeq_refresh"),
-                    ) {
-                        Icon(MaterialIcons.Rounded.Refresh, contentDescription = stringResource(R.string.autoeq_refresh), tint = c.textDim)
-                    }
+                        tag = "autoeq_refresh",
+                    )
                 }
             }
 
@@ -481,10 +638,8 @@ fun AutoEqSheet(
                     }
                 }
                 if (forTune && tuneTab == 1) {
-                    val keepMismatch = initialEntry != null && !AutoEqTargets.isRigCompatible(selectedTarget, initialEntry)
-                    val otherRigsVisible = otherRigTargetsVisible(showOtherRigs, keepMismatch)
-                    val targetChoices = remember(initialEntry, otherRigsVisible) {
-                        AutoEqTargets.availableTargets(initialEntry, includeOtherRigs = otherRigsVisible)
+                    val targetChoices = remember(initialEntry, index.entries) {
+                        AutoEqRepository.siblingTargets(initialEntry)
                     }
                     LazyColumn(
                         Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 380.dp).testTag("autoeq_target_list"),
@@ -515,31 +670,11 @@ fun AutoEqSheet(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(spec.shortLabel, style = Type.rowName, color = if (active) c.accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                                    val rigMatch = AutoEqTargets.isRigCompatible(spec, initialEntry)
-                                    val detailText = if (rigMatch) spec.label else "${spec.label} · ${stringResource(R.string.autoeq_rig_mismatch_tag)}"
-                                    Text(detailText, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(spec.label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
                             }
                         }
                     }
-                    Text(
-                        stringResource(if (otherRigsVisible) R.string.autoeq_hide_other_rigs else R.string.autoeq_show_other_rigs),
-                        style = Type.small,
-                        color = c.accent,
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .clickable(role = Role.Button) {
-                                haptics.tap()
-                                if (otherRigsVisible) {
-                                    showOtherRigs = false
-                                    if (keepMismatch) selectedTarget = AutoEqTargets.DEFAULT
-                                } else {
-                                    showOtherRigs = true
-                                }
-                            }
-                            .padding(vertical = 12.dp)
-                            .testTag("autoeq_other_rigs_list"),
-                    )
                 } else {
                     if (initialEntry != null && !forTune) {
                         Column(
@@ -550,7 +685,7 @@ fun AutoEqSheet(
                                 .clickable(role = Role.Button) {
                                     haptics.tap()
                                     keyboard?.hide()
-                                    selectedTarget = AutoEqTargets.availableTargets(initialEntry, includeOtherRigs = true)
+                                    selectedTarget = AutoEqRepository.siblingTargets(initialEntry)
                                         .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                                     selected = initialEntry
                                 }
@@ -572,6 +707,7 @@ fun AutoEqSheet(
                     val myItems = rememberMyHeadphoneItems(model, index.entries, maxItems = featureGate.maxMyHeadphones)
                     HeadphoneBrowser(
                         entries = index.entries,
+                        preferredSource = initialEntry.takeIf { forTune && tuneTab == 0 },
                         loading = index.loading,
                         error = index.error,
                         myItems = myItems,
@@ -580,21 +716,20 @@ fun AutoEqSheet(
                             selectedTarget = if (forTune && tuneTab == 0) {
                                 AutoEqTargets.DEFAULT
                             } else {
-                                AutoEqTargets.availableTargets(entry, includeOtherRigs = true)
+                                AutoEqRepository.siblingTargets(entry)
                                     .firstOrNull { it.id == selectedTarget.id } ?: AutoEqTargets.DEFAULT
                             }
                             selected = entry
                         },
+                        onRemoveMy = { entry -> AutoEqRepository.removeMyHeadphone(context, entry.relativeDir) },
                         myLimited = featureGate.maxMyHeadphones != null,
                         onUpgradePro = onUpgradePro,
                         preferMyFilter = !forTune,
                     )
                 }
             } else {
-                val keepMismatch = !AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)
-                val otherRigsVisible = otherRigTargetsVisible(showOtherRigs, keepMismatch)
-                val compatible = remember(currentEntry, otherRigsVisible) {
-                    AutoEqTargets.availableTargets(currentEntry, includeOtherRigs = otherRigsVisible)
+                val compatible = remember(currentEntry, index.entries) {
+                    AutoEqRepository.siblingTargets(currentEntry)
                 }
                 Column(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -609,7 +744,23 @@ fun AutoEqSheet(
                         verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Text(currentEntry.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface)
+                        Text(currentEntry.source, style = Type.rowName, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(currentEntry.subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OpraPairWarnings(initialEntry?.takeIf { simulatingOther }, currentEntry, targetAdjustment != null)
+                        val currentPairIds = pairIds
+                        if (currentPairIds != null) {
+                            OpraSimulationTargets(
+                                adjustment = targetAdjustment,
+                                onApply = { delta ->
+                                    SimulationTargetStore.save(context, currentPairIds.first, currentPairIds.second, delta)
+                                    targetAdjustment = delta
+                                },
+                                onClear = {
+                                    SimulationTargetStore.remove(context, currentPairIds.first, currentPairIds.second)
+                                    targetAdjustment = null
+                                },
+                            )
+                        }
 
                         val pairSource = initialEntry?.takeIf { simulatingOther }
                         if (pairSource != null) {
@@ -652,27 +803,6 @@ fun AutoEqSheet(
                                 }
                             }
                             Text(selectedTarget.label, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (!AutoEqTargets.isRigCompatible(selectedTarget, currentEntry)) {
-                                Text(stringResource(R.string.autoeq_rig_mismatch_note), style = Type.small, color = c.accent)
-                            }
-                            Text(
-                                stringResource(if (otherRigsVisible) R.string.autoeq_hide_other_rigs else R.string.autoeq_show_other_rigs),
-                                style = Type.small,
-                                color = c.accent,
-                                modifier = Modifier
-                                    .heightIn(min = 48.dp)
-                                    .clickable(role = Role.Button) {
-                                        haptics.tap()
-                                        if (otherRigsVisible) {
-                                            showOtherRigs = false
-                                            if (keepMismatch) selectedTarget = AutoEqTargets.DEFAULT
-                                        } else {
-                                            showOtherRigs = true
-                                        }
-                                    }
-                                    .padding(vertical = 12.dp)
-                                    .testTag("autoeq_other_rigs"),
-                            )
                         }
 
                         when {
@@ -814,13 +944,161 @@ fun AutoEqSheet(
 }
 
 @Composable
+private fun OpraAttributionHeader() {
+    val c = pal
+    val uriHandler = LocalUriHandler.current
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Image(
+            painter = painterResource(R.drawable.opra_logo),
+            contentDescription = stringResource(R.string.opra_logo_desc),
+            modifier = Modifier.height(36.dp),
+            contentScale = ContentScale.Fit,
+        )
+        Text(stringResource(R.string.opra_catalog_blurb), style = Type.small, color = c.textDim)
+        val opraLinkUri = if (BuildConfig.IS_PLAY_DISTRIBUTION) OpraCatalog.CATALOG_PAGE else OpraCatalog.REPOSITORY_URI
+        Text(
+            stringResource(R.string.opra_repository_link),
+            style = Type.small,
+            color = c.accent,
+            modifier = Modifier.clickable { uriHandler.openUri(opraLinkUri) },
+        )
+    }
+}
+
+@Composable
+private fun OpraPairWarnings(source: AutoEqCatalog.Entry?, target: AutoEqCatalog.Entry, hasTargets: Boolean) {
+    val catalog = io.github.tom3k5.headphonesshapepeq.model.OpraRepository.cachedCatalog() ?: return
+    val targetPreset = OpraCatalog.lookup(catalog, target.relativeDir, target.name, target.source, target.rig) ?: return
+    val c = pal
+    if (targetPreset.eq.bands.size < 7) {
+        Text(stringResource(R.string.opra_warn_few_bands), style = Type.small, color = c.accent)
+    }
+    if (source == null) return
+    val sourcePreset = OpraCatalog.lookup(catalog, source.relativeDir, source.name, source.source, source.rig) ?: return
+    for (warning in OpraCatalog.mismatchWarnings(sourcePreset, targetPreset)) {
+        if (hasTargets && warning.code in setOf("TARGET_FAMILY", "TARGET_UNKNOWN", "TARGET_LABEL", "RIG_UNKNOWN")) continue
+        val text = when (warning.code) {
+            "TARGET_FAMILY" -> stringResource(R.string.opra_warn_target_family)
+            "TARGET_UNKNOWN" -> stringResource(R.string.opra_warn_target_unknown)
+            "TARGET_LABEL" -> stringResource(R.string.opra_warn_target_label)
+            "MEASUREMENT_UNKNOWN" -> stringResource(R.string.opra_warn_measurement_unknown)
+            "MEASUREMENT_SOURCE" -> stringResource(R.string.opra_warn_measurement_source)
+            "RIG_UNKNOWN" -> stringResource(R.string.opra_warn_rig_unknown)
+            "SUBTYPE" -> stringResource(R.string.opra_warn_subtype)
+            "FEWER_THAN_7" -> stringResource(R.string.opra_warn_few_bands)
+            else -> warning.message
+        }
+        Text(text, style = Type.small, color = c.accent)
+    }
+}
+
+private suspend fun readTargetCurve(context: android.content.Context, uri: Uri): List<Pair<Double, Double>> =
+    withContext(Dispatchers.IO) {
+        val bytes = context.contentResolver.openInputStream(uri)?.use { input ->
+            val out = ByteArrayOutputStream()
+            val buffer = ByteArray(8192)
+            while (true) {
+                val count = input.read(buffer)
+                if (count < 0) break
+                require(out.size() + count <= 1_048_576)
+                out.write(buffer, 0, count)
+            }
+            out.toByteArray()
+        } ?: error("Cannot read target file")
+        OpraTargetCurves.parse(ImportFile.decode(bytes))
+    }
+
+/** Import two explicitly identified targets only when the user can use and share the result. */
+@Composable
+private fun OpraSimulationTargets(
+    adjustment: SimulationTargetDelta?,
+    onApply: (SimulationTargetDelta) -> Unit,
+    onClear: () -> Unit,
+) {
+    val c = pal
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var a by remember { mutableStateOf<List<Pair<Double, Double>>?>(null) }
+    var b by remember { mutableStateOf<List<Pair<Double, Double>>?>(null) }
+    var attribution by remember { mutableStateOf("") }
+    var confirmed by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val pickA = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { readTargetCurve(context, uri) }.fold(
+                onSuccess = { a = it; confirmed = false; failed = false },
+                onFailure = { a = null; confirmed = false; failed = true },
+            )
+        }
+    }
+    val pickB = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching { readTargetCurve(context, uri) }.fold(
+                onSuccess = { b = it; confirmed = false; failed = false },
+                onFailure = { b = null; confirmed = false; failed = true },
+            )
+        }
+    }
+    Text(stringResource(R.string.opra_target_import_hint), style = Type.small, color = c.textDim)
+    if (adjustment != null) {
+        Text(stringResource(R.string.opra_target_applied, adjustment.attribution), style = Type.small, color = c.accent)
+        AppButton(stringResource(R.string.opra_target_remove), onClear, Modifier.fillMaxWidth())
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+        AppButton(
+            stringResource(if (a == null) R.string.opra_target_a else R.string.opra_target_a_loaded),
+            { pickA.launch(arrayOf("text/*", "application/*")) },
+            Modifier.weight(1f),
+        )
+        AppButton(
+            stringResource(if (b == null) R.string.opra_target_b else R.string.opra_target_b_loaded),
+            { pickB.launch(arrayOf("text/*", "application/*")) },
+            Modifier.weight(1f),
+        )
+    }
+    if (failed) Text(stringResource(R.string.opra_target_invalid), style = Type.small, color = c.accent)
+    if (a != null || b != null) {
+        OutlinedTextField(
+            value = attribution,
+            onValueChange = { attribution = it.take(300).replace('\n', ' ') },
+            label = { Text(stringResource(R.string.opra_target_attribution)) },
+            singleLine = true,
+            shape = FIELD,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = confirmed, onCheckedChange = { confirmed = it })
+            Text(stringResource(R.string.opra_target_confirm), style = Type.small, color = c.text)
+        }
+        AppButton(
+            stringResource(R.string.opra_target_apply),
+            {
+                val source = a
+                val target = b
+                if (source != null && target != null && confirmed && attribution.isNotBlank()) {
+                    val delta = OpraTargetCurves.delta(source, target, AutoEqTargets.EVALUATION_GRID)
+                    onApply(SimulationTargetDelta(delta.toList(), attribution.trim()))
+                    a = null
+                    b = null
+                    confirmed = false
+                }
+            },
+            Modifier.fillMaxWidth(),
+            enabled = a != null && b != null && confirmed && attribution.isNotBlank(),
+        )
+    }
+}
+
+@Composable
 internal fun HeadphoneBrowser(
     entries: List<AutoEqCatalog.Entry>,
+    preferredSource: AutoEqCatalog.Entry? = null,
     loading: Boolean,
     error: String?,
     myItems: List<MyHeadphoneItem>,
     onRetry: () -> Unit,
     onPick: (AutoEqCatalog.Entry) -> Unit,
+    onRemoveMy: ((AutoEqCatalog.Entry) -> Unit)? = null,
     myLimited: Boolean = false,
     onUpgradePro: (() -> Unit)? = null,
     preferMyFilter: Boolean = true,
@@ -828,9 +1106,14 @@ internal fun HeadphoneBrowser(
     val c = pal
     val haptics = LocalHaptics.current
     val keyboard = LocalSoftwareKeyboardController.current
+    val listState = rememberLazyListState()
+    var openMyDir by remember { mutableStateOf<String?>(null) }
     var query by remember { mutableStateOf("") }
     var userPickedFilter by remember { mutableStateOf(false) }
     var sourceFilter by remember { mutableStateOf(defaultHeadphoneSourceFilter(preferMyFilter, myItems.isNotEmpty())) }
+    LaunchedEffect(listState.isScrollInProgress, sourceFilter, query) {
+        if (listState.isScrollInProgress || sourceFilter != FILTER_MY) openMyDir = null
+    }
     LaunchedEffect(myItems.isNotEmpty(), preferMyFilter) {
         if (!userPickedFilter) {
             sourceFilter = defaultHeadphoneSourceFilter(preferMyFilter, myItems.isNotEmpty())
@@ -848,7 +1131,7 @@ internal fun HeadphoneBrowser(
     val searchPending = activeSourceList.isNotEmpty() && (
         searching || searchedEntries !== activeSourceList || searchedQuery != query || searchedSource != sourceFilter
     )
-    LaunchedEffect(entries, myEntries, query, sourceFilter) {
+    LaunchedEffect(entries, myEntries, query, sourceFilter, preferredSource) {
         if (isMyFilter) {
             if (myEntries.isEmpty()) {
                 results = emptyList()
@@ -876,7 +1159,13 @@ internal fun HeadphoneBrowser(
         }
         searching = true
         val found = withContext(Dispatchers.Default) {
-            AutoEqCatalog.search(entries, query, sourceFilter, limit = 80)
+            val candidates = AutoEqCatalog.search(entries, query, sourceFilter, limit = if (preferredSource == null) 80 else entries.size)
+            val catalog = OpraRepository.cachedCatalog()
+            val source = preferredSource?.let { catalog?.preset(it.relativeDir) }
+            if (source == null || catalog == null) candidates.take(80)
+            else candidates.sortedBy { entry ->
+                catalog.preset(entry.relativeDir)?.let { OpraCatalog.pairRank(source, it) } ?: Int.MAX_VALUE
+            }.take(80)
         }
         results = found
         searchedEntries = entries
@@ -932,6 +1221,7 @@ internal fun HeadphoneBrowser(
                     .testTag(when (key) {
                         FILTER_MY -> "autoeq_chip_my"
                         null -> "autoeq_chip_all"
+                        "Rtings/AutoEQ" -> "autoeq_chip_Rtings"
                         else -> "autoeq_chip_$key"
                     }),
                 contentAlignment = Alignment.Center,
@@ -1003,28 +1293,50 @@ internal fun HeadphoneBrowser(
         else -> {
             LazyColumn(
                 Modifier.fillMaxWidth().heightIn(min = 180.dp, max = 360.dp).testTag("autoeq_list"),
+                state = listState,
                 contentPadding = PaddingValues(vertical = 2.dp),
                 verticalArrangement = Arrangement.spacedBy(Grid.GAP),
             ) {
                 items(results, key = { it.relativeDir }) { item ->
                     val myNote = if (isMyFilter) myNotesByDir[item.relativeDir] else null
                     val detailLine = listOfNotNull(myNote?.takeIf { it.isNotBlank() }, item.subtitle).joinToString(" · ")
-                    Column(
-                        Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 64.dp)
-                            .clip(RoundedCornerShape(Radii.L))
-                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable(role = Role.Button) {
+                    if (isMyFilter && onRemoveMy != null) {
+                        SwipeableMyHeadphoneRow(
+                            item = item,
+                            detailLine = detailLine,
+                            open = openMyDir == item.relativeDir,
+                            onOpenChange = { shouldOpen ->
+                                openMyDir = if (shouldOpen) item.relativeDir else if (openMyDir == item.relativeDir) null else openMyDir
+                            },
+                            onPick = {
+                                openMyDir = null
                                 haptics.tap()
                                 keyboard?.hide()
                                 onPick(item)
-                            }
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            },
+                            onRemove = {
+                                openMyDir = null
+                                onRemoveMy(item)
+                            },
+                        )
+                    } else {
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 64.dp)
+                                .clip(RoundedCornerShape(Radii.L))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .clickable(role = Role.Button) {
+                                    haptics.tap()
+                                    keyboard?.hide()
+                                    onPick(item)
+                                }
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                     }
                 }
                 if (isMyFilter && myLimited && onUpgradePro != null) {
@@ -1049,6 +1361,234 @@ internal fun HeadphoneBrowser(
                     }
                 }
             }
+        }
+    }
+}
+
+private val MY_SWIPE_ACTION_WIDTH = 82.dp
+private val MY_SWIPE_FULL_MARGIN = 24.dp
+private val MY_SWIPE_PILL_INSET = 6.dp
+
+/**
+ * Swipe-left row for the MY headphones list matching the Profiles delete-pill gesture:
+ * partial swipe reveals the DELETE pill, full swipe arms with [SwipeFeel] tension and removes on release.
+ */
+@Composable
+private fun SwipeableMyHeadphoneRow(
+    item: AutoEqCatalog.Entry,
+    detailLine: String,
+    open: Boolean,
+    onOpenChange: (Boolean) -> Unit,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val c = pal
+    val haptics = LocalHaptics.current
+    val scope = rememberCoroutineScope()
+    val density = LocalDensity.current
+    val sign = layoutSign()
+    val reveal = with(density) { MY_SWIPE_ACTION_WIDTH.toPx() }
+    val fullMargin = with(density) { MY_SWIPE_FULL_MARGIN.toPx() }
+    val rowShape = RoundedCornerShape(Radii.L)
+    val surface = MaterialTheme.colorScheme.surfaceContainerHigh
+    val under = MaterialTheme.colorScheme.surfaceContainerLow
+
+    var width by remember { mutableIntStateOf(1) }
+    var offset by remember { mutableFloatStateOf(0f) } // negative = right strip (DELETE) revealed
+    var anim by remember { mutableStateOf<Job?>(null) }
+    var fullSwipeStart by remember { mutableStateOf<Float?>(null) }
+
+    fun fullAt() = maxOf(0.55f * width, reveal + fullMargin)
+
+    fun animateTo(target: Float) {
+        anim?.cancel()
+        anim = scope.launch { animate(offset, target) { v, _ -> offset = v } }
+    }
+
+    val resting = rememberUpdatedState(if (open) -reveal else 0f)
+    LaunchedEffect(open, reveal) {
+        if (offset != resting.value || anim?.isActive == true) animateTo(resting.value)
+    }
+    LaunchedEffect(fullMargin, reveal) {
+        var was = false
+        snapshotFlow { fullSwipeArmed(-offset, fullAt(), fullSwipeStart) }.distinctUntilChanged().collectLatest { armed ->
+            if (armed) haptics.swipeSnap() else if (was && fullSwipeStart != null) haptics.threshold(false)
+            was = armed
+        }
+    }
+
+    val openNow = rememberUpdatedState(open)
+    val setOpen = rememberUpdatedState(onOpenChange)
+    val pickNow = rememberUpdatedState(onPick)
+    val removeNow = rememberUpdatedState(onRemove)
+    val deleteLabel = stringResource(R.string.library_action_delete)
+    val deleteDescription = stringResource(R.string.autoeq_my_remove_description)
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .onSizeChanged { width = it.width }
+            .clip(rowShape)
+            .background(under)
+            .pointerInput(item.relativeDir, sign, reveal) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val slop = viewConfiguration.touchSlop
+                    val wasOpen = openNow.value || offset < -1f
+                    var total = Offset.Zero
+                    // 1 = tap, 2 = horizontal swipe, 3 = not ours (vertical scroll / sheet drag)
+                    var phase = 3
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (ch.changedToUp()) {
+                            phase = if (ch.isConsumed) 3 else 1
+                            break
+                        }
+                        if (ch.isConsumed) break
+                        total += ch.positionChange().let { Offset(it.x * sign, it.y) }
+                        if (total.getDistance() > slop) {
+                            val horizontal = abs(total.x) > abs(total.y)
+                            if (horizontal && (wasOpen || total.x < 0f)) {
+                                ch.consume()
+                                phase = 2
+                            }
+                            break
+                        }
+                    }
+                    when (phase) {
+                        1 -> if (wasOpen) setOpen.value(false) else pickNow.value()
+                        2 -> {
+                            anim?.cancel()
+                            fullSwipeStart = if (wasOpen) abs(offset) else 0f
+                            var x = offset + total.x
+                            val tension = SwipeFeel(haptics)
+                            val feelTension = {
+                                val shownNow = -offset
+                                val fullPx = fullAt()
+                                tension.move(shownNow, fullPx, fullSwipeArmed(shownNow, fullPx, fullSwipeStart))
+                            }
+                            tension.start(abs(offset))
+                            var released = false
+                            val fireFull = try {
+                                offset = x.coerceIn(-width.toFloat(), 0f)
+                                feelTension()
+                                while (true) {
+                                    val ev = awaitPointerEvent()
+                                    val ch = ev.changes.firstOrNull { it.id == down.id } ?: return@awaitEachGesture
+                                    if (ch.changedToUp()) {
+                                        released = true
+                                        break
+                                    }
+                                    if (!ch.pressed || ch.isConsumed) return@awaitEachGesture
+                                    x += ch.positionChange().x * sign
+                                    ch.consume()
+                                    offset = x.coerceIn(-width.toFloat(), 0f)
+                                    feelTension()
+                                }
+                                fullSwipeArmed(-offset, fullAt(), fullSwipeStart)
+                            } finally {
+                                fullSwipeStart = null
+                                if (!released) offset = resting.value
+                            }
+                            val shown = -offset
+                            when {
+                                fireFull -> {
+                                    setOpen.value(false)
+                                    anim?.cancel()
+                                    offset = 0f
+                                    haptics.commit()
+                                    removeNow.value()
+                                }
+                                shown > reveal / 2f -> {
+                                    setOpen.value(true)
+                                    animateTo(-reveal)
+                                }
+                                else -> {
+                                    setOpen.value(false)
+                                    animateTo(0f)
+                                }
+                            }
+                        }
+                        else -> Unit
+                    }
+                }
+            }
+            .semantics(mergeDescendants = true) {
+                onClick {
+                    if (openNow.value) setOpen.value(false) else pickNow.value()
+                    true
+                }
+                customActions = listOf(
+                    CustomAccessibilityAction(deleteDescription) {
+                        setOpen.value(false)
+                        haptics.commit()
+                        removeNow.value()
+                        true
+                    },
+                )
+            }
+            .testTag("my_row_${item.relativeDir}"),
+    ) {
+        val revealedPx = (-offset).coerceAtLeast(0f)
+        val progress = (revealedPx / reveal).coerceIn(0f, 1f)
+        val pillWidthDp = with(density) { (revealedPx - MY_SWIPE_PILL_INSET.toPx()).coerceAtLeast(0f).toDp() }
+        if (revealedPx > 1f) {
+            Box(
+                Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(vertical = MY_SWIPE_PILL_INSET)
+                    .padding(end = MY_SWIPE_PILL_INSET)
+                    .width(pillWidthDp)
+                    .fillMaxHeight()
+                    .clip(rowShape)
+                    .drawBehind { drawRect(c.text, alpha = progress) }
+                    .clickable(enabled = open) {
+                        setOpen.value(false)
+                        offset = 0f
+                        haptics.commit()
+                        removeNow.value()
+                    }
+                    .semantics {
+                        if (open) contentDescription = deleteDescription else hideFromAccessibility()
+                    }
+                    .testTag("my_row_${item.relativeDir}_delete"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                    modifier = Modifier.graphicsLayer { alpha = progress },
+                ) {
+                    Icon(
+                        MaterialIcons.Outlined.Delete,
+                        contentDescription = null,
+                        tint = c.bg,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(
+                        deleteLabel,
+                        style = Type.segment,
+                        color = c.bg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+        Column(
+            Modifier
+                .offset { IntOffset(offset.roundToInt(), 0) }
+                .fillMaxWidth()
+                .fillMaxHeight()
+                .clip(rowShape)
+                .background(surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(item.name, style = Type.rowName, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detailLine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

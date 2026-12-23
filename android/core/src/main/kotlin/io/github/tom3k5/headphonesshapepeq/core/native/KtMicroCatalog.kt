@@ -29,6 +29,7 @@ object KtMicroCatalog {
     private val ad1Data = GeneratedDevices.KIWI_EARS_AD1
     private val chu2Data = GeneratedDevices.MOONDROP_CHU_II_DSP
     private val pj3Data = GeneratedDevices.JCALLY_PJ3
+    private val u3Data = GeneratedDevices.MUSE_HIFI_U3
 
     /**
      * THE write switch of the Kiwi Ears AD1 Pro (31B2:0113, USB name "Kiwi Ears AD1 Pro", https://github.com/Chronosauros/contour/issues/12), and with it the record itself. Nobody has sent an EQ to an AD1 Pro with HeadphonesShape PEQ: its record
@@ -157,6 +158,7 @@ object KtMicroCatalog {
         GeneratedDevices.JCALLY_PJ3_USB to pj3Data,
         GeneratedDevices.KIWI_EARS_AD1_USB to ad1Data,
         GeneratedDevices.MOONDROP_CHU_II_DSP_USB to chu2Data,
+        GeneratedDevices.MUSE_HIFI_U3_USB to u3Data,
     ) + if (AD1PRO_TESTER) listOf(GeneratedDevices.KIWI_EARS_AD1_PRO_USB to ad1ProData) else emptyList()
 
     /** Band i: gain-and-frequency register `base + 2 i`, Q-and-type register `base + 2 i + 1` (the record's `driver.bandRegisters`). */
@@ -172,6 +174,8 @@ object KtMicroCatalog {
     val chu2Map = registerMap("KT_0211L", chu2Data)
     /** The Kiwi Ears AD1 Pro is the CHU II DSP's chip (the same PID, devicePEQ's KT_0211L group). */
     private val ad1ProMap = registerMap("KT_0211L", ad1ProData)
+    /** The MUSE HiFi U3 (3302:2043, KT02H20, 24 kHz, 5 bands at 0x26-0x2F, EQ switch at 0x24, Global Gain at 0x3B). */
+    private val u3Map = registerMap("KT02H20", u3Data)
 
     /**
      * The register map of the Kiwi Ears S-Link's chip KT_3016L (31B2:3016): the EQ switch at 0x34, and the five bands in the order of their frequencies at these registers (gain and frequency, Q and type): band 0 0x37 and 0x38, band 1 0x3B and 0x3C, band 2 0x3D and 0x3F,
@@ -216,10 +220,13 @@ object KtMicroCatalog {
     /** The JCALLY PJ3 (31B2:1132, KT0231H HIFI Audio, upstream Contour beta issue #96): read-only in Release until verified on hardware. */
     val pj3Models: List<Model> = modelsOf(pj3Data, kt0231h, verified = false)
 
-    /** Every KT model of every record: what a plan, a switch write or a reset restore must be for. */
-    val allModels: List<Model> = models + jm12Models + pj3Models + ad1Models + chu2Models + ad1ProModels
+    /** The MUSE HiFi U3 (3302:2043, KT02H20, 24 kHz, full KT Micro support). */
+    val u3Models: List<Model> = modelsOf(u3Data, u3Map, verified = true)
 
-    private val dataByProductName: Map<String, KtMicroData> = (listOf(allegroData, jm12Data, pj3Data, ad1Data, chu2Data) + if (AD1PRO_TESTER) listOf(ad1ProData) else emptyList()).flatMap { d -> (listOf(d.productName) + d.nameAliases).map { it to d } }.toMap()
+    /** Every KT model of every record: what a plan, a switch write or a reset restore must be for. */
+    val allModels: List<Model> = models + jm12Models + pj3Models + ad1Models + chu2Models + ad1ProModels + u3Models
+
+    private val dataByProductName: Map<String, KtMicroData> = (listOf(allegroData, jm12Data, pj3Data, ad1Data, chu2Data, u3Data) + if (AD1PRO_TESTER) listOf(ad1ProData) else emptyList()).flatMap { d -> (listOf(d.productName) + d.nameAliases).map { it to d } }.toMap()
         .also { require(it.size == allModels.size) { "two KT models share a USB product name" } }
 
     /** The data of the added DACs ([addedModel]), by USB product name: only what a TEST DAC needs, built at runtime from the Allegro Mini's record. */

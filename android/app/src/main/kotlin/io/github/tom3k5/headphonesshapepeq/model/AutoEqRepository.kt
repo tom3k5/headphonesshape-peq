@@ -5,50 +5,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.content.edit
-import io.github.tom3k5.headphonesshapepeq.BuildConfig
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqTargets
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
 import io.github.tom3k5.headphonesshapepeq.core.Dsp
 import io.github.tom3k5.headphonesshapepeq.core.ImportedEq
-import io.github.tom3k5.headphonesshapepeq.core.TextCodecs
+import io.github.tom3k5.headphonesshapepeq.core.OpraCatalog
+import io.github.tom3k5.headphonesshapepeq.core.ShelfForm
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
-import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
-import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Fetches and caches the jaakkopasanen/AutoEq headphone index and ParametricEQ.txt profiles on demand.
- * Network I/O runs strictly on [Dispatchers.IO]; parsed entries are cached in memory and on disk in `cacheDir/autoeq/`.
+ * Headphone session prefs stay under `autoeq_dac_headphones`.
+ * Catalog, preset, Original (`−EQ`) and A→B curves come from [OpraRepository] / [OpraCatalog].
  */
 object AutoEqRepository {
-    private const val INDEX_TTL_MS = 24L * 60L * 60L * 1000L
-    private const val MAX_INDEX_BYTES = 4 * 1024 * 1024
-    private const val CONNECT_TIMEOUT_MS = 10_000
-    private const val READ_TIMEOUT_MS = 20_000
-
     data class IndexState(
         val entries: List<AutoEqCatalog.Entry>,
         val fromCache: Boolean,
+        val status: OpraRepository.RefreshStatus = OpraRepository.RefreshStatus.LOADED,
     )
 
-    @Volatile
-    private var memoryEntries: List<AutoEqCatalog.Entry>? = null
-
-    private val memoryTargetCsvs = ConcurrentHashMap<String, List<Pair<Double, Double>>>()
     private val memoryOriginalCurves = ConcurrentHashMap<String, DoubleArray>()
     private val memoryOriginalTargetGridCurves = ConcurrentHashMap<String, DoubleArray>()
-    private val indexMutex = Mutex()
-    private val writeLock = Any()
     private val prefsLock = Any()
     private val headphoneCache = ConcurrentHashMap<String, Any>()
     private val targetIdCache = ConcurrentHashMap<String, String>()
@@ -59,107 +42,26 @@ object AutoEqRepository {
     @Volatile
     private var recentHeadphonesCache: List<AutoEqCatalog.Entry>? = null
 
+    @Volatile
+    private var hiddenMyHeadphonesCache: Set<String>? = null
+
     /** Increments whenever the MRU recent headphones list changes so Compose consumers can re-read. */
     var recentVersion by mutableIntStateOf(0)
         private set
 
-    fun cachedIndexEntries(): List<AutoEqCatalog.Entry> = memoryEntries.orEmpty()
+    fun cachedIndexEntries(): List<AutoEqCatalog.Entry> = OpraRepository.cachedEntries()
 
     @Volatile
     private var prefsWarmed = false
 
-    private fun cacheDir(context: Context): File = File(context.cacheDir, "autoeq").apply { mkdirs() }
-    private fun indexFile(context: Context): File = File(cacheDir(context), "index.md")
-    private fun hashKey(s: String): String =
-        TextCodecs.hexLower(MessageDigest.getInstance("SHA-256").digest(s.toByteArray(Charsets.UTF_8))).take(24)
-
-    private fun profileFile(context: Context, relativeDir: String): File =
-        File(File(cacheDir(context), "profiles").apply { mkdirs() }, "${hashKey(relativeDir)}.txt")
-
-    private fun graphicEqFile(context: Context, relativeDir: String): File =
-        File(File(cacheDir(context), "geq").apply { mkdirs() }, "${hashKey(relativeDir)}.txt")
-
-    private fun targetFile(context: Context, csvFile: String): File =
-        File(File(cacheDir(context), "targets").apply { mkdirs() }, "${hashKey(csvFile)}.csv")
-
-    suspend fun loadIndex(context: Context, forceRefresh: Boolean = false): Result<IndexState> = withContext(Dispatchers.IO) {
-        if (!forceRefresh) {
-            memoryEntries?.takeIf { it.isNotEmpty() }?.let {
-                return@withContext Result.success(IndexState(it, fromCache = true))
-            }
-        }
-        indexMutex.withLock {
-            if (!forceRefresh) {
-                memoryEntries?.takeIf { it.isNotEmpty() }?.let {
-                    return@withLock Result.success(IndexState(it, fromCache = true))
-                }
-                val disk = indexFile(context)
-                if (disk.isFile && System.currentTimeMillis() - disk.lastModified() < INDEX_TTL_MS) {
-                    val parsed = runCatching { AutoEqCatalog.parseIndex(disk.readText(Charsets.UTF_8)) }.getOrNull()
-                    if (!parsed.isNullOrEmpty()) {
-                        memoryEntries = parsed
-                        return@withLock Result.success(IndexState(parsed, fromCache = true))
-                    }
-                }
-            }
-            runCatching {
-                val md = downloadText(AutoEqCatalog.INDEX_URL, MAX_INDEX_BYTES)
-                val entries = AutoEqCatalog.parseIndex(md)
-                if (entries.isEmpty()) throw IOException("AutoEQ index contained no profiles")
-                writeAtomic(indexFile(context), md)
-                memoryEntries = entries
-                IndexState(entries, fromCache = false)
-            }.recoverCatching { netError ->
-                if (!forceRefresh) {
-                    val disk = indexFile(context)
-                    if (disk.isFile) {
-                        val fallback = AutoEqCatalog.parseIndex(disk.readText(Charsets.UTF_8))
-                        if (fallback.isNotEmpty()) {
-                            memoryEntries = fallback
-                            return@recoverCatching IndexState(fallback, fromCache = true)
-                        }
-                    }
-                }
-                throw netError
-            }
-        }
-    }
+    suspend fun loadIndex(context: Context, forceRefresh: Boolean = false): Result<IndexState> =
+        OpraRepository.load(context, forceRefresh).map { IndexState(it.entries, it.fromCache, it.status) }
 
     suspend fun fetchProfile(context: Context, entry: AutoEqCatalog.Entry): Result<String> = withContext(Dispatchers.IO) {
-        val file = profileFile(context, entry.relativeDir)
-        if (file.isFile) {
-            val cached = runCatching { file.readText(Charsets.UTF_8) }.getOrNull()
-            if (!cached.isNullOrBlank() && Importer.parse(cached)?.bands?.isNotEmpty() == true) {
-                return@withContext Result.success(cached)
-            }
-        }
         runCatching {
-            val text = downloadText(entry.parametricEqUrl, ImportFile.MAX_BYTES)
-            val parsed = Importer.parse(text)
-            if (parsed == null || parsed.bands.isEmpty()) throw IOException("No EQ filters found in profile")
-            writeAtomic(file, text)
-            text
+            val preset = OpraRepository.preset(context, entry)
+            OpraCatalog.apoText(preset)
         }
-    }
-
-    private suspend fun loadTargetCsvPoints(context: Context, csvFile: String): List<Pair<Double, Double>> = withContext(Dispatchers.IO) {
-        memoryTargetCsvs[csvFile] ?: run {
-            val disk = targetFile(context, csvFile)
-            val cached = if (disk.isFile) runCatching { AutoEqTargets.parseTargetCsv(disk.readText(Charsets.UTF_8)) }.getOrNull()?.takeIf { it.isNotEmpty() } else null
-            (cached ?: run {
-                val url = AutoEqTargets.targetCsvUrl(csvFile)
-                val text = downloadText(url, ImportFile.MAX_BYTES)
-                val parsed = AutoEqTargets.parseTargetCsv(text)
-                if (parsed.isEmpty()) throw IOException("Target curve CSV was empty")
-                writeAtomic(disk, text)
-                parsed
-            }).also { memoryTargetCsvs[csvFile] = it }
-        }
-    }
-
-    suspend fun loadTargetCurve(context: Context, csvFile: String, bassGainDb: Double = 0.0): Result<DoubleArray> = runCatching {
-        val points = loadTargetCsvPoints(context, csvFile)
-        AutoEqTargets.evaluateTargetOnGrid(points, bassGainDb)
     }
 
     suspend fun loadTargetDisplayCurve(
@@ -167,28 +69,15 @@ object AutoEqRepository {
         entry: AutoEqCatalog.Entry?,
         spec: AutoEqTargets.TargetSpec,
     ): Result<DoubleArray> = runCatching {
-        val (csvFile, bassDb) = when {
-            !spec.isDefault && spec.csvFile != null -> spec.csvFile!! to spec.bassGainDb
-            entry != null -> AutoEqTargets.baselineFor(entry).let { it.csvFile to it.bassGainDb }
-            else -> AutoEqTargets.HARMAN_IE_2019.csvFile!! to AutoEqTargets.HARMAN_IE_2019.bassGainDb
-        }
-        val points = loadTargetCsvPoints(context, csvFile)
-        withContext(Dispatchers.Default) {
-            AutoEqTargets.evaluateCurveMidrangeAligned(points, bassDb, Dsp.DISPLAY_GRID)
-        }
+        val eqId = OpraCatalog.eqIdFromTarget(spec.id)
+            ?: throw IOException("OPRA catalog has no Harman CSV target curves")
+        loadOriginalDisplayCurve(context, entryForEqId(context, eqId), centerMidrange = true).getOrThrow()
     }
 
-    private suspend fun fetchGraphicEq(context: Context, entry: AutoEqCatalog.Entry): List<Pair<Double, Double>> = withContext(Dispatchers.IO) {
-        val file = graphicEqFile(context, entry.relativeDir)
-        if (file.isFile) {
-            val cached = runCatching { AutoEqTargets.parseGraphicEq(file.readText(Charsets.UTF_8)) }.getOrNull()
-            if (!cached.isNullOrEmpty()) return@withContext cached
-        }
-        val text = downloadText(entry.graphicEqUrl, ImportFile.MAX_BYTES)
-        val parsed = AutoEqTargets.parseGraphicEq(text)
-        if (parsed.isEmpty()) throw IOException("GraphicEQ curve was empty")
-        writeAtomic(file, text)
-        parsed
+    private suspend fun entryForEqId(context: Context, eqId: String): AutoEqCatalog.Entry {
+        val loaded = OpraRepository.load(context).getOrThrow()
+        val preset = loaded.catalog.preset(eqId) ?: throw IOException("OPRA preset $eqId missing")
+        return preset.toEntry()
     }
 
     suspend fun loadOriginalDisplayCurve(
@@ -208,14 +97,10 @@ object AutoEqRepository {
         cache: ConcurrentHashMap<String, DoubleArray>,
     ): Result<DoubleArray> = runCatching {
         cache[entry.relativeDir]?.let { return@runCatching it.copyOf() }
-        val baselineSpec = AutoEqTargets.baselineFor(entry)
-        val basePoints = loadTargetCsvPoints(context, baselineSpec.csvFile)
-        val geqPoints = fetchGraphicEq(context, entry)
-        val baselineEq = fetchProfile(context, entry).getOrNull()?.let { txt ->
-            withContext(Dispatchers.Default) { Importer.parse(txt) }
-        }
+        val preset = OpraRepository.preset(context, entry)
         val curve = withContext(Dispatchers.Default) {
-            AutoEqTargets.reconstructOriginalCurve(basePoints, baselineSpec.bassGainDb, geqPoints, baselineEq, grid, midrangeAlign = true)
+            AutoEqTargets.reconstructOriginalFromPeq(preset.eq, targetCurveDb = null, grid = grid, form = ShelfForm.Q)
+                ?: throw IOException("Could not build Original curve from OPRA preset")
         }
         cache[entry.relativeDir] = curve
         curve.copyOf()
@@ -228,31 +113,24 @@ object AutoEqRepository {
         targetDevice: DeviceTarget,
         scale: Double = 1.0,
     ): Result<AutoEqTargets.RetargetResult> {
-        val src = loadOriginalTargetGridCurve(context, myHeadphone).getOrElse { return Result.failure(it) }
-        val tgt = loadOriginalTargetGridCurve(context, targetModel).getOrElse { return Result.failure(it) }
-        val sameRig = AutoEqTargets.rigGroup(myHeadphone) == AutoEqTargets.rigGroup(targetModel)
-        if (!sameRig) {
-            val srcBaseSpec = AutoEqTargets.baselineFor(myHeadphone)
-            val tgtBaseSpec = AutoEqTargets.baselineFor(targetModel)
-            val srcBase = loadTargetCurve(context, srcBaseSpec.csvFile, srcBaseSpec.bassGainDb).getOrNull()
-            val tgtBase = loadTargetCurve(context, tgtBaseSpec.csvFile, tgtBaseSpec.bassGainDb).getOrNull()
-            if (srcBase != null && tgtBase != null) {
-                return withContext(Dispatchers.Default) {
-                    runCatching {
-                        AutoEqTargets.simulateHeadphoneCrossRig(src, srcBase, tgt, tgtBase, targetDevice, scale)
-                            ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
-                    }
-                }
-            }
-        }
+        val source = runCatching { OpraRepository.preset(context, myHeadphone) }.getOrElse { return Result.failure(it) }
+        val target = runCatching { OpraRepository.preset(context, targetModel) }.getOrElse { return Result.failure(it) }
+        val delta = SimulationTargetStore.load(context, source.id, target.id)?.db?.toDoubleArray()
         return withContext(Dispatchers.Default) {
             runCatching {
-                AutoEqTargets.simulateHeadphone(src, tgt, targetDevice, scale)
+                val fitted = AutoEqTargets.simulateFromPeq(source.eq, target.eq, targetDevice, targetDeltaDb = delta, form = ShelfForm.Q)
                     ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
+                if (scale == 1.0) fitted
+                else AutoEqTargets.withRealizedFit(
+                    fitted,
+                    fitted.eq.copy(bands = AutoEqTargets.scaleBands(fitted.eq.bands, scale, targetDevice.caps)),
+                    targetDevice,
+                )
             }
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     suspend fun retargetProfile(
         context: Context,
         entry: AutoEqCatalog.Entry,
@@ -260,72 +138,29 @@ object AutoEqRepository {
         target: AutoEqTargets.TargetSpec,
         targetDevice: DeviceTarget,
     ): Result<AutoEqTargets.RetargetResult> {
-        val targetCsv = target.csvFile ?: return Result.failure(IllegalArgumentException("Default target requires no retargeting"))
-        val newCurve = loadTargetCurve(context, targetCsv, target.bassGainDb).getOrElse { return Result.failure(it) }
-        val originalCurve = loadOriginalTargetGridCurve(context, entry).getOrNull()
-        if (originalCurve != null) {
-            return withContext(Dispatchers.Default) {
-                runCatching {
-                    AutoEqTargets.retargetFromOriginal(originalCurve, newCurve, baselineEq.bands, targetDevice)
-                        ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
-                }
-            }
-        }
-        val baselineSpec = AutoEqTargets.baselineFor(entry)
-        val baseCurve = loadTargetCurve(context, baselineSpec.csvFile, baselineSpec.bassGainDb).getOrElse { return Result.failure(it) }
-        return withContext(Dispatchers.Default) {
-            runCatching {
-                AutoEqTargets.retarget(baselineEq, baseCurve, newCurve, targetDevice)
-                    ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
-            }
-        }
+        val eqId = OpraCatalog.eqIdFromTarget(target.id)
+            ?: return Result.failure(IllegalArgumentException("Default OPRA profile requires no switch"))
+        val sibling = runCatching { entryForEqId(context, eqId) }.getOrElse { return Result.failure(it) }
+        val preset = runCatching { OpraRepository.preset(context, sibling) }.getOrElse { return Result.failure(it) }
+        return Result.success(
+            AutoEqTargets.RetargetResult(
+                eq = preset.eq,
+                maxErrorDb = 0.0,
+                rmsErrorDb = 0.0,
+                rmsAbove10kDb = 0.0,
+                evaluationDesiredDb = Dsp.responseDb(preset.eq.bands, ShelfForm.Q, AutoEqTargets.EVALUATION_GRID),
+            ),
+        )
     }
 
-    private fun downloadText(urlString: String, maxBytes: Int): String {
-        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-            connectTimeout = CONNECT_TIMEOUT_MS
-            readTimeout = READ_TIMEOUT_MS
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "HeadphonesShapePEQ/${BuildConfig.VERSION_NAME}")
-        }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IOException("HTTP $code")
-            conn.inputStream.use { input ->
-                val out = ByteArrayOutputStream()
-                val buf = ByteArray(8192)
-                while (true) {
-                    val n = input.read(buf)
-                    if (n < 0) break
-                    if (out.size() + n > maxBytes) throw IOException("Response exceeds size limit")
-                    out.write(buf, 0, n)
-                }
-                return ImportFile.decode(out.toByteArray())
-            }
-        } finally {
-            conn.disconnect()
-        }
-    }
-
-    private fun writeAtomic(target: File, content: String) {
-        val parent = target.parentFile?.apply { mkdirs() }
-        val tmp = File.createTempFile("${target.name}.", ".tmp", parent)
-        try {
-            tmp.writeText(content, Charsets.UTF_8)
-            synchronized(writeLock) {
-                if (!tmp.renameTo(target)) {
-                    tmp.copyTo(target, overwrite = true)
-                }
-            }
-        } finally {
-            tmp.delete()
-        }
-    }
+    fun siblingTargets(entry: AutoEqCatalog.Entry?): List<AutoEqTargets.TargetSpec> =
+        OpraRepository.siblingTargets(entry)
 
     private const val PREFS_NAME = "autoeq_dac_headphones"
     private const val KEY_PREFIX = "dac:"
     private const val LAST_HEADPHONE_KEY = "last_connected_headphone"
     private const val RECENT_HEADPHONES_KEY = "recent_headphones"
+    private const val HIDDEN_MY_HEADPHONES_KEY = "hidden_my_headphones"
     private const val MAX_RECENT_HEADPHONES = 12
     private const val CLEARED_SENTINEL = "__cleared__"
     private const val TARGET_PREFIX = "target:"
@@ -384,6 +219,25 @@ object AutoEqRepository {
         return arr.toString()
     }
 
+    private fun parseHiddenSet(raw: String?): Set<String> {
+        if (raw.isNullOrBlank()) return emptySet()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildSet(arr.length()) {
+                for (i in 0 until arr.length()) {
+                    val dir = arr.optString(i)
+                    if (dir.isNotBlank()) add(dir)
+                }
+            }
+        }.getOrDefault(emptySet())
+    }
+
+    private fun encodeHiddenSet(dirs: Set<String>): String {
+        val arr = JSONArray()
+        for (dir in dirs) arr.put(dir)
+        return arr.toString()
+    }
+
     fun warmPrefs(context: Context) {
         if (prefsWarmed) return
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -416,18 +270,57 @@ object AutoEqRepository {
                     }
                 }
             }
+            if (hiddenMyHeadphonesCache == null) {
+                hiddenMyHeadphonesCache = parseHiddenSet(snapshot[HIDDEN_MY_HEADPHONES_KEY] as? String)
+            }
             if (recentHeadphonesCache == null) {
-                val storedRecent = parseRecentList(snapshot[RECENT_HEADPHONES_KEY] as? String)
-                recentHeadphonesCache = if (storedRecent.isNotEmpty()) {
+                val rawRecent = snapshot[RECENT_HEADPHONES_KEY] as? String
+                val storedRecent = parseRecentList(rawRecent)
+                recentHeadphonesCache = if (rawRecent != null) {
                     storedRecent
                 } else {
+                    val hidden = hiddenMyHeadphonesCache.orEmpty()
                     (listOfNotNull(lastHeadphone) + dacEntries)
+                        .filterNot { it.relativeDir in hidden }
                         .distinctBy { it.relativeDir }
                         .take(MAX_RECENT_HEADPHONES)
                 }
             }
             prefsWarmed = true
         }
+    }
+
+    fun getHiddenMyHeadphones(context: Context): Set<String> {
+        return hiddenMyHeadphonesCache ?: run {
+            warmPrefs(context)
+            hiddenMyHeadphonesCache ?: emptySet()
+        }
+    }
+
+    fun removeMyHeadphone(context: Context, relativeDir: String) {
+        if (relativeDir.isBlank()) return
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        synchronized(prefsLock) {
+            val existingRecent = recentHeadphonesCache ?: parseRecentList(prefs.getString(RECENT_HEADPHONES_KEY, null))
+            val updatedRecent = existingRecent.filterNot { it.relativeDir == relativeDir }
+            recentHeadphonesCache = updatedRecent
+
+            val existingHidden = hiddenMyHeadphonesCache ?: parseHiddenSet(prefs.getString(HIDDEN_MY_HEADPHONES_KEY, null))
+            val updatedHidden = existingHidden + relativeDir
+            hiddenMyHeadphonesCache = updatedHidden
+
+            val lastHp = (headphoneCache[LAST_HEADPHONE_KEY] as? AutoEqCatalog.Entry)
+                ?: prefs.getString(LAST_HEADPHONE_KEY, null)?.let(::parseHeadphone)
+            val clearLast = lastHp?.relativeDir == relativeDir
+            if (clearLast) headphoneCache.remove(LAST_HEADPHONE_KEY)
+
+            prefs.edit {
+                putString(RECENT_HEADPHONES_KEY, encodeRecentList(updatedRecent))
+                    .putString(HIDDEN_MY_HEADPHONES_KEY, encodeHiddenSet(updatedHidden))
+                if (clearLast) remove(LAST_HEADPHONE_KEY)
+            }
+        }
+        recentVersion++
     }
 
     fun getRecentHeadphones(context: Context, limit: Int? = null): List<AutoEqCatalog.Entry> {
@@ -480,10 +373,14 @@ object AutoEqRepository {
             val updatedRecent = (listOf(entry) + existingRecent.filterNot { it.relativeDir == entry.relativeDir })
                 .take(MAX_RECENT_HEADPHONES)
             recentHeadphonesCache = updatedRecent
+            val existingHidden = hiddenMyHeadphonesCache ?: parseHiddenSet(prefs.getString(HIDDEN_MY_HEADPHONES_KEY, null))
+            val updatedHidden = existingHidden - entry.relativeDir
+            hiddenMyHeadphonesCache = updatedHidden
             prefs.edit {
                 putString("$KEY_PREFIX$dacKey", json)
                     .putString(LAST_HEADPHONE_KEY, json)
                     .putString(RECENT_HEADPHONES_KEY, encodeRecentList(updatedRecent))
+                    .putString(HIDDEN_MY_HEADPHONES_KEY, encodeHiddenSet(updatedHidden))
             }
         }
         recentVersion++

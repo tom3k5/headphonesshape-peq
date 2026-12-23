@@ -20,6 +20,14 @@ import kotlin.test.assertTrue
 
 /** The whole-library file (BACKUP / RESTORE FROM BACKUP): the round trip, what is skipped, what is refused, what is tolerated. */
 class LibraryFileTest {
+    @Test fun `simulation target correction survives backup and saved checkpoints`() {
+        val delta = SimulationTargetDelta(List(AutoEqTargets.GRID_POINTS) { it / 100.0 }, "My targets, CC BY 4.0")
+        val profile = Profile("p", "Simulation", bands = emptyList(), createdAt = 1, updatedAt = 2, simulationTargetDelta = delta)
+        val text = LibraryFile.encode(listOf(LibraryEntry(profile)), "test", 3)
+        val read = LibraryFile.decode(text) as LibraryRead.Library
+        assertEquals(delta, read.entries.single().profile.simulationTargetDelta)
+        assertEquals(delta, read.entries.single().saved?.simulationTargetDelta)
+    }
     private val json = Json
     private fun band(id: String, type: FilterType, f: Double, g: Double, q: Double, on: Boolean = true) = Band(id, type, f, g, q, on)
 

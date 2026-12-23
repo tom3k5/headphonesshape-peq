@@ -36,6 +36,7 @@ data class Band(
 )
 
 /** AutoEQ headphone measurement linked to a library profile so selecting the profile also selects the headphones on the DAC tab. */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class ProfileHeadphone(
     val name: String,
@@ -43,6 +44,12 @@ data class ProfileHeadphone(
     val rig: String? = null,
     val formFactor: String? = null,
     val relativeDir: String,
+    /** OPRA EQ id. Omitted from JSON while null so the existing library format stays readable. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val opraEqId: String? = null,
+    /** OPRA product id (`vendor::product`). Omitted from JSON while null. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val opraProductId: String? = null,
+    /** OPRA `details` text for the linked preset. Omitted from JSON while null. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val details: String? = null,
 ) {
     fun toEntry(): AutoEqCatalog.Entry = AutoEqCatalog.Entry(
         name = name,
@@ -59,9 +66,19 @@ data class ProfileHeadphone(
             rig = entry.rig,
             formFactor = entry.formFactor,
             relativeDir = entry.relativeDir,
+            opraEqId = entry.relativeDir.takeIf { "::" in it },
+            opraProductId = entry.relativeDir.substringBefore("::").replaceFirst(":", "::").takeIf { "::" in entry.relativeDir },
+            details = entry.rig,
         )
     }
 }
+
+/** A user-provided target difference on the fit or evaluation grid and its attribution. */
+@Serializable
+data class SimulationTargetDelta(
+    val db: List<Double>,
+    val attribution: String,
+)
 
 /**
  * A named profile in the library. [preampDb] = null means auto (see [Preamp.auto]).
@@ -84,6 +101,7 @@ data class Profile(
     @EncodeDefault(EncodeDefault.Mode.NEVER) val dacSettings: Map<String, Int> = emptyMap(),
     @EncodeDefault(EncodeDefault.Mode.NEVER) val targetId: String? = null,
     @EncodeDefault(EncodeDefault.Mode.NEVER) val simulatedModel: ProfileHeadphone? = null,
+    @EncodeDefault(EncodeDefault.Mode.NEVER) val simulationTargetDelta: SimulationTargetDelta? = null,
 ) {
     /** The preamp that goes with this profile: the stored value, or the auto value when none is stored. AUTO draws the shelves in [form], the one the DAC plays ([ShelfForm]). */
     fun effectivePreampDb(form: ShelfForm): Double = preampDb ?: Preamp.auto(bands, form).toDouble()

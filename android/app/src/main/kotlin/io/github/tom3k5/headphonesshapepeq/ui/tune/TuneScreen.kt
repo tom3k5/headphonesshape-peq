@@ -623,7 +623,7 @@ private fun CurveLegendRow(
                 .testTag("legend_target"),
         )
         CurveLegendItem(
-            label = if (headphoneName != null) stringResource(R.string.graph_curve_original) else "${stringResource(R.string.graph_curve_original)} +",
+            label = if (headphoneName != null) stringResource(R.string.graph_curve_original_inverted) else "${stringResource(R.string.graph_curve_original)} +",
             lineColor = origColor,
             dashed = !highlightOriginal,
             active = showOriginal,

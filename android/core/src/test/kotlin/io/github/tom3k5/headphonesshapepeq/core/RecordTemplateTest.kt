@@ -33,6 +33,11 @@ class RecordTemplateTest {
         Case("hi-max", DeviceTarget.HI_MAX, GeneratedDevices.HI_MAX, AddedDac(AddedDac.Kind.WALKPLAY_ECHO, 0x3302, 0x12CA, "Hi-MAX", 8), 101, GeneratedDevices.HI_MAX_USB),
         Case("truthear-keyx", DeviceTarget.TRUTHEAR_KEYX, GeneratedDevices.TRUTHEAR_KEYX, AddedDac(AddedDac.Kind.WALKPLAY_SCHEME15, 0x3302, 0x4362, "Truthear KEYX", 8), 23, GeneratedDevices.TRUTHEAR_KEYX_USB),
         Case("letshuoer-lc01", DeviceTarget.LETSHUOER_LC01, GeneratedDevices.LETSHUOER_LC01, AddedDac(AddedDac.Kind.WALKPLAY_MAX, 0x3302, 0x43EF, "LC01", 10), 101, GeneratedDevices.LETSHUOER_LC01_USB),
+        Case("epz-tp35-pro", DeviceTarget.EPZ_TP35_PRO, GeneratedDevices.EPZ_TP35_PRO, AddedDac(AddedDac.Kind.WALKPLAY_MAX, 0x3302, 0x43E6, "TP35 Pro", 10), 101, GeneratedDevices.EPZ_TP35_PRO_USB),
+        Case("tanchjim-space-pro", DeviceTarget.TANCHJIM_SPACE_PRO, GeneratedDevices.TANCHJIM_SPACE_PRO, AddedDac(AddedDac.Kind.WALKPLAY_MAX, 0x3302, 0x4367, "TANCHJIM-SPACE PRO", 10), 101, GeneratedDevices.TANCHJIM_SPACE_PRO_USB),
+        Case("tanchjim-stargate-ii", DeviceTarget.TANCHJIM_STARGATE_II, GeneratedDevices.TANCHJIM_STARGATE_II, AddedDac(AddedDac.Kind.WALKPLAY_SCHEME15, 0x3302, 0x43D4, "TANCHJIM-STARGATE II", 8), 23, GeneratedDevices.TANCHJIM_STARGATE_II_USB),
+        Case("bgvp-mx1", DeviceTarget.BGVP_MX1, GeneratedDevices.BGVP_MX1, AddedDac(AddedDac.Kind.WALKPLAY_SCHEME15, 0x3302, 0x43EB, "BGVP MX1", 8), 23, GeneratedDevices.BGVP_MX1_USB),
+        Case("bgvp-mx1-pro", DeviceTarget.BGVP_MX1_PRO, GeneratedDevices.BGVP_MX1_PRO, AddedDac(AddedDac.Kind.WALKPLAY_MAX, 0x3302, 0x4324, "BGVP MX1 Pro", 10), 101, GeneratedDevices.BGVP_MX1_PRO_USB),
     )
 
     private fun profile(name: String, vararg bands: Band, preamp: Double? = null) = Profile(name, name, bands = bands.toList(), preampDb = preamp, createdAt = 0, updatedAt = 0)
