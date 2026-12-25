@@ -8,6 +8,8 @@
 #
 # HSPEQ_BUILD_ROOT (optional) moves every build directory off the repo, e.g. when the repo sits on a slow mount.
 # HSPEQ_SIGNING (optional, maintainer) signs the release APK, see app/build.gradle.kts.
+# HSPEQ_ISOLATE_CGROUP (default 1) runs Gradle in a transient user systemd scope with memory/swap caps so heavy R8
+# builds cannot trip systemd-oomd against the caller's terminal cgroup. Set to 0 to disable.
 # The former names CONTOUR_BUILD_ROOT and CONTOUR_SIGNING are still read, so an existing toolchain.env keeps working.
 #
 # Usage (from anywhere):
@@ -45,5 +47,24 @@ if [[ -n "${HSPEQ_BUILD_ROOT:-}" ]]; then
           -Pkotlin.project.persistent.dir="$HSPEQ_BUILD_ROOT/kotlin-persistent")
 fi
 [[ -n "${HSPEQ_SIGNING:-}" ]] && flags+=(-Phspeq.signing="$HSPEQ_SIGNING")
+
+# Isolate Gradle in a transient user systemd scope when available so memory/swap spikes during R8 or Lint
+# stay bounded and cannot cause systemd-oomd to kill the caller's terminal cgroup.
+HSPEQ_ISOLATE_CGROUP="${HSPEQ_ISOLATE_CGROUP:-1}"
+HSPEQ_MEMORY_HIGH="${HSPEQ_MEMORY_HIGH:-50%}"
+HSPEQ_MEMORY_MAX="${HSPEQ_MEMORY_MAX:-65%}"
+HSPEQ_SWAP_MAX="${HSPEQ_SWAP_MAX:-2G}"
+
 # no exec: the EXIT trap must run to put local.properties back
-./gradlew "${flags[@]}" "$@"
+if [[ "$HSPEQ_ISOLATE_CGROUP" != "0" ]] \
+  && command -v systemd-run >/dev/null 2>&1 \
+  && [[ -n "${XDG_RUNTIME_DIR:-}" && -S "${XDG_RUNTIME_DIR}/bus" ]] \
+  && [[ "$(systemctl --user is-system-running 2>/dev/null || true)" =~ ^(running|degraded)$ ]]; then
+  systemd-run --user --scope --quiet \
+    -p "MemoryHigh=${HSPEQ_MEMORY_HIGH}" \
+    -p "MemoryMax=${HSPEQ_MEMORY_MAX}" \
+    -p "MemorySwapMax=${HSPEQ_SWAP_MAX}" \
+    -- ./gradlew "${flags[@]}" "$@"
+else
+  ./gradlew "${flags[@]}" "$@"
+fi
