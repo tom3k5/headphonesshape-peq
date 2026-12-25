@@ -153,6 +153,13 @@ class DraftSessionTest {
             assertNull(resetDraft.preampDb)
             assertNull(resetDraft.targetId)
             assertNull(resetDraft.simulatedModel)
+
+            // Saving a manual/reset draft with no fitted target must persist targetId = null (stays "None").
+            model.setBand(0, resetDraft.bands[0].copy(gainDb = 1.5))
+            val savedManual = model.saveDraftToLibrary(name = "Manual DAC", targetId = null, simulatedModel = null)!!
+            assertNull(savedManual.targetId)
+            assertNull(savedManual.simulatedModel)
+            assertEquals(1.5, savedManual.bands[0].gainDb)
         } finally {
             scope.cancel()
         }

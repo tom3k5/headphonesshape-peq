@@ -911,9 +911,12 @@ fun HeadphonesShapeApp(
             }
 
             if (saveDraftPrompt != null) {
+                val activeTargetId = if (simulatedModel == null && model.draftFitted) {
+                    saveDraftPrompt?.targetId ?: selectedTargetId
+                } else null
                 val suggestion = pendingTargetName?.takeIf { it.isNotBlank() }
-                    ?: suggestedProfileName(connectedHeadphone, simulatedModel, selectedTargetId, model.importTarget.caps.name)
-                val subtitle = suggestedProfileSubtitle(connectedHeadphone, simulatedModel, selectedTargetId)
+                    ?: suggestedProfileName(connectedHeadphone, simulatedModel, activeTargetId, model.importTarget.caps.name)
+                val subtitle = suggestedProfileSubtitle(connectedHeadphone, simulatedModel, activeTargetId)
                 SaveProfileDialog(
                     suggestedName = suggestion,
                     headphoneSubtitle = subtitle,
@@ -929,7 +932,7 @@ fun HeadphonesShapeApp(
                             subtitle = subtitle,
                             headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
                             dacSettings = device.currentPlaybackSettings(),
-                            targetId = if (simulatedModel != null) null else selectedTargetId,
+                            targetId = activeTargetId,
                             simulatedModel = simulatedModel?.let(ProfileHeadphone::fromEntry),
                         )
                         pendingTargetName = null
@@ -1074,9 +1077,13 @@ fun HeadphonesShapeApp(
                         simulatedModel = nextSim
                         AutoEqRepository.setSelectedTargetId(appContext, key, nextTarget.id)
                         selectedTargetId = nextTarget.id
+                        val keepTargetId = if (nextSim != null) null
+                        else if (isSavedProfile) active.targetId ?: nextTarget.id
+                        else if (model.draftFitted) nextTarget.id
+                        else null
                         model.updateCurrentTargetState(
                             ProfileHeadphone.fromEntry(entry),
-                            if (nextSim != null) null else nextTarget.id,
+                            keepTargetId,
                             nextSim?.let(ProfileHeadphone::fromEntry),
                             selectedSimulationDelta(),
                         )
@@ -1167,12 +1174,12 @@ fun HeadphonesShapeApp(
 private fun suggestedProfileName(
     connectedHeadphone: AutoEqCatalog.Entry?,
     simulatedModel: AutoEqCatalog.Entry?,
-    selectedTargetId: String,
+    selectedTargetId: String?,
     dacName: String,
 ): String = AutoEqCatalog.profileName(
     sourceHeadphoneName = connectedHeadphone?.name,
     targetModelName = simulatedModel?.name,
-    targetShortLabel = AutoEqTargets.findById(selectedTargetId).shortLabel,
+    targetShortLabel = selectedTargetId?.let { AutoEqTargets.findById(it).shortLabel },
     fallbackLabel = dacName,
     maxLen = AppModel.NAME_MAX,
 )
@@ -1180,14 +1187,14 @@ private fun suggestedProfileName(
 private fun suggestedProfileSubtitle(
     connectedHeadphone: AutoEqCatalog.Entry?,
     simulatedModel: AutoEqCatalog.Entry?,
-    selectedTargetId: String,
+    selectedTargetId: String?,
 ): String {
-    val target = AutoEqTargets.findById(selectedTargetId)
+    val target = selectedTargetId?.let(AutoEqTargets::findById)
     return AutoEqCatalog.profileSubtitle(
         sourceEntry = connectedHeadphone,
         targetModel = simulatedModel,
-        targetShortLabel = target.shortLabel,
-        isDefaultTarget = target.isDefault,
+        targetShortLabel = target?.shortLabel,
+        isDefaultTarget = target?.isDefault ?: true,
     )
 }
 

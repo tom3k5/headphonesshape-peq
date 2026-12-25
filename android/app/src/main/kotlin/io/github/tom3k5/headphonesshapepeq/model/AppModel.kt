@@ -488,9 +488,9 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             open = false,
             headphone = headphone ?: d.headphone,
             dacSettings = dacSettings.ifEmpty { d.dacSettings },
-            targetId = targetId ?: d.targetId,
+            targetId = targetId ?: d.targetId.takeIf { draftFitted },
             simulatedModel = simulatedModel ?: d.simulatedModel,
-            simulationTargetDelta = d.simulationTargetDelta,
+            simulationTargetDelta = d.simulationTargetDelta.takeIf { (simulatedModel ?: d.simulatedModel) != null },
         )
         draft = null
         draftFromDac = false
