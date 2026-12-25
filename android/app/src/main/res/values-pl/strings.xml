@@ -392,16 +392,16 @@
     <string name="library_row_select">Wybierz profil</string>
 
     <!-- About, privacy & licences -->
-    <string name="licences_title">O APLIKACJI, PRYWATNOŚĆ I LICENCJE</string>
+    <string name="licences_title">O APLIKACJI I LICENCJACH</string>
     <string name="action_close">ZAMKNIJ</string>
     <string name="licences_not_found">(brak w tej kompilacji)</string>
-    <string name="licences_about">HeadphonesShape PEQ %1$s · Licencja Apache 2.0\nCopyright 2026 tom3k5\n\nNiezależne studio kształtowania brzmienia słuchawek, symulacji modeli i sterowania DAC USB.\n\nAplikacja nieoficjalna — niezwiązana z CrinEar, Moondrop, FiiO ani żadnym innym producentem.</string>
+    <string name="licences_about">HeadphonesShape PEQ %1$s — niezależne studio korekcji słuchawek, symulacji modeli OPRA i sterowania DAC USB.\n\nAplikacja nieoficjalna — niezwiązana z CrinEar, Moondrop, FiiO ani żadnym innym producentem.</string>
     <string name="website_url">https://innovibe.pl/headphonesshape-peq/</string>
     <string name="website_url_label">STRONA PROJEKTU · INNOVIBE.PL</string>
     <string name="privacy_url_label">POLITYKA PRYWATNOŚCI · GITHUB</string>
     <string name="feedback_url_label">ZGŁOŚ BŁĄD LUB PRZEŚLIJ OPINIĘ</string>
     <string name="source_code_label">KOD ŹRÓDŁOWY · GITHUB</string>
-    <string name="privacy_section_title">PRYWATNOŚĆ (OFFLINE-FIRST · APACHE-2.0)</string>
+    <string name="privacy_section_title">PRYWATNOŚĆ · OFFLINE-FIRST</string>
     <string name="privacy_minimal_body">Aplikacja nie zbiera danych osobowych, statystyk, reklam ani telemetrii.\n\n• Profile, wybrane słuchawki i ustawienia pozostają wyłącznie na urządzeniu.\n• Dostęp USB dotyczy tylko podłączonego DAC-a, a sieć działa wyłącznie na żądanie (pobranie katalogu OPRA lub otwarcie linku).</string>
     <string name="licences_section_title">LICENCJE I NOTY PRAWNE</string>
     <string name="licences_tap_expand">Dotknij, aby rozwinąć pełną treść</string>
@@ -899,7 +899,7 @@
     <string name="onboarding_dac_connected">Podłączony DAC: %1$s</string>
     <string name="onboarding_dac_permission">Wykryto USB DAC — przyznaj dostęp USB, aby odczytać ustawienia urządzenia.</string>
     <string name="onboarding_dac_none">Nie wykryto teraz USB DAC — możesz edytować lokalny EQ bez podłączonego DAC-a.</string>
-    <string name="onboarding_body">1. Wybierz słuchawki na zakładce DAC (katalog OPRA jest w aplikacji i może się odświeżyć online).\n2. Przejdź do EQ, aby przełączyć profil OPRA, zasymulować inny model lub edytować pasma offline.\n3. Dopracuj brzmienie, przytrzymaj Wysyłkę na DAC i zapisz profil w Profilach.</string>
+    <string name="onboarding_body">1. Wybierz słuchawki na zakładce DAC (katalog OPRA działa offline i odświeża się na żądanie).\n2. Otwórz EQ w trybie Prostym (barwa i targety OPRA) lub przełącz na Ekspert (PEQ) dla pełnej edycji pasm.\n3. Porównaj przyciskiem A/B, przytrzymaj Wyślij na DAC i zarządzaj profilami w Profilach.</string>
     <string name="onboarding_grant_usb">PRZYZNAJ DOSTĘP USB</string>
     <string name="onboarding_pick_headphones">WYBIERZ SŁUCHAWKI</string>
     <string name="tune_save_dialog_title">Zapisz profil EQ</string>

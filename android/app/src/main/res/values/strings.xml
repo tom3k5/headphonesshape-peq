@@ -430,12 +430,12 @@
     <string name="library_row_select">Select profile</string>
 
     <!-- About, privacy and licences screen -->
-    <string name="licences_title">ABOUT, PRIVACY &amp; LICENCES</string>
+    <string name="licences_title">ABOUT &amp; LICENCES</string>
     <string name="action_close">CLOSE</string>
     <!-- Shown where a licence or the privacy file is not in the APK -->
     <string name="licences_not_found">(not found in this build)</string>
-    <!-- Four lines. %1$s = the app version, %2$s = the address of the source code -->
-    <string name="licences_about">HeadphonesShape PEQ %1$s · Apache License 2.0\nCopyright 2026 tom3k5\n\nStandalone headphone sound shaping, model simulation, and USB DAC studio.\n\nUnofficial app — not affiliated with or endorsed by CrinEar, Moondrop, FiiO, or any other hardware brand.</string>
+    <!-- Concise overview + brand disclaimer. %1$s = app version -->
+    <string name="licences_about">HeadphonesShape PEQ %1$s — standalone headphone EQ, OPRA model simulation, and USB DAC studio.\n\nUnofficial app — not affiliated with or endorsed by CrinEar, Moondrop, FiiO, or any other hardware brand.</string>
     <!-- Addresses (not translated, but a build can give another one): the source code, the privacy policy page and the way it is written on the link -->
     <string name="website_url">https://innovibe.pl/en/headphonesshape-peq/</string>
     <string name="website_url_label">PROJECT WEBSITE · INNOVIBE.PL</string>
@@ -445,7 +445,7 @@
     <string name="feedback_url" translatable="false">https://github.com/tom3k5/headphonesshape-peq/issues/new</string>
     <string name="feedback_url_label">REPORT BUG OR SEND FEEDBACK</string>
     <string name="source_code_label">SOURCE CODE · GITHUB</string>
-    <string name="privacy_section_title">PRIVACY (OFFLINE-FIRST · APACHE-2.0)</string>
+    <string name="privacy_section_title">PRIVACY · OFFLINE-FIRST</string>
     <string name="privacy_minimal_body">No personal data, analytics, ads, or telemetry are collected.\n\n• Profiles, headphone pairings, and settings stay strictly on your device.\n• USB access is used only for the connected DAC; network requests run only on your action (OPRA catalogue fetch or external links).</string>
     <string name="licences_section_title">LICENCES &amp; NOTICES</string>
     <string name="licences_tap_expand">Tap to read full text</string>
@@ -1005,7 +1005,7 @@
     <string name="onboarding_dac_connected">Connected DAC: %1$s</string>
     <string name="onboarding_dac_permission">USB DAC detected — grant USB access to read device settings.</string>
     <string name="onboarding_dac_none">No USB DAC detected right now — you can edit local EQ offline without a DAC.</string>
-    <string name="onboarding_body">1. Select your headphones on the DAC tab (the OPRA catalogue is bundled and can refresh online).\n2. Open EQ to switch OPRA profiles, simulate another model, or edit bands offline.\n3. Fine-tune, Hold to Send to DAC, and save profiles to Profiles.</string>
+    <string name="onboarding_body">1. Select your headphones on the DAC tab (OPRA catalog works offline and refreshes on demand).\n2. Open EQ in Simple mode to shape tone tilt and OPRA targets, or switch to Expert (PEQ) for full band control.\n3. Compare with A/B, hold Send to DAC, and manage presets in Profiles.</string>
     <string name="onboarding_grant_usb">GRANT USB ACCESS</string>
     <string name="onboarding_pick_headphones">PICK HEADPHONES</string>
     <string name="tune_save_dialog_title">Save EQ profile</string>

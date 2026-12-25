@@ -12,6 +12,12 @@ enum class TuneExperienceMode {
     EXPERT,
 }
 
+/** Sub-mode inside Expert (PEQ): vertical Mixer (default on first entry) vs Precision PEQ. */
+internal enum class EqEditMode {
+    MIXER,
+    PEQ,
+}
+
 /** Quick mood presets built purely on top of the 3-band Tone Tilt layer (no new solver). */
 enum class ToneMood(
     @param:StringRes val labelRes: Int,
@@ -49,6 +55,7 @@ data class GraphInspectReading(
 
 private const val UI_PREFS = "ui"
 private const val KEY_EQ_EXPERIENCE_MODE = "eq_experience_mode"
+private const val KEY_EQ_EXPERT_MODE = "eq_expert_mode"
 
 internal fun loadTuneExperienceMode(context: Context): TuneExperienceMode {
     val raw = context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
@@ -60,5 +67,18 @@ internal fun saveTuneExperienceMode(context: Context, mode: TuneExperienceMode) 
     context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
         .edit()
         .putString(KEY_EQ_EXPERIENCE_MODE, mode.name)
+        .apply()
+}
+
+internal fun loadEqEditMode(context: Context): EqEditMode {
+    val raw = context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        .getString(KEY_EQ_EXPERT_MODE, EqEditMode.MIXER.name)
+    return if (raw == EqEditMode.PEQ.name) EqEditMode.PEQ else EqEditMode.MIXER
+}
+
+internal fun saveEqEditMode(context: Context, mode: EqEditMode) {
+    context.getSharedPreferences(UI_PREFS, Context.MODE_PRIVATE)
+        .edit()
+        .putString(KEY_EQ_EXPERT_MODE, mode.name)
         .apply()
 }

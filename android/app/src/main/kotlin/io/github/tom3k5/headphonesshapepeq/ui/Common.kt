@@ -2,6 +2,7 @@ package io.github.tom3k5.headphonesshapepeq.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -13,18 +14,24 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -35,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -42,12 +50,17 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -57,166 +70,303 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
+import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.core.Band
 import io.github.tom3k5.headphonesshapepeq.core.Dsp
-import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.core.ShelfForm
+import io.github.tom3k5.headphonesshapepeq.model.Sender
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
-import io.github.tom3k5.headphonesshapepeq.ui.tune.HOLD_MS
-import io.github.tom3k5.headphonesshapepeq.ui.tune.waitUp
+import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalPagerLock
+import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
+import io.github.tom3k5.headphonesshapepeq.ui.kit.SegmentTravel
+import io.github.tom3k5.headphonesshapepeq.ui.kit.holdsPager
 import io.github.tom3k5.headphonesshapepeq.usb.DeviceController
 import io.github.tom3k5.headphonesshapepeq.usb.Link
 import io.github.tom3k5.headphonesshapepeq.usb.ReportLink
 import io.github.tom3k5.headphonesshapepeq.usb.UnknownDac
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
-/** The status LED when the DAC is connected. */
-private val LED_ON = Color(0xFF46D17A)
+/** Standard press-and-hold duration (ms) for hardware commits and destructive actions. */
+const val HOLD_MS = 550
 
-/** Visual height of compact header capsules (EQ undo/save, DAC pill, Library status pill). */
+/** Visual height of compact header capsules (undo, save, DAC pill, device status). */
 val HEADER_CAPSULE_H = 40.dp
 
 /** Visual state of the status LED inside [StatusLedPill]. */
 enum class StatusLedState { CONNECTED, ACCENT, OFFLINE }
 
-/**
- * Shared header status capsule used by both EQ's DAC pill and Library's device status pill:
- * pill-shaped surface with subtle border and the status LED on the right, inside a 48 dp touch box.
- */
-@OptIn(ExperimentalFoundationApi::class)
+/** Unified bordered M3 surface card matching the prototype. */
 @Composable
-fun StatusLedPill(
-    label: String,
-    led: StatusLedState,
+fun ProtoCard(
     modifier: Modifier = Modifier,
-    minWidth: Dp = 84.dp,
-    maxWidth: Dp = Dp.Unspecified,
-    textColor: Color = if (led == StatusLedState.CONNECTED) pal.text else pal.textDim,
-    textStyle: TextStyle = Type.label,
-    alignRightFlush: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    onLongClick: (() -> Unit)? = null,
+    paddingHorizontal: Dp = 12.dp,
+    paddingVertical: Dp = 9.dp,
+    spacing: Dp = 6.dp,
+    content: @Composable ColumnScope.() -> Unit,
 ) {
-    val p = pal
-    val shape = RoundedCornerShape(50)
-    val touchBox = modifier
-        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-        .let { m ->
-            when {
-                onClick != null && onLongClick != null -> m.combinedClickable(
-                    indication = null,
-                    interactionSource = null,
-                    role = Role.Button,
-                    onClick = onClick,
-                    onLongClick = onLongClick,
-                )
-                onClick != null -> m.clickable(
-                    indication = null,
-                    interactionSource = null,
-                    role = Role.Button,
-                    onClick = onClick,
-                )
-                else -> m
-            }
-        }
-        .padding(start = 4.dp, end = if (alignRightFlush) 0.dp else 4.dp)
-    Box(touchBox, contentAlignment = Alignment.Center) {
-        Row(
+    val c = pal
+    val shape = RoundedCornerShape(Radii.L)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .lift(shape, Lift.CARD)
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.grid, shape)
+            .padding(horizontal = paddingHorizontal, vertical = paddingVertical),
+        verticalArrangement = Arrangement.spacedBy(spacing),
+        content = content,
+    )
+}
+
+/**
+ * Unified in-page M3/HIG Segmented Control used across EQ (`Simple|Expert`, `Mixer|PEQ`, `SlotRow`) and DAC:
+ * compact 38 dp height, recessed `c.track` well, elevated `c.surface2` thumb with crisp border
+ * (accent outline/ink when [accentActive] is true) — visually distinct from the solid orange bottom navigation bar.
+ */
+@Composable
+fun ProtoSegmentedControl(
+    labels: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = Grid.SEGMENT_H,
+    enabled: Boolean = true,
+    accentActive: Boolean = false,
+    tagPrefix: String? = null,
+) {
+    if (labels.isEmpty()) return
+    val c = pal
+    val haptics = LocalHaptics.current
+    val well = RoundedCornerShape(Radii.M)
+    val pill = RoundedCornerShape(Radii.S)
+    val idx = selectedIndex.coerceIn(0, labels.lastIndex)
+    val atState = animateFloatAsState(idx.toFloat(), label = "proto-seg")
+    SegmentTravel(atState, idx)
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .height(height)
+            .clip(well)
+            .background(c.track)
+            .sink(well, strength = 0.6f)
+            .padding(Grid.INSET),
+    ) {
+        val w = maxWidth / labels.size
+        Box(
             Modifier
-                .height(HEADER_CAPSULE_H)
-                .widthIn(min = minWidth, max = maxWidth)
-                .lift(shape, Lift.RAISED)
-                .clip(shape)
-                .background(p.surface)
-                .border(1.dp, p.track, shape)
-                .padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp),
-        ) {
-            Text(
-                label,
-                style = textStyle,
-                color = textColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Canvas(Modifier.size(8.dp)) {
-                val r = size.minDimension / 2
-                when (led) {
-                    StatusLedState.CONNECTED -> drawCircle(LED_ON, r)
-                    StatusLedState.ACCENT -> drawCircle(p.accent, r)
-                    StatusLedState.OFFLINE -> drawCircle(p.textMute, r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                .offset { IntOffset((w * atState.value).roundToPx(), 0) }
+                .width(w)
+                .fillMaxHeight()
+                .lift(pill, Lift.RAISED)
+                .clip(pill)
+                .background(c.surface2)
+                .border(
+                    if (accentActive) 1.2.dp else 1.dp,
+                    if (accentActive) c.accent else c.text.copy(alpha = 0.22f),
+                    pill,
+                ),
+        )
+        Row(Modifier.fillMaxSize()) {
+            labels.forEachIndexed { i, label ->
+                val sel = i == idx
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(pill)
+                        .clickable(enabled = enabled, role = Role.Tab) {
+                            if (!sel) {
+                                haptics.segTap()
+                                onSelect(i)
+                            }
+                        }
+                        .then(if (tagPrefix != null) Modifier.testTag("${tagPrefix}_$i") else Modifier),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = Type.segment,
+                        color = when {
+                            !enabled -> c.textMute
+                            sel && accentActive -> c.accent
+                            sel -> c.text
+                            else -> c.textDim
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             }
         }
     }
 }
 
-/**
- * Device status in the Library (a pill: label + right-aligned LED): tap = USB permission / connect, long-press = service screen.
- * Uses [StatusLedPill] so its capsule matches the EQ tab's DAC pill identically.
- */
+/** Compact `-` / `+` micro-step icon button matching the prototype's slider rows. */
 @Composable
-fun DeviceStatus(device: DeviceController, onService: () -> Unit, modifier: Modifier = Modifier, unknown: UnknownDac? = null, onReport: (UnknownDac) -> Unit = {}, unknownAlways: Boolean = false) {
-    val haptics = LocalHaptics.current
-    val noDac = !device.busy && !device.tapToConnect && device.link == Link.NO_DAC
-    // [unknownAlways] (review hook `simulate unknown-real`): the real DAC is the unknown device, so the pill says so whatever the link is
-    val report = if (noDac || unknownAlways) unknown else null
-    // a DAC on the shared list of rejected DACs is no NEW DAC: plain USB AUDIO, no accent dot; the tap still opens its sheet with the reason
-    val newDac = report?.likelyEq == true && report.rejection(LocalContext.current) == null
-    val connected = device.link == Link.CONNECTED
-    val label = when {
-        device.busy -> stringResource(R.string.status_busy)
-        device.tapToConnect -> stringResource(R.string.status_tap_to_connect)
-        report != null -> stringResource(if (newDac) R.string.status_new_dac else R.string.status_usb_audio)
-        noDac -> stringResource(R.string.status_no_dac)
-        device.protocol.isTest && connected -> stringResource(R.string.status_test)
-        else -> device.protocol.caps.name
+fun ProtoStepButton(
+    icon: ImageVector,
+    description: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    width: Dp = 30.dp,
+    height: Dp = 30.dp,
+    iconSize: Dp = 14.dp,
+    tag: String? = null,
+) {
+    val c = pal
+    val shape = RoundedCornerShape(Radii.S)
+    Box(
+        modifier
+            .width(width)
+            .height(height)
+            .clip(shape)
+            .background(if (enabled) c.surface2 else c.surface2.copy(alpha = 0.45f))
+            .border(1.dp, if (enabled) c.grid else c.grid.copy(alpha = 0.45f), shape)
+            .semantics { contentDescription = description }
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = null, tint = if (enabled) c.text else c.textMute, modifier = Modifier.size(iconSize))
     }
-    val led = when {
-        newDac -> StatusLedState.ACCENT
-        connected -> StatusLedState.CONNECTED
-        else -> StatusLedState.OFFLINE
-    }
-    StatusLedPill(
-        label = label,
-        led = led,
-        modifier = modifier.testTag("device_status"),
-        minWidth = 82.dp,
-        maxWidth = 148.dp,
-        textStyle = Type.label.copy(letterSpacing = 0.02.em),
-        textColor = if (connected) pal.text else pal.textDim,
-        onClick = { haptics.tap(); if (report != null) onReport(report) else device.connect() },
-        onLongClick = { haptics.longPress(); onService() },
-    )
 }
 
 /**
- * The app's one standard button (every sheet button): [Grid.ROW] tall, L corners, a raised [Palette.surface2]
- * block with [Type.segment] text. [primary] = the orange of HOLD TO SEND. Disabled = muted text, same block.
+ * Unified thin 4 dp track + 14 dp glowing circular-thumb slider used across EQ (`Strength`, `Tone Tilt`, `PEQ`) and DAC.
+ * - Unipolar ([centered] = false): [fraction] in `0f..1f`, accent fill from left edge.
+ * - Bipolar ([centered] = true): [fraction] in `-1f..1f`, accent fill grows from center (neutral at 0).
  */
+@Composable
+fun ProtoSlider(
+    fraction: Float,
+    centered: Boolean,
+    enabled: Boolean,
+    onFractionChange: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+    onDragEnd: (() -> Unit)? = null,
+    tag: String? = null,
+) {
+    val c = pal
+    val haptics = LocalHaptics.current
+    val pagerLock = LocalPagerLock.current
+    val onChangeNow = rememberUpdatedState(onFractionChange)
+    val onEndNow = rememberUpdatedState(onDragEnd)
+    val enabledNow = rememberUpdatedState(enabled)
+    val clamped = if (centered) fraction.coerceIn(-1f, 1f) else fraction.coerceIn(0f, 1f)
+
+    Box(
+        modifier
+            .height(34.dp)
+            .alpha(if (enabled) 1f else 0.45f)
+            .holdsPager(pagerLock)
+            .pointerInput(centered) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (!enabledNow.value) return@awaitEachGesture
+                    down.consume()
+                    fun xToFrac(x: Float): Float {
+                        val pad = 9.dp.toPx()
+                        val usable = (size.width - pad * 2f).coerceAtLeast(1f)
+                        val t = ((x - pad) / usable).coerceIn(0f, 1f)
+                        return if (centered) t * 2f - 1f else t
+                    }
+                    haptics.grab()
+                    onChangeNow.value(xToFrac(down.position.x))
+                    while (true) {
+                        val ev = awaitPointerEvent()
+                        val ch = ev.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!ch.pressed) break
+                        ch.consume()
+                        onChangeNow.value(xToFrac(ch.position.x))
+                    }
+                    onEndNow.value?.invoke()
+                }
+            }
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+            val trackH = 4.dp.toPx()
+            val cy = size.height / 2f
+            val pad = 9.dp.toPx()
+            val trackW = (size.width - pad * 2f).coerceAtLeast(1f)
+            val corner = CornerRadius(trackH / 2f, trackH / 2f)
+            drawRoundRect(
+                color = c.track,
+                topLeft = Offset(pad, cy - trackH / 2f),
+                size = Size(trackW, trackH),
+                cornerRadius = corner,
+            )
+            if (centered) {
+                val centerX = pad + trackW / 2f
+                drawLine(
+                    color = c.textMute.copy(alpha = 0.55f),
+                    start = Offset(centerX, cy - trackH * 1.15f),
+                    end = Offset(centerX, cy + trackH * 1.15f),
+                    strokeWidth = 1.dp.toPx(),
+                )
+                val fillW = abs(clamped) * (trackW / 2f)
+                if (fillW > 0.5f) {
+                    val left = if (clamped >= 0f) centerX else centerX - fillW
+                    drawRoundRect(
+                        color = c.accent,
+                        topLeft = Offset(left, cy - trackH / 2f),
+                        size = Size(fillW, trackH),
+                        cornerRadius = corner,
+                    )
+                }
+                val thumbX = centerX + clamped * (trackW / 2f)
+                val thumbR = 7.dp.toPx()
+                drawCircle(color = c.accent, radius = thumbR, center = Offset(thumbX, cy))
+                drawCircle(color = c.fill, radius = thumbR - 2.dp.toPx(), center = Offset(thumbX, cy))
+            } else {
+                val fillW = clamped * trackW
+                if (fillW > 0.5f) {
+                    drawRoundRect(
+                        color = c.accent,
+                        topLeft = Offset(pad, cy - trackH / 2f),
+                        size = Size(fillW, trackH),
+                        cornerRadius = corner,
+                    )
+                }
+                val thumbX = pad + fillW
+                val thumbR = 7.dp.toPx()
+                drawCircle(color = c.accent, radius = thumbR, center = Offset(thumbX, cy))
+                drawCircle(color = c.fill, radius = thumbR - 2.dp.toPx(), center = Offset(thumbX, cy))
+            }
+        }
+    }
+}
+
+/** Standard action button (`46 dp`, `Radii.M`) shared across sheets, dialogs, and detail panes. */
 @Composable
 fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false) {
     val p = pal
     val haptics = LocalHaptics.current
-    val shape = RoundedCornerShape(Radii.L)
+    val shape = RoundedCornerShape(Radii.M)
     Box(
         modifier
-            .height(Grid.ROW)
+            .height(Grid.ACTION_H)
             .lift(shape, Lift.RAISED)
             .clip(shape)
             .background(if (primary) p.accent else p.surface2)
+            .border(1.dp, if (primary) p.accent else p.grid, shape)
             .clickable(enabled = enabled, role = Role.Button) { haptics.tap(); onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text,
+            text = text,
             style = Type.segment,
             color = when {
                 !enabled -> if (primary) p.onAccent.copy(alpha = 0.5f) else p.textMute
@@ -224,14 +374,12 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
                 else -> p.text
             },
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
-/**
- * Press-and-hold action button matching HoldToSend: fills left-to-right over [HOLD_MS] while sinking
- * so destructive or overwrite actions cannot be triggered by an accidental tap.
- */
+/** Press-and-hold confirmation button (`46 dp`, `Radii.M`) for destructive or overwrite actions. */
 @Composable
 fun HoldAppButton(
     text: String,
@@ -246,19 +394,20 @@ fun HoldAppButton(
     val fill = remember { Animatable(0f) }
     val onConfirmNow = rememberUpdatedState(onConfirm)
     val onQuickNow = rememberUpdatedState(onQuickTap)
-    val shape = RoundedCornerShape(Radii.L)
+    val shape = RoundedCornerShape(Radii.M)
     val holdShadow = rememberShadowSteps(shape, p.shadow)
     Box(
         modifier
-            .height(Grid.ROW)
+            .height(Grid.ACTION_H)
             .steppedShadow(
                 holdShadow,
-                radiusDp = { 10f * (1f - 0.6f * fill.value) },
-                offsetYDp = { 4f * (1f - 0.7f * fill.value) },
-                alpha = { 0.45f * p.shadowAlpha },
+                radiusDp = { 8f * (1f - 0.6f * fill.value) },
+                offsetYDp = { 3f * (1f - 0.7f * fill.value) },
+                alpha = { 0.42f * p.shadowAlpha },
             )
             .clip(shape)
-            .background(if (primary) p.accent else p.surface2)
+            .background(if (primary) p.surface2 else p.surface)
+            .border(1.2.dp, if (primary) p.accent else p.grid, shape)
             .semantics {
                 role = Role.Button
                 onClick(label = text) {
@@ -311,11 +460,12 @@ fun HoldAppButton(
                 .align(Alignment.CenterStart)
                 .fillMaxHeight()
                 .fillMaxWidth(fill.value)
-                .background(if (primary) p.onAccent.copy(alpha = 0.22f) else p.accent.copy(alpha = 0.28f)),
+                .background(p.accent),
         )
+        val filling = fill.value > 0.35f
         BasicText(
             text = text,
-            style = Type.button.copy(color = if (primary) p.onAccent else p.text),
+            style = Type.button.copy(color = if (filling) p.onAccent else if (primary) p.accent else p.text),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp),
@@ -324,35 +474,157 @@ fun HoldAppButton(
     }
 }
 
-/**
- * Raised high-contrast light action button (`c.text` fill, `c.bg` text): [Grid.ROW] tall, L corners,
- * with tap haptics. Used for primary actions in sheets and the test-DAC page.
- */
 @Composable
 fun LightActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
     val p = pal
     val haptics = LocalHaptics.current
-    val shape = RoundedCornerShape(Radii.L)
+    val shape = RoundedCornerShape(Radii.M)
     Box(
         modifier
-            .height(Grid.ROW)
+            .height(Grid.ACTION_H)
             .lift(shape, Lift.RAISED)
             .clip(shape)
             .background(p.text)
             .clickable(enabled = enabled, role = Role.Button) { haptics.tap(); onClick() }
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = Type.segment, color = p.bg, maxLines = 1)
+        Text(text, style = Type.segment, color = p.bg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** A small real-response thumbnail of [bands] (enabled bands, -12..+12 dB), shelves drawn in [form] (the attached DAC's, [ShelfForm]); the key of the remembered curve holds both, so another DAC redraws it. */
+/** Only the initiating finger can finish a tap or hold; leaving bounds cancels cleanly. */
+internal suspend fun AwaitPointerEventScope.waitUp(down: PointerInputChange, onUp: (Long) -> Unit = {}): Boolean {
+    while (true) {
+        val ch = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: return false
+        if (ch.isConsumed || ch.position.x < 0f || ch.position.x >= size.width ||
+            ch.position.y < 0f || ch.position.y >= size.height) return false
+        val released = ch.changedToUp()
+        ch.consume()
+        if (released) {
+            onUp(ch.uptimeMillis - down.uptimeMillis)
+            return true
+        }
+        if (!ch.pressed) return false
+    }
+}
+
+/** Shared header status pill used by EQ's DAC pill and Profiles' device status pill. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun StatusLedPill(
+    label: String,
+    led: StatusLedState,
+    modifier: Modifier = Modifier,
+    minWidth: Dp = 84.dp,
+    maxWidth: Dp = Dp.Unspecified,
+    textColor: Color = if (led == StatusLedState.CONNECTED) pal.text else pal.textDim,
+    textStyle: TextStyle = Type.label,
+    alignRightFlush: Boolean = true,
+    onClick: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
+) {
+    val p = pal
+    val shape = RoundedCornerShape(12.dp)
+    val touchBox = modifier
+        .defaultMinSize(minWidth = 48.dp, minHeight = 44.dp)
+        .let { m ->
+            when {
+                onClick != null && onLongClick != null -> m.combinedClickable(
+                    indication = null,
+                    interactionSource = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                    onLongClick = onLongClick,
+                )
+                onClick != null -> m.clickable(
+                    indication = null,
+                    interactionSource = null,
+                    role = Role.Button,
+                    onClick = onClick,
+                )
+                else -> m
+            }
+        }
+        .padding(start = 4.dp, end = if (alignRightFlush) 0.dp else 4.dp)
+    Box(touchBox, contentAlignment = Alignment.Center) {
+        Row(
+            Modifier
+                .height(HEADER_CAPSULE_H)
+                .widthIn(min = minWidth, max = maxWidth)
+                .lift(shape, Lift.RAISED)
+                .clip(shape)
+                .background(p.surface)
+                .border(1.dp, p.grid, shape)
+                .padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Canvas(Modifier.size(7.dp)) {
+                val r = size.minDimension / 2
+                when (led) {
+                    StatusLedState.CONNECTED -> drawCircle(p.ok, r)
+                    StatusLedState.ACCENT -> drawCircle(p.accent, r)
+                    StatusLedState.OFFLINE -> drawCircle(p.textMute, r - 0.75.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                }
+            }
+            Text(
+                label,
+                style = textStyle,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false),
+            )
+        }
+    }
+}
+
+@Composable
+fun DeviceStatus(
+    device: DeviceController,
+    onService: () -> Unit,
+    modifier: Modifier = Modifier,
+    unknown: UnknownDac? = null,
+    onReport: (UnknownDac) -> Unit = {},
+    unknownAlways: Boolean = false,
+) {
+    val haptics = LocalHaptics.current
+    val noDac = !device.busy && !device.tapToConnect && device.link == Link.NO_DAC
+    val report = if (noDac || unknownAlways) unknown else null
+    val newDac = report?.likelyEq == true && report.rejection(LocalContext.current) == null
+    val connected = device.link == Link.CONNECTED
+    val label = when {
+        device.busy -> stringResource(R.string.status_busy)
+        device.tapToConnect -> stringResource(R.string.status_tap_to_connect)
+        report != null -> stringResource(if (newDac) R.string.status_new_dac else R.string.status_usb_audio)
+        noDac -> stringResource(R.string.status_no_dac)
+        device.protocol.isTest && connected -> stringResource(R.string.status_test)
+        else -> device.protocol.caps.name
+    }
+    val led = when {
+        newDac -> StatusLedState.ACCENT
+        connected -> StatusLedState.CONNECTED
+        else -> StatusLedState.OFFLINE
+    }
+    StatusLedPill(
+        label = label,
+        led = led,
+        modifier = modifier.testTag("device_status"),
+        minWidth = 82.dp,
+        maxWidth = 148.dp,
+        textStyle = Type.label.copy(letterSpacing = 0.02.em),
+        textColor = if (connected) pal.text else pal.textDim,
+        onClick = { haptics.tap(); if (report != null) onReport(report) else device.connect() },
+        onLongClick = { haptics.longPress(); onService() },
+    )
+}
+
 @Composable
 fun ResponseThumb(bands: List<Band>, form: ShelfForm, color: Color, modifier: Modifier = Modifier) {
     val db = remember(bands, form) { runCatching { Dsp.responseDb(bands, form, THUMB_GRID) }.getOrNull() }
     Canvas(modifier) {
-        if (db == null) return@Canvas // Invalid response must never be drawn as a flat or NaN curve.
+        if (db == null) return@Canvas
         val h = size.height
         val path = Path()
         for (i in db.indices) {
@@ -366,21 +638,15 @@ fun ResponseThumb(bands: List<Band>, form: ShelfForm, color: Color, modifier: Mo
 
 private val THUMB_GRID = Dsp.FreqGrid(Dsp.logFreqs(64))
 
-/** The words after ON DAC when the DAC holds a simplified version of the profile ([io.github.tom3k5.headphonesshapepeq.model.Sender.simplifiedOnDac]): "SIMPLIFIED 10 TO 8 BANDS", or "SIMPLIFIED" with the same count. */
 @Composable
-fun simplifiedNote(s: io.github.tom3k5.headphonesshapepeq.model.Sender.OnDacSimplified?): String? {
+fun simplifiedNote(s: Sender.OnDacSimplified?): String? {
     val info = s?.info ?: return null
-    return if (info.fewer) androidx.compose.ui.res.pluralStringResource(R.plurals.on_dac_simplified_bands, info.to, info.from, info.to)
+    return if (info.fewer) pluralStringResource(R.plurals.on_dac_simplified_bands, info.to, info.from, info.to)
     else stringResource(R.string.on_dac_simplified)
 }
 
-/** dB with one decimal for the preview of EQ simplified ("0.6"), the same digits in every language. */
 fun oneDecimalDb(db: Double): String = String.format(java.util.Locale.ROOT, "%.1f", db)
 
-/**
- * Project support card matching the desktop InnoVibe companion workflow: highlights project support copy
- * and opens the locale-aware InnoVibe Ko-fi page in the browser, copying the URL on failure.
- */
 @Composable
 fun SupportCoffeeCard(
     modifier: Modifier = Modifier,
@@ -396,13 +662,14 @@ fun SupportCoffeeCard(
             .lift(shape, Lift.CARD)
             .clip(shape)
             .background(p.surface)
+            .border(1.dp, p.grid, shape)
             .drawBehind {
                 drawRect(p.accent, topLeft = Offset.Zero, size = Size(3.dp.toPx(), size.height))
             }
-            .padding(start = 16.dp, end = 14.dp, top = 12.dp, bottom = 14.dp),
+            .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.support_group), style = Type.segment, color = p.text)
+        Text(stringResource(R.string.support_group).uppercase(), style = Type.paramLabel, color = p.textDim)
         Text(stringResource(R.string.support_body), style = Type.small, color = p.textDim)
         AppButton(
             text = stringResource(R.string.support_coffee_button),
@@ -417,11 +684,6 @@ fun SupportCoffeeCard(
     }
 }
 
-/**
- * Unified 56 dp tab header shared by DAC and Profile tabs (Option A):
- * left-aligned 30 sp Bold title (auto-scaled on long hardware names) above a 10 sp subtitle in one column,
- * with an optional trailing status pill on the right.
- */
 @Composable
 fun TabHeader(
     title: String,
@@ -443,10 +705,6 @@ fun TabHeader(
     )
 }
 
-/**
- * Unified title + subtitle stack shared across all three main tabs (DAC, EQ, PROFILES) so title height,
- * subtitle size, line height, and vertical placement inside the 56 dp header row stay identical.
- */
 @Composable
 fun TabTitleBlock(
     title: String,
@@ -456,7 +714,7 @@ fun TabTitleBlock(
     subtitleTag: String? = null,
     subtitleColor: Color = pal.textDim,
     subtitleAlpha: Float = 1f,
-    minTitleSp: Int = 16,
+    minTitleSp: Int = 15,
     horizontalAlignment: Alignment.Horizontal = Alignment.Start,
 ) {
     val c = pal
@@ -474,7 +732,7 @@ fun TabTitleBlock(
     Column(
         modifier,
         horizontalAlignment = horizontalAlignment,
-        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
     ) {
         BasicText(
             text = title,
@@ -507,14 +765,14 @@ fun TabHeader(
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
-        modifier.fillMaxWidth().height(Grid.ROW),
+        modifier.fillMaxWidth().height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Grid.GAP),
     ) {
         TabTitleBlock(
             title = title,
             subtitle = subtitle,
-            modifier = Modifier.weight(1f).padding(start = 6.dp),
+            modifier = Modifier.weight(1f).padding(start = 2.dp),
             titleTag = titleTag,
             subtitleTag = subtitleTag,
             subtitleColor = subtitleColor,

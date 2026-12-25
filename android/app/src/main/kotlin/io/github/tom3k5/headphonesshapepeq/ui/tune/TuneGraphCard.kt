@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
@@ -111,8 +110,9 @@ internal fun TuneGraphCard(
                 .lift(graphShape)
                 .clip(graphShape)
                 .background(c.surface)
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
+                .border(1.dp, c.grid, graphShape)
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             CurveLegendRow(
                 targetLabel = targetLabel,
@@ -233,7 +233,6 @@ private fun CurveLegendRow(
             active = showTarget,
             modifier = Modifier
                 .weight(1f)
-                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(Radii.S))
                 .semantics { contentDescription = targetDesc }
                 .combinedClickable(
@@ -241,7 +240,7 @@ private fun CurveLegendRow(
                     onClick = { haptics.tap(); onTargetClick() },
                     onLongClick = { haptics.longPress(); onTargetLongClick() },
                 )
-                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
                 .testTag("legend_target"),
         )
         CurveLegendItem(
@@ -251,7 +250,6 @@ private fun CurveLegendRow(
             active = showOriginal,
             modifier = Modifier
                 .weight(1f)
-                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(Radii.S))
                 .semantics { contentDescription = origDesc }
                 .combinedClickable(
@@ -259,7 +257,7 @@ private fun CurveLegendRow(
                     onClick = { haptics.tap(); onOriginalClick() },
                     onLongClick = { haptics.longPress(); onOriginalLongClick() },
                 )
-                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
                 .testTag("legend_original"),
         )
         CurveLegendItem(
@@ -268,11 +266,10 @@ private fun CurveLegendRow(
             dashed = false,
             active = showCorrected,
             modifier = Modifier
-                .minimumInteractiveComponentSize()
                 .clip(RoundedCornerShape(Radii.S))
                 .semantics { contentDescription = customDesc }
                 .clickable(role = Role.Button) { haptics.tap(); onCorrectedClick() }
-                .padding(horizontal = 4.dp, vertical = 4.dp)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
                 .testTag("legend_custom"),
         )
     }
@@ -350,11 +347,11 @@ private fun GraphInspectorBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 32.dp)
+            .heightIn(min = 26.dp)
             .clip(shape)
             .background(bg)
             .border(1.dp, borderColor, shape)
-            .padding(horizontal = 9.dp, vertical = 4.dp)
+            .padding(horizontal = 8.dp, vertical = 2.dp)
             .testTag("graph_inspector_bar"),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -385,7 +382,6 @@ private fun GraphInspectorBar(
             if (expertInMixer && canRevertProfile) {
                 Box(
                     Modifier
-                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
                         .background(c.surface2)
                         .border(1.dp, c.grid, RoundedCornerShape(50))
@@ -393,7 +389,7 @@ private fun GraphInspectorBar(
                             haptics.segTap()
                             onRevertClick()
                         }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
                         .testTag("mixer_restore_profile"),
                 ) {
                     Text(
@@ -416,7 +412,6 @@ private fun GraphInspectorBar(
                 val actionHighlighted = !expertInMixer && !band.enabled
                 Box(
                     Modifier
-                        .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(50))
                         .background(if (actionHighlighted) c.accent.copy(alpha = 0.20f) else c.surface2)
                         .border(1.dp, if (actionHighlighted) c.accent else c.grid, RoundedCornerShape(50))
@@ -424,7 +419,7 @@ private fun GraphInspectorBar(
                             haptics.segTap()
                             onActionClick()
                         }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
                         .testTag(if (expertInMixer) "mixer_zero_all" else "peq_mute_band"),
                 ) {
                     Text(
@@ -474,7 +469,7 @@ private fun ExpertGraphToolsRow(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(top = 6.dp)
+                .padding(top = 4.dp)
                 .testTag("graph_tools_row"),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -529,14 +524,14 @@ private fun GraphToolButton(
     val bg = if (active && enabled) activeColor.copy(alpha = 0.16f).compositeOver(c.surface) else c.surface2
     Box(
         modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 34.dp)
             .alpha(if (enabled) 1f else 0.42f)
             .semantics { contentDescription = desc }
             .clip(shape)
             .background(bg)
             .border(1.dp, if (active && enabled) activeColor else c.grid, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 6.dp)
+            .padding(horizontal = 6.dp, vertical = 5.dp)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
