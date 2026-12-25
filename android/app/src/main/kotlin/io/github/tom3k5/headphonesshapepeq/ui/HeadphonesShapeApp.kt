@@ -352,7 +352,7 @@ fun HeadphonesShapeApp(
         LaunchedEffect(model, sender) {
             snapshotFlow { model.effectiveProfile }.collect { p -> if (p == null || !sender.canAb(p)) sender.leaveAb() }
         }
-        LaunchedEffect(device.link, device.snapshot, model.currentId, model.draftEdited) {
+        LaunchedEffect(device.link, device.snapshot, device.protocol, model.currentId, model.draftEdited) {
             if (model.currentId != null || model.draftEdited) return@LaunchedEffect
             val snap = if (device.link == Link.CONNECTED) device.snapshot else null
             val content = snap?.let { device.contentOf(it) }
@@ -362,6 +362,7 @@ fun HeadphonesShapeApp(
                 bands = if (hasCustom) imported.bands else null,
                 preampDb = if (hasCustom) imported.preampDb else null,
                 hasCustom = hasCustom,
+                caps = device.protocol.caps,
             )
         }
 
@@ -1057,8 +1058,7 @@ fun HeadphonesShapeApp(
                             active.headphone != null || active.targetId != null || active.simulatedModel != null ||
                                 active.subtitle.isNotBlank() || AutoEqCatalog.hasSimulationArrow(active.name)
                         } else {
-                            active != null && active.bands.isNotEmpty() && !model.draftFromDac &&
-                                (prevHeadphone != null || simulatedModel != null || selectedTargetId != AutoEqTargets.DEFAULT.id)
+                            active != null && model.draftFitted && !model.draftFromDac
                         }
                         val nextSim = simulatedModel?.takeIf { it.relativeDir != entry.relativeDir }
                         val nextTarget = if (nextSim != null) AutoEqTargets.DEFAULT

@@ -20,12 +20,14 @@ import io.github.tom3k5.headphonesshapepeq.core.Preamp
 import io.github.tom3k5.headphonesshapepeq.core.Profile
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.core.SimulationTargetDelta
+import io.github.tom3k5.headphonesshapepeq.core.DeviceCapabilities
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
 import io.github.tom3k5.headphonesshapepeq.core.native.ProfileDacSettings
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import java.util.UUID
 import kotlin.math.ln
+import kotlin.math.pow
 import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -112,6 +114,8 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     var draftFromDac by mutableStateOf(false)
         private set
     var draftEdited by mutableStateOf(false)
+        private set
+    var draftFitted by mutableStateOf(false)
         private set
     val effectiveProfile: Profile? by derivedStateOf { current ?: draft }
     fun isDraft(p: Profile?): Boolean = p?.id == DRAFT_ID
@@ -257,6 +261,30 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     /** The band a fresh profile starts with: PEAK 1 kHz, 0 dB, Q 0.71 (flat, ready to drag). */
     fun flatBand() = Band(bandId(), FilterType.PEAK, 1000.0, 0.0, 0.71)
 
+    /**
+     * Full flat (0.0 dB) PEAK band bank matching [caps].bands so an empty/flat session immediately exposes
+     * every band supported by the active DAC in Simple, Mixer, and Precision PEQ modes without forcing simulation.
+     */
+    fun flatBandsForDevice(caps: DeviceCapabilities = protocol.caps): List<Band> {
+        val count = caps.bands.coerceAtLeast(1)
+        val freqs: List<Double> = when (count) {
+            1 -> listOf(1000.0)
+            5 -> listOf(60.0, 230.0, 910.0, 3600.0, 14000.0)
+            8 -> listOf(60.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0)
+            10 -> listOf(31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0)
+            15 -> listOf(25.0, 40.0, 63.0, 100.0, 160.0, 250.0, 400.0, 630.0, 1000.0, 1600.0, 2500.0, 4000.0, 6300.0, 10000.0, 16000.0)
+            else -> {
+                val lo = maxOf(31.0, caps.freqMinHz)
+                val hi = minOf(16000.0, caps.freqMaxHz).coerceAtLeast(lo)
+                List(count) { i -> Math.round(lo * (hi / lo).pow(i.toDouble() / (count - 1))).toDouble() }
+            }
+        }
+        val q = 0.71.coerceIn(caps.qMin, caps.qMax)
+        return freqs.map { hz ->
+            Band(bandId(), FilterType.PEAK, hz.coerceIn(caps.freqMinHz, caps.freqMaxHz), 0.0, q, enabled = true)
+        }
+    }
+
     // ---- persistence ----------------------------------------------------------------------------------
 
     private fun savedState() = SavedState(profiles.map { it.id }.filterNot { it in pendingDeletes },
@@ -304,6 +332,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             draft = null
             draftFromDac = false
             draftEdited = false
+            draftFitted = false
             history.remove(DRAFT_ID)
             profileLoadEpoch++
         }
@@ -337,32 +366,74 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     fun ensureDraft(name: String = ""): Profile {
         draft?.let { return it }
         val now = System.currentTimeMillis()
-        return Profile(DRAFT_ID, name, "", "headphones", emptyList(), null, now, now).also { draft = it }
+        return Profile(DRAFT_ID, name, "", "headphones", flatBandsForDevice(protocol.caps), null, now, now).also { draft = it }
     }
 
     /**
      * Loads the Custom EQ currently read from the DAC into the unsaved Tune session when no library profile is selected
-     * and the user has not yet edited the session manually. Clears custom bands when DAC has no Custom profile.
+     * and the user has not yet edited the session manually. When the DAC is flat (position 0) or offline, populates a
+     * flat 0 dB band bank matching [caps].bands so all Simple and Expert EQ controls remain immediately usable.
      */
-    fun syncDacDraft(bands: List<Band>?, preampDb: Double?, hasCustom: Boolean) {
+    fun syncDacDraft(
+        bands: List<Band>?,
+        preampDb: Double?,
+        hasCustom: Boolean,
+        caps: DeviceCapabilities = protocol.caps,
+    ) {
         if (currentId != null || draftEdited) return
         val now = System.currentTimeMillis()
+        val existing = draft
         if (hasCustom && !bands.isNullOrEmpty()) {
             val mapped = bands.map { it.copy(id = it.id.ifBlank { bandId() }) }
-            val existing = draft
             if (existing == null || !draftFromDac || existing.bands.map { it.copy(id = "") } != mapped.map { it.copy(id = "") } || existing.preampDb != preampDb) {
-                draft = Profile(DRAFT_ID, "", "", "headphones", mapped, preampDb, existing?.createdAt ?: now, now)
+                draft = Profile(
+                    DRAFT_ID,
+                    "",
+                    "",
+                    "headphones",
+                    mapped,
+                    preampDb,
+                    existing?.createdAt ?: now,
+                    now,
+                    headphone = existing?.headphone,
+                    targetId = existing?.targetId,
+                    simulatedModel = existing?.simulatedModel,
+                    simulationTargetDelta = existing?.simulationTargetDelta,
+                )
                 draftFromDac = true
+                draftFitted = false
                 history.remove(DRAFT_ID)
                 clampSelection()
             }
         } else {
-            val existing = draft
-            if (existing == null || existing.bands.isNotEmpty() || draftFromDac) {
-                draft = Profile(DRAFT_ID, "", "", "headphones", emptyList(), null, existing?.createdAt ?: now, now)
+            val flat = flatBandsForDevice(caps)
+            val sameFlat = existing != null &&
+                !draftFromDac &&
+                !draftFitted &&
+                existing.preampDb == null &&
+                existing.bands.size == flat.size &&
+                existing.bands.zip(flat).all { (a, b) ->
+                    a.enabled && a.type == b.type && a.freqHz == b.freqHz && a.gainDb == 0.0 && a.q == b.q
+                }
+            if (!sameFlat) {
+                draft = Profile(
+                    DRAFT_ID,
+                    "",
+                    "",
+                    "headphones",
+                    flat,
+                    null,
+                    existing?.createdAt ?: now,
+                    now,
+                    headphone = existing?.headphone,
+                    targetId = existing?.targetId,
+                    simulatedModel = existing?.simulatedModel,
+                    simulationTargetDelta = existing?.simulationTargetDelta,
+                )
                 draftFromDac = false
+                draftFitted = false
                 history.remove(DRAFT_ID)
-                selectedBand = 0
+                clampSelection()
             }
         }
     }
@@ -386,6 +457,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         )
         draftFromDac = true
         draftEdited = false
+        draftFitted = false
         history.remove(DRAFT_ID)
         selectedBand = 0
         clampSelection()
@@ -423,6 +495,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         draft = null
         draftFromDac = false
         draftEdited = false
+        draftFitted = false
         history.remove(DRAFT_ID)
         return created
     }
@@ -432,6 +505,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         draft = null
         draftFromDac = false
         draftEdited = false
+        draftFitted = false
         history.remove(DRAFT_ID)
         selectedBand = 0
         profileLoadEpoch++
@@ -560,17 +634,17 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     fun canUndo(p: Profile?): Boolean = p != null && history[p.id]?.undo?.isNotEmpty() == true
     fun canRedo(p: Profile?): Boolean = p != null && history[p.id]?.redo?.isNotEmpty() == true
 
-    /** RESTORE has something to bring back: the working copy differs from its SAVED version (or a non-empty unsaved session can be saved). */
+    /** RESTORE has something to bring back: the working copy differs from its SAVED version (or an edited/non-flat unsaved session can be saved). */
     fun canRevertToSent(p: Profile?): Boolean {
         if (p == null) return false
-        if (p.id == DRAFT_ID) return p.bands.isNotEmpty() || p.dacSettings.isNotEmpty() || p.headphone != null || p.simulatedModel != null
+        if (p.id == DRAFT_ID) return draftEdited || hasNonFlatEq(p) || p.dacSettings.isNotEmpty() || p.simulatedModel != null
         val s = history[p.id]?.sent ?: return false
         return s != EqState(p)
     }
 
     fun editedParts(p: Profile?): EditedParts {
         if (p == null || p.id == DRAFT_ID) return EditedParts(
-            eq = p?.bands?.isNotEmpty() == true,
+            eq = p != null && (draftEdited || hasNonFlatEq(p)),
             headphone = p?.headphone != null || p?.simulatedModel != null,
             dacSettings = p?.dacSettings?.isNotEmpty() == true,
         )
@@ -845,9 +919,10 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         if (targetId != DRAFT_ID) scheduleState()
     }
 
-    /** CLEAR EQ: back to one flat band and AUTO preamp; one UNDO step like any other edit. */
+    /** CLEAR EQ: back to flat bands (matching device caps in draft, or one flat band in saved profiles) and AUTO preamp; one UNDO step like any other edit. */
     fun clearEq(id: String) {
-        update(id) { it.copy(bands = if (id == DRAFT_ID) emptyList() else listOf(flatBand()), preampDb = null) }
+        if (id == DRAFT_ID) draftFitted = false
+        update(id) { it.copy(bands = if (id == DRAFT_ID) flatBandsForDevice(protocol.caps) else listOf(flatBand()), preampDb = null) }
         if (id == currentId || id == DRAFT_ID) {
             selectedBand = 0
             if (id != DRAFT_ID) scheduleState()
@@ -899,6 +974,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         currentId = null
         draftFromDac = false
         draftEdited = true
+        draftFitted = true
         draft = Profile(
             DRAFT_ID,
             targetName.trim().take(NAME_MAX),

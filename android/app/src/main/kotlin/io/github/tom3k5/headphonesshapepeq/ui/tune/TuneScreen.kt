@@ -72,7 +72,6 @@ import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.DacEditor
 import io.github.tom3k5.headphonesshapepeq.model.Notice
 import io.github.tom3k5.headphonesshapepeq.model.Sender
-import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.HEADER_CAPSULE_H
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
@@ -147,7 +146,7 @@ fun TuneScreen(
 ) {
     val context = LocalContext.current
     val metrics = LocalAdaptiveMetrics.current
-    val p = model.effectiveProfile ?: remember(connectedHeadphone) { model.ensureDraft(connectedHeadphone?.name ?: "") }
+    val p = model.effectiveProfile ?: remember { model.ensureDraft() }
     val isDraft = model.isDraft(p)
     val onDac = playsOnDac(device, sender, p) && p.bands.isNotEmpty()
     val slotTitle = if (onDac) device.fosiUserSlotName else editor.openedSlotName
@@ -778,15 +777,7 @@ private fun TuneControlsStack(
             onMorphPctChange = { pct -> onMacroChange(pct, bassTiltDb, vocalsTiltDb, airTiltDb) },
         )
 
-        if (profile.bands.isEmpty()) {
-            EmptySessionEqCard(
-                onPickTarget = onPickTarget,
-                onAddBand = {
-                    onManualBandEdit()
-                    sender.leaveAb { model.addBand() }
-                },
-            )
-        } else if (experienceMode == TuneExperienceMode.SIMPLE) {
+        if (experienceMode == TuneExperienceMode.SIMPLE) {
             Box(Modifier.alpha(if (sender.bypassed) 0.42f else 1f)) {
                 SimpleTunePanel(
                     bassDb = bassTiltDb,
@@ -1030,34 +1021,6 @@ private fun StrengthAssistBar(
                     maxLines = 1,
                 )
             }
-        }
-    }
-}
-
-@Composable
-private fun EmptySessionEqCard(onPickTarget: () -> Unit, onAddBand: () -> Unit) {
-    val c = pal
-    val haptics = LocalHaptics.current
-    ProtoCard(
-        modifier = Modifier.testTag("empty_session_eq"),
-        paddingHorizontal = 12.dp,
-        paddingVertical = 12.dp,
-        spacing = 8.dp,
-    ) {
-        Text(stringResource(R.string.tune_empty_bands_title), style = Type.rowName, color = c.text)
-        Text(stringResource(R.string.tune_empty_bands_detail), style = Type.small, color = c.textDim)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            AppButton(
-                text = stringResource(R.string.tune_simulate_target),
-                onClick = { haptics.tap(); onPickTarget() },
-                modifier = Modifier.weight(1f).testTag("empty_pick_target"),
-                primary = true,
-            )
-            AppButton(
-                text = stringResource(R.string.tune_empty_bands_add),
-                onClick = { haptics.tap(); onAddBand() },
-                modifier = Modifier.weight(1f).testTag("empty_add_band"),
-            )
         }
     }
 }

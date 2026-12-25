@@ -765,8 +765,6 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="tune_band_muted">已静音</string>
     <string name="tune_dac_offline_pill">离线</string>
     <string name="tune_empty_bands_add">+ 添加频段</string>
-    <string name="tune_empty_bands_detail">选择目标曲线或要模拟的型号，或手动添加频段。</string>
-    <string name="tune_empty_bands_title">已加载耳机参考曲线</string>
     <string name="tune_hold_minus_hint">长按 − 删除频段</string>
     <string name="tune_hold_plus_hint">长按 + 添加频段</string>
     <string name="tune_mixer_double_tap">双击 = 0 dB</string>

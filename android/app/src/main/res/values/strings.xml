@@ -995,8 +995,6 @@
     <string name="tune_session_dac_custom">Loaded from DAC Custom</string>
     <string name="tune_session_target_unsaved">Unsaved target · tap save icon</string>
     <string name="tune_session_headphone_only">No EQ profile · pick target or edit</string>
-    <string name="tune_empty_bands_title">Headphone reference loaded</string>
-    <string name="tune_empty_bands_detail">Choose a target curve or model to simulate, or add bands manually.</string>
     <string name="tune_empty_bands_add">+ Add band</string>
     <string name="tune_saved_to_library">Saved \"%1$s\" to Profiles</string>
     <string name="tune_save_need_eq">Pick a target or edit bands before saving</string>

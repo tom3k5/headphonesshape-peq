@@ -889,8 +889,6 @@
     <string name="tune_session_dac_custom">Wczytano z DAC Custom</string>
     <string name="tune_session_target_unsaved">Niezapisany cel · dotknij ikony zapisu</string>
     <string name="tune_session_headphone_only">Brak profilu EQ · wybierz cel lub edytuj</string>
-    <string name="tune_empty_bands_title">Załadowano charakterystykę słuchawek</string>
-    <string name="tune_empty_bands_detail">Wybierz krzywą docelową lub model do symulacji albo dodaj pasma ręcznie.</string>
     <string name="tune_empty_bands_add">+ Dodaj pasmo</string>
     <string name="tune_saved_to_library">Zapisano „%1$s” w Profilach</string>
     <string name="tune_save_need_eq">Wybierz cel lub dodaj pasma przed zapisem</string>
