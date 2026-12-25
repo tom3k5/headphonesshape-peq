@@ -58,7 +58,7 @@ import io.github.tom3k5.headphonesshapepeq.core.native.UnknownTest
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
-import io.github.tom3k5.headphonesshapepeq.ui.LightActionButton
+import io.github.tom3k5.headphonesshapepeq.ui.ProtoCard
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.Type
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
@@ -66,7 +66,6 @@ import io.github.tom3k5.headphonesshapepeq.ui.kit.GRID_LIMIT_DB
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.lift
 import io.github.tom3k5.headphonesshapepeq.ui.pal
-import io.github.tom3k5.headphonesshapepeq.ui.sink
 import io.github.tom3k5.headphonesshapepeq.ui.tune.DacCurve
 import io.github.tom3k5.headphonesshapepeq.usb.ReportLink
 import io.github.tom3k5.headphonesshapepeq.usb.TestWatch
@@ -142,21 +141,21 @@ fun AddSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit, onA
     }
 
     SheetFrame(onDone, doneHandle = true) {
-        Text((dac.name?.takeIf { it.isNotBlank() } ?: DeviceReport.fallbackName(dac)).uppercase(), style = Type.rowName, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("add_title"))
+        Text((dac.name?.takeIf { it.isNotBlank() } ?: DeviceReport.fallbackName(dac)).uppercase(), style = Type.profileTitle, color = c.text, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("add_title"))
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(WELL_HEIGHT)
                 .clip(shape)
-                .background(c.sunken, shape)
-                .sink(shape)
+                .background(c.surface2, shape)
+                .border(1.dp, c.grid, shape)
                 .testTag("add_well"),
         ) { WellContent(state, dac) }
         if (restoreOnly) {
             when (state) {
-                is DacCheck.State.Refused, is DacCheck.State.Failed -> LightActionButton(stringResource(R.string.add_read_dac), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"))
-                is DacCheck.State.Read -> LightActionButton(stringResource(R.string.add_restore), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"))
-                else -> Spacer(Modifier.height(Grid.ROW))
+                is DacCheck.State.Refused, is DacCheck.State.Failed -> AppButton(stringResource(R.string.add_read_dac), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"), primary = true)
+                is DacCheck.State.Read -> AppButton(stringResource(R.string.add_restore), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"), primary = true)
+                else -> Spacer(Modifier.height(Grid.ACTION_H))
             }
             return@SheetFrame
         }
@@ -169,42 +168,44 @@ fun AddSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit, onA
         if (sendShown) AnswerFields(model, makerApp, { model = it }, { makerApp = it })
         when (state) {
             // no button while it reads or tests; its room stays, so the sheet does not jump
-            is DacCheck.State.Idle, is DacCheck.State.Reading, is DacCheck.State.Testing -> Spacer(Modifier.height(Grid.ROW))
-            is DacCheck.State.Refused, is DacCheck.State.Failed -> LightActionButton(stringResource(R.string.add_read_dac), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"))
+            is DacCheck.State.Idle, is DacCheck.State.Reading, is DacCheck.State.Testing -> Spacer(Modifier.height(Grid.ACTION_H))
+            is DacCheck.State.Refused, is DacCheck.State.Failed -> AppButton(stringResource(R.string.add_read_dac), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"), primary = true)
             is DacCheck.State.Read -> when {
-                state.restoreOwed -> LightActionButton(stringResource(R.string.add_restore), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"))
-                UnknownTest.offer(state.outcome.read, state.outcome.plan, dac.name, dac.pid) == null -> LightActionButton(stringResource(R.string.add_test), { DacChecks.test(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_test"))
-                else -> LightActionButton(stringResource(R.string.report_send), { sendReport() }, Modifier.fillMaxWidth().testTag("add_send"))
+                state.restoreOwed -> AppButton(stringResource(R.string.add_restore), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"), primary = true)
+                UnknownTest.offer(state.outcome.read, state.outcome.plan, dac.name, dac.pid) == null -> AppButton(stringResource(R.string.add_test), { DacChecks.test(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_test"), primary = true)
+                else -> AppButton(stringResource(R.string.report_send), { sendReport() }, Modifier.fillMaxWidth().testTag("add_send"), primary = true)
             }
             is DacCheck.State.Finished -> when {
-                state.test.backupKept -> LightActionButton(stringResource(R.string.add_restore), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"))
-                template != null -> LightActionButton(
+                state.test.backupKept -> AppButton(stringResource(R.string.add_restore), { DacChecks.read(context.applicationContext, dac) }, Modifier.fillMaxWidth().testTag("add_read"), primary = true)
+                template != null -> AppButton(
                     stringResource(R.string.add_to_app),
                     {
                         if (!TestWatch.addWithReport(context.applicationContext, template, DeviceReport.payloadJson(dac, env, outcome, test, rateNote))) {
                             onToast(UiText.res(R.string.app_not_saved))
-                            return@LightActionButton
+                            return@AppButton
                         }
                         onAdded(template)
                         onDone()
                     },
                     Modifier.fillMaxWidth().testTag("add_to_app"),
+                    primary = true,
                 )
-                else -> LightActionButton(stringResource(R.string.report_send), { sendReport() }, Modifier.fillMaxWidth().testTag("add_send"))
+                else -> AppButton(stringResource(R.string.report_send), { sendReport() }, Modifier.fillMaxWidth().testTag("add_send"), primary = true)
             }
         }
         // the risk notice stands under the two buttons that lead to a write on a DAC nobody has tested (maintainer 03.12.2026), so it is read before the tap; it stays while the test runs, so the sheet does not jump
         val offersTest = state is DacCheck.State.Read && !state.restoreOwed && UnknownTest.offer(state.outcome.read, state.outcome.plan, dac.name, dac.pid) == null
         if (offersTest || state is DacCheck.State.Testing || (finished != null && !finished.test.backupKept && template != null)) OwnRiskNotice()
         // DETAILS: the technical rows of the old sheet and COPY, collapsed
-        val rowShape = RoundedCornerShape(Radii.L)
+        val rowShape = RoundedCornerShape(Radii.M)
         Box(
             Modifier
                 .fillMaxWidth()
                 .height(48.dp)
                 .lift(rowShape, Lift.RAISED)
                 .clip(rowShape)
-                .background(c.surface)
+                .background(c.surface2)
+                .border(1.dp, c.grid, rowShape)
                 .clickable(role = Role.Button) { haptics.tap(); detailsOpen = !detailsOpen }
                 .padding(horizontal = 16.dp)
                 .testTag("add_details"),
@@ -224,14 +225,11 @@ fun AddSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit, onA
                 else -> usbName
             }
             val phone = env.phone.replaceFirstChar { it.uppercase() } + " · Android " + env.android
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .clip(shape)
-                    .background(c.sunken, shape)
-                    .sink(shape)
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .testTag("add_details_box"),
+            ProtoCard(
+                modifier = Modifier.testTag("add_details_box"),
+                paddingHorizontal = 14.dp,
+                paddingVertical = 8.dp,
+                spacing = 0.dp,
             ) {
                 ReportRow(stringResource(R.string.report_row_name), usbName.ifEmpty { DeviceReport.fallbackName(dac) }, "report_name")
                 dac.maker?.let { ReportRow(stringResource(R.string.report_row_maker), it, "report_maker") }

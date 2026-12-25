@@ -1,6 +1,7 @@
 package io.github.tom3k5.headphonesshapepeq.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -119,13 +120,13 @@ fun HapticsRow(optionW: Dp, modifier: Modifier = Modifier) {
         controlWidth = menuWidth,
         modifier = modifier.testTag("haptics"),
     ) {
-        val shape = RoundedCornerShape(Radii.M)
+        val shape = RoundedCornerShape(Radii.S)
         Row(
             Modifier
                 .fillMaxSize()
                 .clip(shape)
-                .background(c.track)
-                .sink(shape, strength = 0.6f)
+                .background(c.surface2)
+                .border(1.dp, c.grid, shape)
                 .clickable { haptics.tap(); choosing = true }
                 .padding(horizontal = 10.dp)
                 .testTag("haptics_choice"),

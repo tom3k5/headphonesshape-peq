@@ -458,8 +458,8 @@ private fun IconBoard(current: String, onPick: (String) -> Unit, onDismiss: () -
                                     .height(50.dp)
                                     .let { if (sel) it.lift(cell, Lift.RAISED) else it }
                                     .clip(cell)
-                                    .background(if (sel) c.accent else c.surface2)
-                                    .border(1.dp, if (sel) c.accent else c.grid, cell)
+                                    .background(if (sel) c.accent.copy(alpha = 0.16f) else c.surface2)
+                                    .border(if (sel) 1.2.dp else 1.dp, if (sel) c.accent else c.grid, cell)
                                     .clickable {
                                         if (picked) return@clickable
                                         picked = true
@@ -470,7 +470,7 @@ private fun IconBoard(current: String, onPick: (String) -> Unit, onDismiss: () -
                                     .testTag("icon_$n"),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Icon(v, stringResource(ProfileIcons.descriptionRes(n)), Modifier.size(26.dp), tint = if (sel) c.onAccent else c.textDim)
+                                Icon(v, stringResource(ProfileIcons.descriptionRes(n)), Modifier.size(26.dp), tint = if (sel) c.accent else c.textDim)
                             }
                         }
                         repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }

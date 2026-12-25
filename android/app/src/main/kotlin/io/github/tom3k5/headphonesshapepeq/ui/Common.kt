@@ -416,19 +416,37 @@ fun ProtoSlider(
     }
 }
 
-/** Standard action button (`46 dp`, `Radii.M`) shared across sheets, dialogs, and detail panes. */
+/**
+ * Standard action button (`48 dp`, `Radii.M`) shared across tabs, sheets, dialogs, and detail panes.
+ * - [primary] (default outlined accent): matches `HoldSendButton` ("Send to DAC") — `surface2` fill, `1.2 dp` accent border, accent text.
+ * - [filled]: solid accent fill reserved exclusively for `SupportCoffeeCard` ("Buy me a coffee") so it stands out alongside the bottom bar.
+ */
 @Composable
-fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, primary: Boolean = false) {
+fun AppButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    primary: Boolean = false,
+    filled: Boolean = false,
+) {
     val p = pal
     val haptics = LocalHaptics.current
     val shape = RoundedCornerShape(Radii.M)
+    val bg = if (filled) p.accent else p.surface2
+    val borderWidth = if (primary && !filled) 1.2.dp else 1.dp
+    val borderColor = when {
+        filled -> p.accent
+        primary -> if (enabled) p.accent else p.accent.copy(alpha = 0.45f)
+        else -> p.grid
+    }
     Box(
         modifier
             .height(Grid.ACTION_H)
             .lift(shape, Lift.RAISED)
             .clip(shape)
-            .background(if (primary) p.accent else p.surface2)
-            .border(1.dp, if (primary) p.accent else p.grid, shape)
+            .background(bg)
+            .border(borderWidth, borderColor, shape)
             .clickable(enabled = enabled, role = Role.Button) { haptics.tap(); onClick() }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
@@ -437,8 +455,9 @@ fun AppButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
             text = text,
             style = Type.segment,
             color = when {
-                !enabled -> if (primary) p.onAccent.copy(alpha = 0.5f) else p.textMute
-                primary -> p.onAccent
+                !enabled -> if (filled) p.onAccent.copy(alpha = 0.5f) else if (primary) p.accent.copy(alpha = 0.45f) else p.textMute
+                filled -> p.onAccent
+                primary -> p.accent
                 else -> p.text
             },
             maxLines = 1,
@@ -539,25 +558,6 @@ fun HoldAppButton(
             autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = 14.sp),
             modifier = Modifier.padding(horizontal = 14.dp),
         )
-    }
-}
-
-@Composable
-fun LightActionButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
-    val p = pal
-    val haptics = LocalHaptics.current
-    val shape = RoundedCornerShape(Radii.M)
-    Box(
-        modifier
-            .height(Grid.ACTION_H)
-            .lift(shape, Lift.RAISED)
-            .clip(shape)
-            .background(p.text)
-            .clickable(enabled = enabled, role = Role.Button) { haptics.tap(); onClick() }
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text, style = Type.segment, color = p.bg, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -742,6 +742,7 @@ fun SupportCoffeeCard(
         AppButton(
             text = stringResource(R.string.support_coffee_button),
             primary = true,
+            filled = true,
             onClick = {
                 if (!ReportLink.openExternal(context, coffeeUrl)) {
                     onOpenFailed(coffeeUrl)

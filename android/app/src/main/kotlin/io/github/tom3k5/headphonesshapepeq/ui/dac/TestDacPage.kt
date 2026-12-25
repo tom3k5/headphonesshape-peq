@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -43,9 +44,9 @@ import androidx.compose.ui.unit.dp
 import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.core.AddedDac
 import io.github.tom3k5.headphonesshapepeq.core.native.TestSteps
+import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
-import io.github.tom3k5.headphonesshapepeq.ui.LightActionButton
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.Type
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
@@ -97,11 +98,12 @@ fun TestDacPage(added: AddedDac, top: Dp, bottom: Dp, onToast: (UiText) -> Unit,
         if (hasReport) AnswerFields(model, makerApp, { model = it; keep() }, { makerApp = it; keep() })
         if (hasReport) {
             // the same report as the card's REPORT, built now: with the result of the replug when there is one (up to 1.9.6-test4 this button never carried it, GitHub #74)
-            LightActionButton(
+            AppButton(
                 text = stringResource(R.string.report_send),
                 onClick = {
                     ReportLink.message(TestWatch.open(context, base, added.vid, added.pid, added.name), R.string.report_no_browser)?.let { onToast(UiText.res(it)) }
                 },
+                primary = true,
                 modifier = Modifier.fillMaxWidth().testTag("test_dac_send"),
             )
         }
@@ -116,14 +118,15 @@ private fun HoldRemove(added: AddedDac, text: String, onDone: () -> Unit) {
     val haptics = LocalHaptics.current
     val scope = rememberCoroutineScope()
     val fill = remember { Animatable(0f) }
-    val shape = RoundedCornerShape(Radii.L)
+    val shape = RoundedCornerShape(Radii.M)
     Box(
         Modifier
             .fillMaxWidth()
-            .height(Grid.ROW)
+            .height(Grid.ACTION_H)
             .lift(shape, Lift.RAISED)
             .clip(shape)
             .background(c.surface2)
+            .border(1.dp, c.grid, shape)
             .drawBehind { drawRect(c.accent, size = Size(size.width * fill.value, size.height)) }
             .testTag("test_dac_remove")
             .pointerInput(added) {
