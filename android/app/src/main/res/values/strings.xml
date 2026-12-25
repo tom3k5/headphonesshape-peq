@@ -966,6 +966,7 @@
     <string name="tune_your_headphones">YOUR HEADPHONES</string>
     <string name="tune_pick_headphones_short">Select model</string>
     <string name="tune_simulate_target">SIMULATE / TARGET</string>
+    <string name="tune_target_none">None</string>
     <string name="tune_strength_label">Strength</string>
     <string name="tune_preamp_auto_chip">Auto %1$s dB</string>
     <string name="tune_preamp_manual_chip">Pre %1$s dB</string>

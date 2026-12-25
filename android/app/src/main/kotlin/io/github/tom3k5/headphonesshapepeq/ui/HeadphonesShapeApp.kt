@@ -40,7 +40,6 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -352,7 +351,7 @@ fun HeadphonesShapeApp(
         LaunchedEffect(model, sender) {
             snapshotFlow { model.effectiveProfile }.collect { p -> if (p == null || !sender.canAb(p)) sender.leaveAb() }
         }
-        LaunchedEffect(device.link, device.snapshot, device.protocol, model.currentId, model.draftEdited) {
+        LaunchedEffect(device.link, device.snapshot, device.protocol, model.currentId, model.draftEdited, model.profileLoadEpoch) {
             if (model.currentId != null || model.draftEdited) return@LaunchedEffect
             val snap = if (device.link == Link.CONNECTED) device.snapshot else null
             val content = snap?.let { device.contentOf(it) }
@@ -407,6 +406,13 @@ fun HeadphonesShapeApp(
             morphPct = 100
             pendingTargetName = null
             pendingTargetCustomName = false
+        }
+
+        LaunchedEffect(device.resetUi) {
+            if (device.resetUi is ResetUi.Result) {
+                resetTuneSessionUi()
+                model.resetToFlatSession()
+            }
         }
 
         fun selectedSimulationDelta() = connectedHeadphone?.let { a ->
@@ -845,18 +851,24 @@ fun HeadphonesShapeApp(
             }
 
             if (confirmSync) {
-                AlertDialog(
-                    onDismissRequest = { confirmSync = false },
-                    shape = RoundedCornerShape(Radii.L),
-                    containerColor = pal.surface,
-                    titleContentColor = pal.text,
-                    textContentColor = pal.textDim,
-                    title = { Text(stringResource(R.string.library_save_all_title), style = Type.rowName) },
-                    text = { Text(stringResource(R.string.library_save_all_text)) },
-                    confirmButton = {
-                        TextButton(
-                            enabled = !model.loading && !model.loadError && !model.deleting && model.profiles.isNotEmpty(),
-                            modifier = Modifier.testTag("sync_all_confirm"),
+                val canSaveAll = !model.loading && !model.loadError && !model.deleting && model.profiles.isNotEmpty()
+                ProtoDialog(
+                    onDismiss = { confirmSync = false },
+                    title = stringResource(R.string.library_save_all_title),
+                    icon = MaterialIcons.Outlined.Save,
+                    modifier = Modifier.testTag("sync_all_dialog"),
+                ) {
+                    Text(stringResource(R.string.library_save_all_text), style = Type.notice, color = pal.textDim)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AppButton(
+                            text = stringResource(R.string.action_cancel),
+                            onClick = { confirmSync = false },
+                            modifier = Modifier.weight(1f).testTag("sync_all_cancel"),
+                        )
+                        AppButton(
+                            text = stringResource(R.string.library_save_all),
+                            enabled = canSaveAll,
+                            primary = true,
                             onClick = {
                                 confirmSync = false
                                 val count = model.saveAllAsSent()
@@ -867,15 +879,10 @@ fun HeadphonesShapeApp(
                                     }
                                 }
                             },
-                        ) { Text(stringResource(R.string.library_save_all), style = Type.segment, color = pal.accent) }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { confirmSync = false }, modifier = Modifier.testTag("sync_all_cancel")) {
-                            Text(stringResource(R.string.action_cancel), style = Type.segment, color = pal.textDim)
-                        }
-                    },
-                    modifier = Modifier.testTag("sync_all_dialog"),
-                )
+                            modifier = Modifier.weight(1f).testTag("sync_all_confirm"),
+                        )
+                    }
+                }
             }
 
             if (incoming != null) {
@@ -1207,37 +1214,39 @@ private fun IncomingDialog(model: AppModel, incoming: Incoming, onAnswer: (impor
     val raw = incoming.eq
     val (eq, report) = if (raw != null) Importer.fit(raw, model.importTarget) else null to null
     val ok = eq != null && eq.bands.isNotEmpty()
-    AlertDialog(
-        onDismissRequest = { onAnswer(false) },
-        shape = RoundedCornerShape(Radii.L),
-        containerColor = pal.surface,
-        titleContentColor = pal.text,
-        textContentColor = pal.textDim,
-        title = { Text(stringResource(if (ok) R.string.incoming_title else R.string.incoming_title_cannot), style = Type.rowName) },
-        text = {
-            Text(
-                if (eq != null && ok) {
-                    val n = eq.bands.size
-                    val name = incoming.name ?: stringResource(R.string.incoming_default_name)
-                    if (report == null) pluralStringResource(R.plurals.incoming_summary, n, name, n)
-                    else pluralStringResource(R.plurals.incoming_summary_report, n, name, n, report.asString())
-                } else (incoming.error ?: report ?: ImportFile.NO_FILTERS).asString(),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onAnswer(ok) }, modifier = Modifier.testTag("import_confirm")) {
-                Text(stringResource(if (ok) R.string.incoming_import else R.string.action_ok), style = Type.segment, color = pal.accent)
-            }
-        },
-        dismissButton = if (ok) {
-            {
-                TextButton(onClick = { onAnswer(false) }, modifier = Modifier.testTag("import_cancel")) {
-                    Text(stringResource(R.string.action_cancel), style = Type.segment, color = pal.textDim)
-                }
-            }
-        } else null,
+    ProtoDialog(
+        onDismiss = { onAnswer(false) },
+        title = stringResource(if (ok) R.string.incoming_title else R.string.incoming_title_cannot),
+        icon = if (ok) MaterialIcons.Outlined.GraphicEq else MaterialIcons.Rounded.Close,
+        iconTint = if (ok) pal.ok else pal.accent,
         modifier = Modifier.testTag("import_dialog"),
-    )
+    ) {
+        Text(
+            if (eq != null && ok) {
+                val n = eq.bands.size
+                val name = incoming.name ?: stringResource(R.string.incoming_default_name)
+                if (report == null) pluralStringResource(R.plurals.incoming_summary, n, name, n)
+                else pluralStringResource(R.plurals.incoming_summary_report, n, name, n, report.asString())
+            } else (incoming.error ?: report ?: ImportFile.NO_FILTERS).asString(),
+            style = Type.notice,
+            color = pal.textDim,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (ok) {
+                AppButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { onAnswer(false) },
+                    modifier = Modifier.weight(1f).testTag("import_cancel"),
+                )
+            }
+            AppButton(
+                text = stringResource(if (ok) R.string.incoming_import else R.string.action_ok),
+                onClick = { onAnswer(ok) },
+                primary = true,
+                modifier = Modifier.weight(1f).testTag("import_confirm"),
+            )
+        }
+    }
 }
 
 /** Bottom navigation bar (`50 dp` tall, `8 dp` above nav bar, solid orange active pill — unique top-level nav accent). */

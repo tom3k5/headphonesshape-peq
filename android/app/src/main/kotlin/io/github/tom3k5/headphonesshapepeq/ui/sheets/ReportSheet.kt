@@ -2,13 +2,11 @@ package io.github.tom3k5.headphonesshapepeq.ui.sheets
 
 import android.content.ClipData
 import android.content.ClipboardManager
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,14 +35,12 @@ import io.github.tom3k5.headphonesshapepeq.R
 import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.Proven
 import io.github.tom3k5.headphonesshapepeq.ui.AppButton
-import io.github.tom3k5.headphonesshapepeq.ui.Grid
-import io.github.tom3k5.headphonesshapepeq.ui.LightActionButton
+import io.github.tom3k5.headphonesshapepeq.ui.ProtoCard
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.Type
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.pal
-import io.github.tom3k5.headphonesshapepeq.ui.sink
 import io.github.tom3k5.headphonesshapepeq.core.native.TesterAnswers
 import io.github.tom3k5.headphonesshapepeq.core.native.UnknownProbe
 import io.github.tom3k5.headphonesshapepeq.usb.ChipCheck
@@ -88,23 +84,26 @@ fun ReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit, 
         body = "USB ID: ${DeviceReport.usbId(dac)}\nUSB name: ${dac.name ?: "-"}\nUpstream note (issue #${rejection.issue}): ${rejection.reason}\n\nDetails / EQ app name:",
     )
     SheetFrame(onDone, doneHandle = true) {
-        Text(stringResource(R.string.rejected_title), style = Type.rowName, color = pal.text)
-        Text(rejection.reason, style = Type.segment, color = pal.text)
-        Text(stringResource(R.string.rejected_prompt), style = Type.small, color = pal.textDim)
-        Box(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable {
-            haptics.tap()
-            ReportLink.message(ReportLink.open(context, url), R.string.report_no_browser)?.let { onToast(UiText.res(it)) }
-        }, contentAlignment = Alignment.CenterStart) {
-            Text(stringResource(R.string.rejected_link, rejection.issue), style = Type.small, color = pal.accent)
+        SheetTitle(stringResource(R.string.rejected_title))
+        ProtoCard(spacing = 8.dp) {
+            Text(rejection.reason, style = Type.segment, color = pal.text)
+            Text(stringResource(R.string.rejected_prompt), style = Type.small, color = pal.textDim)
         }
+        AppButton(
+            text = stringResource(R.string.rejected_link, rejection.issue),
+            primary = true,
+            onClick = {
+                haptics.tap()
+                ReportLink.message(ReportLink.open(context, url), R.string.report_no_browser)?.let { onToast(UiText.res(it)) }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
 @Composable
 private fun PlainReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiText) -> Unit) {
-    val c = pal
     val context = LocalContext.current
-    val haptics = LocalHaptics.current
     val env = remember { DeviceReport.Env.current() }
     val scope = rememberCoroutineScope()
     val chipCheck = remember { ChipCheck(context.applicationContext) }
@@ -114,9 +113,8 @@ private fun PlainReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiTe
     var model by remember(dac.vid, dac.pid, dac.name) { mutableStateOf("") }
     var makerApp by remember(dac.vid, dac.pid, dac.name) { mutableStateOf("") }
     val baseUrl = stringResource(R.string.report_url)
-    val shape = RoundedCornerShape(Radii.M)
     SheetFrame(onDone, doneHandle = true) {
-        Text(stringResource(R.string.report_title), style = Type.rowName, color = c.text)
+        SheetTitle(stringResource(R.string.report_title))
         val usbName = dac.name.orEmpty()
         // exact, spaces kept: a name with a space at either end or two in a row is shown in quotes so that it can be told
         val usbNameShown = when {
@@ -140,14 +138,11 @@ private fun PlainReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiTe
             else -> stringResource(R.string.report_chip_shape, chipPlan.family.label)
         }
         val phone = env.phone.replaceFirstChar { it.uppercase() } + " · Android " + env.android
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(shape)
-                .background(c.sunken, shape)
-                .sink(shape)
-                .padding(horizontal = 16.dp, vertical = 8.dp)
-                .testTag("report_box"),
+        ProtoCard(
+            modifier = Modifier.testTag("report_box"),
+            paddingHorizontal = 14.dp,
+            paddingVertical = 8.dp,
+            spacing = 0.dp,
         ) {
             ReportRow(stringResource(R.string.report_row_name), usbName.ifEmpty { DeviceReport.fallbackName(dac) }, "report_name")
             dac.maker?.let { ReportRow(stringResource(R.string.report_row_maker), it, "report_maker") }
@@ -173,8 +168,7 @@ private fun PlainReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiTe
         }
         // Optional two tester answers on every report screen, above SEND REPORT
         AnswerFields(model, makerApp, { model = it }, { makerApp = it })
-        // SEND REPORT: the light button of the sheet (the last action behind a swipe in the Library is the same: the text colour as the fill)
-        LightActionButton(
+        AppButton(
             text = stringResource(R.string.report_send),
             onClick = {
                 val url = DeviceReport.link(baseUrl, dac, env, chip, answers = TesterAnswers(model, makerApp))
@@ -184,6 +178,7 @@ private fun PlainReportSheet(dac: UnknownDac, onDone: () -> Unit, onToast: (UiTe
             },
             modifier = Modifier.fillMaxWidth().testTag("report_send"),
             enabled = !checking,
+            primary = true,
         )
         AppButton(
             stringResource(R.string.report_copy),

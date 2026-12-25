@@ -28,11 +28,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -124,6 +128,70 @@ fun ProtoCard(
         verticalArrangement = Arrangement.spacedBy(spacing),
         content = content,
     )
+}
+
+/**
+ * Clean-slate Material 3 dialog container shared across onboarding, save prompts, import confirmations,
+ * and slot rename dialogs — replaces stock `AlertDialog` so every overlay matches the prototype tokens.
+ */
+@Composable
+fun ProtoDialog(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    icon: ImageVector? = null,
+    iconTint: Color = pal.accent,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val c = pal
+    val shape = RoundedCornerShape(Radii.L)
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Column(
+            modifier = modifier
+                .padding(horizontal = Grid.SIDE)
+                .widthIn(max = 420.dp)
+                .fillMaxWidth()
+                .lift(shape, Lift.HERO)
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, c.grid, shape)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (title != null) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (icon != null) {
+                        val badgeShape = RoundedCornerShape(Radii.M)
+                        Box(
+                            Modifier
+                                .size(40.dp)
+                                .clip(badgeShape)
+                                .background(iconTint.copy(alpha = 0.14f))
+                                .border(1.dp, iconTint.copy(alpha = 0.45f), badgeShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+                        }
+                    }
+                    Text(
+                        text = title,
+                        style = Type.tabTitle,
+                        color = c.text,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+            content()
+        }
+    }
 }
 
 /**
@@ -406,7 +474,7 @@ fun HoldAppButton(
                 alpha = { 0.42f * p.shadowAlpha },
             )
             .clip(shape)
-            .background(if (primary) p.surface2 else p.surface)
+            .background(if (primary) p.accent.copy(alpha = 0.14f) else p.surface)
             .border(1.2.dp, if (primary) p.accent else p.grid, shape)
             .semantics {
                 role = Role.Button

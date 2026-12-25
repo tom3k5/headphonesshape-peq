@@ -860,6 +860,7 @@
     <string name="tune_your_headphones">TWOJE SŁUCHAWKI</string>
     <string name="tune_pick_headphones_short">Wybierz model</string>
     <string name="tune_simulate_target">SYMULUJ / CEL</string>
+    <string name="tune_target_none">Brak</string>
     <string name="tune_strength_label">Siła</string>
     <string name="tune_preamp_auto_chip">Auto %1$s dB</string>
     <string name="tune_preamp_manual_chip">Pre %1$s dB</string>

@@ -299,7 +299,7 @@ object Grid {
     val TEXT = 14.dp
     val GROUP = 12.dp
     val SEGMENT_H = 38.dp
-    val ACTION_H = 46.dp
+    val ACTION_H = 48.dp
     val BAR_H = 50.dp
     val BAR_EDGE = 8.dp
 }

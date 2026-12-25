@@ -155,24 +155,29 @@ fun TuneScreen(
     val previewing = simplified != null && holding
     val loadEpoch = model.profileLoadEpoch
     var experienceMode by remember { mutableStateOf(loadTuneExperienceMode(context)) }
-    var showTarget by remember(p.id, loadEpoch) { mutableStateOf(true) }
+    val hasActiveTarget = simulatedModel != null || (if (isDraft) model.draftFitted && p.targetId != null else p.targetId != null)
+    val activeTargetSpec = remember(p.targetId, selectedTargetId, simulatedModel, hasActiveTarget) {
+        if (simulatedModel == null && hasActiveTarget) AutoEqTargets.findById(p.targetId ?: selectedTargetId) else null
+    }
+    var showTarget by remember(p.id, loadEpoch, hasActiveTarget) { mutableStateOf(hasActiveTarget) }
     var showOriginal by remember(p.id, loadEpoch, connectedHeadphone) { mutableStateOf(connectedHeadphone != null) }
     var showCorrected by remember(p.id, loadEpoch) { mutableStateOf(true) }
-    var targetCurve by remember(connectedHeadphone, selectedTargetId, simulatedModel, showTarget) { mutableStateOf<DoubleArray?>(null) }
+    var targetCurve by remember(connectedHeadphone, activeTargetSpec, simulatedModel, showTarget) { mutableStateOf<DoubleArray?>(null) }
     var originalCurve by remember(connectedHeadphone, showOriginal) { mutableStateOf<DoubleArray?>(null) }
-    val selectedTargetSpec = remember(selectedTargetId) { AutoEqTargets.findById(selectedTargetId) }
 
     val simulatingHeadphone = simulatedModel != null
-    LaunchedEffect(connectedHeadphone, selectedTargetSpec, simulatedModel, showTarget) {
+    LaunchedEffect(connectedHeadphone, activeTargetSpec, simulatedModel, showTarget) {
         if (!showTarget) {
             targetCurve = null
             return@LaunchedEffect
         }
         val appCtx = context.applicationContext
-        targetCurve = if (simulatedModel != null) {
-            AutoEqRepository.loadOriginalDisplayCurve(appCtx, simulatedModel, centerMidrange = true).getOrNull()
-        } else {
-            AutoEqRepository.loadTargetDisplayCurve(appCtx, connectedHeadphone, selectedTargetSpec).getOrNull()
+        targetCurve = when {
+            simulatedModel != null ->
+                AutoEqRepository.loadOriginalDisplayCurve(appCtx, simulatedModel, centerMidrange = true).getOrNull()
+            activeTargetSpec != null ->
+                AutoEqRepository.loadTargetDisplayCurve(appCtx, connectedHeadphone, activeTargetSpec).getOrNull()
+            else -> null
         }
     }
     LaunchedEffect(connectedHeadphone, simulatingHeadphone, showOriginal) {
@@ -246,7 +251,8 @@ fun TuneScreen(
 
     val abBypassed = sender.bypassed || localBypass
     val bandsEnabled = !abBypassed && !sender.abBusy
-    val targetDisplayName = simulatedModel?.name ?: if (showTarget) selectedTargetSpec.shortLabel else null
+    val targetDisplayName = simulatedModel?.name ?: if (showTarget) activeTargetSpec?.shortLabel else null
+    val pairTargetDisplayName = simulatedModel?.name ?: activeTargetSpec?.shortLabel ?: stringResource(R.string.tune_target_none)
     val slots = device.slotPicker && device.link == Link.CONNECTED
     val graphMin = if (experienceMode == TuneExperienceMode.EXPERT) GRAPH_MIN_EXPERT else GRAPH_MIN_SIMPLE
     val issues = if (device.link == Link.CONNECTED && (!slots || device.destinationSlot() != null || device.protocol.eqReadOnly)) {
@@ -302,7 +308,7 @@ fun TuneScreen(
             inspectReading = inspectReading,
             onInspect = { inspectReading = it },
             onTargetClick = {
-                if (connectedHeadphone == null && simulatedModel == null) onPickTarget()
+                if (!hasActiveTarget) onPickTarget()
                 else showTarget = !showTarget
             },
             onTargetLongClick = onPickTarget,
@@ -382,7 +388,7 @@ fun TuneScreen(
             bandsEnabled = bandsEnabled,
             issues = issues,
             connectedHeadphone = connectedHeadphone,
-            targetDisplayName = simulatedModel?.name ?: selectedTargetSpec.shortLabel,
+            targetDisplayName = pairTargetDisplayName,
             morphPct = morphPct,
             bassTiltDb = bassTiltDb,
             vocalsTiltDb = vocalsTiltDb,

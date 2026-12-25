@@ -33,10 +33,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.TextAutoSize
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,11 +89,13 @@ import io.github.tom3k5.headphonesshapepeq.ui.AppButton
 import io.github.tom3k5.headphonesshapepeq.ui.CoreText
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
+import io.github.tom3k5.headphonesshapepeq.ui.ProtoDialog
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.Type
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.asString
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
+import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
 import io.github.tom3k5.headphonesshapepeq.ui.kit.SegmentTravel
 import io.github.tom3k5.headphonesshapepeq.ui.kit.pressStart
 import io.github.tom3k5.headphonesshapepeq.ui.lift
@@ -729,42 +729,38 @@ private fun RenameSlotDialog(
 ) {
     var name by remember { mutableStateOf(current) }
     val valid = name != current && name.isNotEmpty()
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(Radii.L),
-        containerColor = pal.surface2,
-        titleContentColor = pal.text,
-        textContentColor = pal.textDim,
-        title = { Text(stringResource(R.string.tune_rename_title, label), style = Type.rowName) },
-        text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { name = FiioCodec.slotName(it, length) },
-                label = { Text(stringResource(R.string.tune_rename_field_label, length)) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.Characters,
-                    imeAction = ImeAction.Done,
-                ),
-                shape = RoundedCornerShape(Radii.M),
-                modifier = Modifier.fillMaxWidth().testTag("slot_name"),
+    ProtoDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.tune_rename_title, label),
+        icon = MaterialIcons.Outlined.Edit,
+    ) {
+        OutlinedTextField(
+            value = name,
+            onValueChange = { name = FiioCodec.slotName(it, length) },
+            label = { Text(stringResource(R.string.tune_rename_field_label, length)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Characters,
+                imeAction = ImeAction.Done,
+            ),
+            shape = RoundedCornerShape(Radii.M),
+            modifier = Modifier.fillMaxWidth().testTag("slot_name"),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f),
             )
-        },
-        confirmButton = {
-            TextButton(
+            AppButton(
+                text = stringResource(R.string.action_rename),
                 enabled = valid,
+                primary = true,
                 onClick = { onDismiss(); onRename(name) },
-                modifier = Modifier.testTag("slot_rename_confirm"),
-            ) {
-                Text(stringResource(R.string.action_rename), style = Type.segment, color = if (valid) pal.accent else pal.textMute)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.action_cancel), style = Type.segment, color = pal.textDim)
-            }
-        },
-    )
+                modifier = Modifier.weight(1f).testTag("slot_rename_confirm"),
+            )
+        }
+    }
 }
 
 @Composable

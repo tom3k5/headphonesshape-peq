@@ -7,6 +7,7 @@ import android.net.Uri
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,17 +22,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -45,9 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -94,11 +101,14 @@ import io.github.tom3k5.headphonesshapepeq.ui.CoreText
 import io.github.tom3k5.headphonesshapepeq.ui.Grid
 import io.github.tom3k5.headphonesshapepeq.ui.HoldAppButton
 import io.github.tom3k5.headphonesshapepeq.ui.Lift
+import io.github.tom3k5.headphonesshapepeq.ui.ProtoCard
+import io.github.tom3k5.headphonesshapepeq.ui.ProtoDialog
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.Type
 import io.github.tom3k5.headphonesshapepeq.ui.UiText
 import io.github.tom3k5.headphonesshapepeq.ui.asString
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
+import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
 import io.github.tom3k5.headphonesshapepeq.ui.kit.ProfileIcons
 import io.github.tom3k5.headphonesshapepeq.ui.layout.AdaptiveSheetHost
 import io.github.tom3k5.headphonesshapepeq.ui.layout.LocalAdaptiveMetrics
@@ -767,9 +777,17 @@ fun ChoiceSheet(title: String, options: List<String>, current: Int?, onPick: (In
 
 @Composable
 fun SendFailureSheet(reason: UiText?, onDone: () -> Unit) {
+    val c = pal
     SheetFrame(onDone, doneHandle = true) {
-        SheetTitle(stringResource(R.string.send_failed_title))
-        Text(reason?.asString() ?: stringResource(R.string.send_reason_unknown), style = Type.notice, color = pal.text)
+        ResetSheetHeader(
+            title = stringResource(R.string.send_failed_title),
+            subtitle = stringResource(R.string.page_dac),
+            icon = MaterialIcons.Rounded.Close,
+            tint = c.accent,
+        )
+        ResetAccentCard(accentColor = c.accent) {
+            Text(reason?.asString() ?: stringResource(R.string.send_reason_unknown), style = Type.notice, color = c.text)
+        }
         AppButton(stringResource(R.string.action_close), onDone, Modifier.fillMaxWidth(), primary = true)
     }
 }
@@ -814,8 +832,10 @@ fun ReplugSheet(guide: TestWatch.Guide, onToast: (UiText) -> Unit) {
 
 @Composable
 fun FactoryResetSheet(device: DeviceController) {
+    val c = pal
     val state = device.resetUi
     val context = LocalContext.current
+    val dacName = device.protocol.caps.name
     val busy = state is ResetUi.Running || state == ResetUi.Restoring
     val close = { if (state == ResetUi.Confirm) device.cancelFactoryReset() else device.dismissFactoryReset() }
 
@@ -823,85 +843,347 @@ fun FactoryResetSheet(device: DeviceController) {
         when (state) {
             ResetUi.Idle -> Unit
             ResetUi.Confirm -> {
-                SheetTitle(stringResource(R.string.dac_factory_reset))
+                ResetSheetHeader(
+                    title = stringResource(R.string.dac_factory_reset),
+                    subtitle = dacName,
+                    icon = MaterialIcons.Outlined.Restore,
+                    tint = c.accent,
+                )
                 val walkplay = device.resetIsWalkPlay
                 val review = Proven.channel == BuildChannel.PERF
-                Text(
-                    if (review) (if (walkplay) WalkPlayReset.ERASE_NOTE else FiioReset.ERASE_NOTE)
-                    else stringResource(if (walkplay) R.string.reset_erase_note_walkplay else R.string.reset_erase_note_fiio),
-                    style = Type.notice,
-                    color = pal.text,
+                ResetAccentCard(accentColor = c.accent) {
+                    Text(
+                        if (review) (if (walkplay) WalkPlayReset.ERASE_NOTE else FiioReset.ERASE_NOTE)
+                        else stringResource(if (walkplay) R.string.reset_erase_note_walkplay else R.string.reset_erase_note_fiio),
+                        style = Type.notice,
+                        color = c.text,
+                    )
+                    ResetNoteRow(
+                        icon = MaterialIcons.Outlined.Save,
+                        iconTint = c.accent,
+                        text = if (walkplay) stringResource(R.string.reset_keep_plugged_walkplay) else stringResource(R.string.reset_keep_plugged_fiio),
+                    )
+                }
+                AppButton(
+                    text = stringResource(R.string.reset_confirm),
+                    onClick = { device.confirmFactoryReset() },
+                    modifier = Modifier.fillMaxWidth().testTag("reset_confirm"),
+                    primary = true,
                 )
-                Text(
-                    if (walkplay) stringResource(R.string.reset_keep_plugged_walkplay) else stringResource(R.string.reset_keep_plugged_fiio),
-                    style = Type.small,
-                    color = pal.textDim,
+                AppButton(
+                    text = stringResource(R.string.action_cancel),
+                    onClick = { device.cancelFactoryReset() },
+                    modifier = Modifier.fillMaxWidth().testTag("reset_cancel"),
                 )
-                AppButton(stringResource(R.string.reset_confirm), { device.confirmFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_confirm"), primary = true)
-                AppButton(stringResource(R.string.action_cancel), { device.cancelFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_cancel"))
             }
             is ResetUi.Running -> {
-                SheetTitle(stringResource(R.string.dac_factory_reset))
-                Text(
-                    stringResource(
-                        when (state.step) {
-                            ResetUi.Step.COPY -> R.string.reset_step_copy
-                            ResetUi.Step.SEND -> R.string.reset_step_send
-                            ResetUi.Step.REPLUG -> R.string.reset_step_replug
-                            ResetUi.Step.WAIT -> R.string.reset_step_wait
-                            ResetUi.Step.READ -> R.string.reset_step_read
-                        },
-                    ),
-                    style = Type.segment,
-                    color = pal.text,
-                    modifier = Modifier.testTag("reset_step"),
+                ResetSheetHeader(
+                    title = stringResource(R.string.dac_factory_reset),
+                    subtitle = dacName,
+                    icon = MaterialIcons.Rounded.Sync,
+                    tint = c.accent,
                 )
-                Text(stringResource(if (state.step == ResetUi.Step.REPLUG) R.string.reset_replug_note else R.string.reset_do_not_unplug), style = Type.small, color = pal.textDim)
+                val stepLabelRes: (ResetUi.Step) -> Int = { s ->
+                    when (s) {
+                        ResetUi.Step.COPY -> R.string.reset_step_copy
+                        ResetUi.Step.SEND -> R.string.reset_step_send
+                        ResetUi.Step.REPLUG -> R.string.reset_step_replug
+                        ResetUi.Step.WAIT -> R.string.reset_step_wait
+                        ResetUi.Step.READ -> R.string.reset_step_read
+                    }
+                }
+                val steps = if (device.resetIsWalkPlay && state.step != ResetUi.Step.REPLUG && state.step != ResetUi.Step.WAIT) {
+                    listOf(ResetUi.Step.COPY, ResetUi.Step.SEND, ResetUi.Step.READ)
+                } else {
+                    listOf(ResetUi.Step.COPY, ResetUi.Step.SEND, ResetUi.Step.REPLUG, ResetUi.Step.WAIT, ResetUi.Step.READ)
+                }
+                val activeIdx = steps.indexOf(state.step).coerceAtLeast(0)
+                ProtoCard(spacing = 8.dp) {
+                    Text(
+                        stringResource(stepLabelRes(state.step)),
+                        style = Type.rowName,
+                        color = c.text,
+                        modifier = Modifier.testTag("reset_step"),
+                    )
+                    Text(
+                        stringResource(if (state.step == ResetUi.Step.REPLUG) R.string.reset_replug_note else R.string.reset_do_not_unplug),
+                        style = Type.small,
+                        color = c.textDim,
+                    )
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
+                        color = c.accent,
+                        trackColor = c.track,
+                    )
+                }
+                ProtoCard(spacing = 6.dp) {
+                    steps.forEachIndexed { idx, step ->
+                        val done = idx < activeIdx
+                        val current = idx == activeIdx
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Canvas(Modifier.size(8.dp)) {
+                                val r = size.minDimension / 2f
+                                when {
+                                    done -> drawCircle(c.ok, r)
+                                    current -> drawCircle(c.accent, r)
+                                    else -> drawCircle(c.textMute, r - 0.8.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                                }
+                            }
+                            Text(
+                                text = stringResource(stepLabelRes(step)),
+                                style = if (current) Type.segment else Type.small,
+                                color = when {
+                                    current -> c.text
+                                    done -> c.textDim
+                                    else -> c.textMute
+                                },
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
                 if (state.step == ResetUi.Step.REPLUG) {
-                    AppButton(stringResource(R.string.reset_stop_waiting), { device.stopWaitingForReplug() }, Modifier.fillMaxWidth().testTag("reset_stop_waiting"))
+                    AppButton(
+                        text = stringResource(R.string.reset_stop_waiting),
+                        onClick = { device.stopWaitingForReplug() },
+                        modifier = Modifier.fillMaxWidth().testTag("reset_stop_waiting"),
+                    )
                 }
             }
             is ResetUi.Result -> {
-                SheetTitle(stringResource(R.string.reset_sent_title))
-                if (state.changes.isEmpty()) {
-                    Text(stringResource(R.string.reset_unchanged), style = Type.notice, color = pal.text, modifier = Modifier.testTag("reset_unchanged"))
-                } else {
-                    Text(stringResource(R.string.reset_changed), style = Type.label, color = pal.textDim)
-                    Text(state.changes.joinToString("\n") { CoreText.translateResetLine(context, it) }, style = Type.small, color = pal.text, modifier = Modifier.testTag("reset_changes"))
+                ResetSheetHeader(
+                    title = stringResource(R.string.reset_sent_title),
+                    subtitle = dacName,
+                    icon = MaterialIcons.Outlined.Restore,
+                    tint = c.ok,
+                )
+                ResetAccentCard(accentColor = c.ok) {
+                    if (state.changes.isEmpty()) {
+                        Text(
+                            stringResource(R.string.reset_unchanged),
+                            style = Type.notice,
+                            color = c.text,
+                            modifier = Modifier.testTag("reset_unchanged"),
+                        )
+                    } else {
+                        Text(stringResource(R.string.reset_changed), style = Type.paramLabel, color = c.textDim)
+                        Text(
+                            state.changes.joinToString("\n") { CoreText.translateResetLine(context, it) },
+                            style = Type.small,
+                            color = c.text,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(Radii.M))
+                                .background(c.surface2)
+                                .border(1.dp, c.grid, RoundedCornerShape(Radii.M))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
+                                .testTag("reset_changes"),
+                        )
+                    }
+                    state.sentNote?.let { Text(it, style = Type.small, color = c.textDim) }
+                    ResetNoteRow(
+                        icon = MaterialIcons.Outlined.Save,
+                        iconTint = c.ok,
+                        text = stringResource(R.string.reset_copy_saved_before, state.backupFile),
+                    )
                 }
-                state.sentNote?.let { Text(it, style = Type.small, color = pal.textDim) }
-                Text(stringResource(R.string.reset_copy_saved_before, state.backupFile), style = Type.small, color = pal.textDim)
                 if (state.changes.isNotEmpty()) {
-                    AppButton(stringResource(R.string.reset_write_back), { device.restoreAfterFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_restore"), primary = true)
+                    AppButton(
+                        text = stringResource(R.string.reset_write_back),
+                        onClick = { device.restoreAfterFactoryReset() },
+                        modifier = Modifier.fillMaxWidth().testTag("reset_restore"),
+                        primary = true,
+                    )
                 }
-                AppButton(stringResource(R.string.action_done), { device.dismissFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_done"))
+                AppButton(
+                    text = stringResource(R.string.action_done),
+                    onClick = { device.dismissFactoryReset() },
+                    modifier = Modifier.fillMaxWidth().testTag("reset_done"),
+                    primary = state.changes.isEmpty(),
+                )
             }
             ResetUi.Restoring -> {
-                SheetTitle(stringResource(R.string.reset_restoring_title))
-                Text(stringResource(if (device.resetIsWalkPlay) R.string.reset_restoring_walkplay else R.string.reset_restoring_fiio), style = Type.notice, color = pal.text)
+                ResetSheetHeader(
+                    title = stringResource(R.string.reset_restoring_title),
+                    subtitle = dacName,
+                    icon = MaterialIcons.Rounded.Sync,
+                    tint = c.accent,
+                )
+                ProtoCard(spacing = 8.dp) {
+                    Text(
+                        stringResource(if (device.resetIsWalkPlay) R.string.reset_restoring_walkplay else R.string.reset_restoring_fiio),
+                        style = Type.notice,
+                        color = c.text,
+                    )
+                    LinearProgressIndicator(
+                        modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
+                        color = c.accent,
+                        trackColor = c.track,
+                    )
+                }
             }
             is ResetUi.Restored -> {
-                SheetTitle(stringResource(if (state.ok) R.string.reset_restored_title else R.string.reset_restored_partial_title))
-                Text(stringResource(if (state.ok) R.string.reset_restored_ok else R.string.reset_restored_partial), style = Type.notice, color = pal.text)
-                Text(
-                    state.lines.joinToString("\n") { CoreText.translateResetLine(context, it) },
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    color = pal.textDim,
-                    modifier = Modifier.testTag("reset_restore_lines"),
+                val statusColor = if (state.ok) c.ok else c.accent
+                ResetSheetHeader(
+                    title = stringResource(if (state.ok) R.string.reset_restored_title else R.string.reset_restored_partial_title),
+                    subtitle = dacName,
+                    icon = MaterialIcons.Outlined.Restore,
+                    tint = statusColor,
                 )
-                AppButton(stringResource(R.string.action_done), { device.dismissFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_done"), primary = true)
+                ResetAccentCard(accentColor = statusColor) {
+                    Text(
+                        stringResource(if (state.ok) R.string.reset_restored_ok else R.string.reset_restored_partial),
+                        style = Type.notice,
+                        color = c.text,
+                    )
+                    Text(
+                        state.lines.joinToString("\n") { CoreText.translateResetLine(context, it) },
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        color = c.textDim,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(Radii.M))
+                            .background(c.surface2)
+                            .border(1.dp, c.grid, RoundedCornerShape(Radii.M))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                            .testTag("reset_restore_lines"),
+                    )
+                }
+                AppButton(
+                    text = stringResource(R.string.action_done),
+                    onClick = { device.dismissFactoryReset() },
+                    modifier = Modifier.fillMaxWidth().testTag("reset_done"),
+                    primary = true,
+                )
             }
             is ResetUi.Failed -> {
-                SheetTitle(stringResource(R.string.reset_stopped_title))
-                Text(state.reason.asString(), style = Type.notice, color = pal.text, modifier = Modifier.testTag("reset_failed"))
-                Text(stringResource(if (state.sent) R.string.reset_stopped_sent else R.string.reset_stopped_nothing_sent), style = Type.small, color = pal.textDim)
-                state.backupFile?.let { Text(stringResource(R.string.reset_copy_saved, it), style = Type.small, color = pal.textDim) }
-                if (state.canRestore) AppButton(stringResource(R.string.reset_write_back), { device.restoreAfterFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_restore"), primary = true)
-                AppButton(stringResource(R.string.action_done), { device.dismissFactoryReset() }, Modifier.fillMaxWidth().testTag("reset_done"))
+                ResetSheetHeader(
+                    title = stringResource(R.string.reset_stopped_title),
+                    subtitle = dacName,
+                    icon = MaterialIcons.Rounded.Close,
+                    tint = c.accent,
+                )
+                ResetAccentCard(accentColor = c.accent) {
+                    Text(
+                        state.reason.asString(),
+                        style = Type.notice,
+                        color = c.text,
+                        modifier = Modifier.testTag("reset_failed"),
+                    )
+                    Text(
+                        stringResource(if (state.sent) R.string.reset_stopped_sent else R.string.reset_stopped_nothing_sent),
+                        style = Type.small,
+                        color = c.textDim,
+                    )
+                    state.backupFile?.let {
+                        ResetNoteRow(
+                            icon = MaterialIcons.Outlined.Save,
+                            iconTint = c.ok,
+                            text = stringResource(R.string.reset_copy_saved, it),
+                        )
+                    }
+                }
+                if (state.canRestore) {
+                    AppButton(
+                        text = stringResource(R.string.reset_write_back),
+                        onClick = { device.restoreAfterFactoryReset() },
+                        modifier = Modifier.fillMaxWidth().testTag("reset_restore"),
+                        primary = true,
+                    )
+                }
+                AppButton(
+                    text = stringResource(R.string.action_done),
+                    onClick = { device.dismissFactoryReset() },
+                    modifier = Modifier.fillMaxWidth().testTag("reset_done"),
+                    primary = !state.canRestore,
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun ResetSheetHeader(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+) {
+    val c = pal
+    val badgeShape = RoundedCornerShape(Radii.M)
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Box(
+            Modifier
+                .size(38.dp)
+                .clip(badgeShape)
+                .background(tint.copy(alpha = 0.14f))
+                .border(1.dp, tint.copy(alpha = 0.42f), badgeShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            SheetTitle(title)
+            Text(subtitle, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun ResetAccentCard(
+    accentColor: Color,
+    content: @Composable () -> Unit,
+) {
+    val c = pal
+    val shape = RoundedCornerShape(Radii.L)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .lift(shape, Lift.CARD)
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.grid, shape)
+            .drawBehind {
+                drawRect(accentColor, topLeft = Offset.Zero, size = Size(3.dp.toPx(), size.height))
+            }
+            .padding(start = 14.dp, end = 12.dp, top = 10.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun ResetNoteRow(
+    icon: ImageVector,
+    iconTint: Color,
+    text: String,
+) {
+    val c = pal
+    val shape = RoundedCornerShape(Radii.M)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface2)
+            .border(1.dp, c.grid, shape)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(16.dp))
+        Text(text, style = Type.small, color = c.textDim, modifier = Modifier.weight(1f))
     }
 }
 
@@ -912,6 +1194,7 @@ fun WelcomeOnboardingDialog(
     onDoneToHeadphones: () -> Unit,
 ) {
     val c = pal
+    val subShape = RoundedCornerShape(Radii.M)
     val statusText = when (device.link) {
         Link.CONNECTED -> stringResource(R.string.onboarding_dac_connected, device.protocol.caps.name)
         Link.NEEDS_PERMISSION -> stringResource(R.string.onboarding_dac_permission)
@@ -920,41 +1203,99 @@ fun WelcomeOnboardingDialog(
     val statusColor = when (device.link) {
         Link.CONNECTED -> c.ok
         Link.NEEDS_PERMISSION -> c.accent
-        Link.NO_DAC -> c.textDim
+        Link.NO_DAC -> c.textMute
     }
-    AlertDialog(
-        onDismissRequest = onDoneToHeadphones,
-        shape = RoundedCornerShape(Radii.L),
-        containerColor = c.surface,
-        titleContentColor = c.text,
-        textContentColor = c.textDim,
-        title = { Text(stringResource(R.string.onboarding_title), style = Type.profileTitle, color = c.text) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    val stepLines = stringResource(R.string.onboarding_body)
+        .lines()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .map { it.replaceFirst(Regex("^\\d+\\.\\s*"), "") }
+
+    ProtoDialog(
+        onDismiss = onDoneToHeadphones,
+        title = stringResource(R.string.onboarding_title),
+        icon = MaterialIcons.Outlined.GraphicEq,
+        modifier = Modifier.testTag("onboarding_dialog"),
+    ) {
+        // Live DAC connection status card with StatusLed dot
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(subShape)
+                .background(c.surface2)
+                .border(1.dp, c.grid, subShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Canvas(Modifier.size(8.dp)) {
+                    val r = size.minDimension / 2f
+                    if (device.link == Link.NO_DAC) {
+                        drawCircle(statusColor, r - 0.8.dp.toPx(), style = Stroke(1.5.dp.toPx()))
+                    } else {
+                        drawCircle(statusColor, r)
+                    }
+                }
                 Text(
                     statusText,
                     style = Type.segment,
-                    color = statusColor,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radii.M))
-                        .background(c.surface2)
-                        .border(1.dp, c.grid, RoundedCornerShape(Radii.M))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    color = if (device.link == Link.NO_DAC) c.textDim else statusColor,
+                    modifier = Modifier.weight(1f),
                 )
-                Text(stringResource(R.string.onboarding_body), style = Type.notice, color = c.textDim)
-                if (device.link == Link.NEEDS_PERMISSION) {
-                    AppButton(stringResource(R.string.onboarding_grant_usb), onGrantUsb, Modifier.fillMaxWidth().testTag("onboarding_grant_usb"), primary = true)
+            }
+            if (device.link == Link.NEEDS_PERMISSION) {
+                AppButton(
+                    text = stringResource(R.string.onboarding_grant_usb),
+                    onClick = onGrantUsb,
+                    modifier = Modifier.fillMaxWidth().testTag("onboarding_grant_usb"),
+                    primary = true,
+                )
+            }
+        }
+
+        // Structured 3-step quick-start guide
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clip(subShape)
+                .background(c.surface2)
+                .border(1.dp, c.grid, subShape)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            stepLines.forEachIndexed { idx, line ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .padding(top = 1.dp)
+                            .size(20.dp)
+                            .clip(CircleShape)
+                            .background(c.accent.copy(alpha = 0.16f))
+                            .border(1.dp, c.accent.copy(alpha = 0.4f), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text("${idx + 1}", style = Type.small, color = c.accent)
+                    }
+                    Text(line, style = Type.notice, color = c.textDim, modifier = Modifier.weight(1f))
                 }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDoneToHeadphones, modifier = Modifier.testTag("onboarding_pick_headphones")) {
-                Text(stringResource(R.string.onboarding_pick_headphones), style = Type.segment, color = c.accent)
-            }
-        },
-        modifier = Modifier.testTag("onboarding_dialog"),
-    )
+        }
+
+        AppButton(
+            text = stringResource(R.string.onboarding_pick_headphones),
+            onClick = onDoneToHeadphones,
+            modifier = Modifier.fillMaxWidth().testTag("onboarding_pick_headphones"),
+            primary = device.link != Link.NEEDS_PERMISSION,
+        )
+    }
 }
 
 @Composable
@@ -969,41 +1310,38 @@ fun SaveProfileDialog(
     var text by remember(suggestedName) { mutableStateOf(TextFieldValue(suggestedName, TextRange(0, suggestedName.length))) }
     val commit = { onSave(text.text.trim().take(AppModel.NAME_MAX).ifEmpty { suggestedName }) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(Radii.L),
-        containerColor = c.surface,
-        titleContentColor = c.text,
-        textContentColor = c.textDim,
-        title = { Text(stringResource(R.string.tune_save_dialog_title), style = Type.rowName, color = c.text) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.tune_save_dialog_hint), style = Type.small, color = c.textDim)
-                if (headphoneSubtitle.isNotBlank()) Text(headphoneSubtitle, style = Type.small, color = c.accent)
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { next -> text = if (next.text.length <= AppModel.NAME_MAX) next else next.copy(text = next.text.take(AppModel.NAME_MAX)) },
-                    label = { Text(stringResource(R.string.tune_save_name_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { commit() }),
-                    shape = FIELD,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("save_profile_name_input"),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = commit, modifier = Modifier.testTag("save_profile_confirm")) {
-                Text(stringResource(R.string.action_save), style = Type.segment, color = c.accent)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("save_profile_cancel")) {
-                Text(stringResource(R.string.action_cancel), style = Type.segment, color = c.textDim)
-            }
-        },
+    ProtoDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.tune_save_dialog_title),
+        icon = MaterialIcons.Outlined.Save,
         modifier = Modifier.testTag("save_profile_dialog"),
-    )
+    ) {
+        Text(stringResource(R.string.tune_save_dialog_hint), style = Type.small, color = c.textDim)
+        if (headphoneSubtitle.isNotBlank()) Text(headphoneSubtitle, style = Type.small, color = c.accent)
+        OutlinedTextField(
+            value = text,
+            onValueChange = { next -> text = if (next.text.length <= AppModel.NAME_MAX) next else next.copy(text = next.text.take(AppModel.NAME_MAX)) },
+            label = { Text(stringResource(R.string.tune_save_name_label)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commit() }),
+            shape = FIELD,
+            modifier = Modifier.fillMaxWidth().focusRequester(focus).testTag("save_profile_name_input"),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f).testTag("save_profile_cancel"),
+            )
+            AppButton(
+                text = stringResource(R.string.action_save),
+                onClick = commit,
+                primary = true,
+                modifier = Modifier.weight(1f).testTag("save_profile_confirm"),
+            )
+        }
+    }
     LaunchedEffect(Unit) { val _ = runCatching { focus.requestFocus() } }
 }
 
@@ -1031,48 +1369,45 @@ fun SaveChangesDialog(
     )
     val commitAsNew = { onSaveAsNew(text.text.trim().take(AppModel.NAME_MAX).ifEmpty { suggestedNewName }) }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(Radii.L),
-        containerColor = c.surface,
-        titleContentColor = c.text,
-        textContentColor = c.textDim,
-        title = { Text(stringResource(R.string.save_changes_title), style = Type.rowName, color = c.text) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (parts.isNotEmpty()) {
-                    Text(stringResource(R.string.save_changes_summary, parts.joinToString(" · ")), style = Type.small, color = c.accent)
-                }
-                HoldAppButton(
-                    text = if (quickTapHint) stringResource(R.string.save_changes_hold_hint) else stringResource(R.string.save_changes_overwrite, profileName),
-                    onConfirm = onOverwrite,
-                    onQuickTap = { quickTapHint = true },
-                    modifier = Modifier.fillMaxWidth().testTag("save_changes_overwrite"),
-                    primary = true,
-                )
-                Text(stringResource(R.string.save_changes_new_hint), style = Type.small, color = c.textDim)
-                OutlinedTextField(
-                    value = text,
-                    onValueChange = { next -> text = if (next.text.length <= AppModel.NAME_MAX) next else next.copy(text = next.text.take(AppModel.NAME_MAX)) },
-                    label = { Text(stringResource(R.string.tune_save_name_label)) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { commitAsNew() }),
-                    shape = FIELD,
-                    modifier = Modifier.fillMaxWidth().testTag("save_changes_name_input"),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = commitAsNew, modifier = Modifier.testTag("save_changes_as_new")) {
-                Text(stringResource(R.string.save_changes_save_as_new), style = Type.segment, color = c.accent)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss, modifier = Modifier.testTag("save_changes_cancel")) {
-                Text(stringResource(R.string.action_cancel), style = Type.segment, color = c.textDim)
-            }
-        },
+    ProtoDialog(
+        onDismiss = onDismiss,
+        title = stringResource(R.string.save_changes_title),
+        icon = MaterialIcons.Outlined.Save,
         modifier = Modifier.testTag("save_changes_dialog"),
-    )
+    ) {
+        if (parts.isNotEmpty()) {
+            Text(stringResource(R.string.save_changes_summary, parts.joinToString(" · ")), style = Type.small, color = c.accent)
+        }
+        HoldAppButton(
+            text = if (quickTapHint) stringResource(R.string.save_changes_hold_hint) else stringResource(R.string.save_changes_overwrite, profileName),
+            onConfirm = onOverwrite,
+            onQuickTap = { quickTapHint = true },
+            modifier = Modifier.fillMaxWidth().testTag("save_changes_overwrite"),
+            primary = true,
+        )
+        Text(stringResource(R.string.save_changes_new_hint), style = Type.small, color = c.textDim)
+        OutlinedTextField(
+            value = text,
+            onValueChange = { next -> text = if (next.text.length <= AppModel.NAME_MAX) next else next.copy(text = next.text.take(AppModel.NAME_MAX)) },
+            label = { Text(stringResource(R.string.tune_save_name_label)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { commitAsNew() }),
+            shape = FIELD,
+            modifier = Modifier.fillMaxWidth().testTag("save_changes_name_input"),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AppButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = onDismiss,
+                modifier = Modifier.weight(1f).testTag("save_changes_cancel"),
+            )
+            AppButton(
+                text = stringResource(R.string.save_changes_save_as_new),
+                onClick = commitAsNew,
+                primary = true,
+                modifier = Modifier.weight(1f).testTag("save_changes_as_new"),
+            )
+        }
+    }
 }

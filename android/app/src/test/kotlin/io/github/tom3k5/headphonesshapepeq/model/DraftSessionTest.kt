@@ -121,4 +121,40 @@ class DraftSessionTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `resetToFlatSession exits loaded profile and clears fitted target so EQ syncs to reset DAC`() {
+        val (model, scope) = testModel(DeviceTarget.MAX)
+        try {
+            val loaded = model.create(
+                bands = listOf(Band("p1", FilterType.PEAK, 1000.0, 5.0, 1.0)),
+                preampDb = -5.0,
+                name = "Saved Harman",
+                open = false,
+                targetId = "harman_ie_2019",
+            )
+            assertEquals(loaded.id, model.currentId)
+            val epochBefore = model.profileLoadEpoch
+
+            // Simulate DAC reset (factory reset or flat EQ reset) while a library profile was loaded.
+            model.resetToFlatSession()
+            assertNull(model.currentId)
+            assertFalse(model.draftEdited)
+            assertFalse(model.draftFitted)
+            assertFalse(model.draftFromDac)
+            assertTrue(model.profileLoadEpoch > epochBefore)
+
+            // Subsequent DAC sync populates flat bands matching reset DAC with no active target.
+            model.syncDacDraft(bands = null, preampDb = null, hasCustom = false, caps = DeviceTarget.MAX.caps)
+            val resetDraft = model.effectiveProfile!!
+            assertEquals(AppModel.DRAFT_ID, resetDraft.id)
+            assertEquals(DeviceTarget.MAX.caps.bands, resetDraft.bands.size)
+            assertTrue(resetDraft.bands.all { it.gainDb == 0.0 && it.enabled })
+            assertNull(resetDraft.preampDb)
+            assertNull(resetDraft.targetId)
+            assertNull(resetDraft.simulatedModel)
+        } finally {
+            scope.cancel()
+        }
+    }
 }

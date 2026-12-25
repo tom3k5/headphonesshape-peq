@@ -881,7 +881,19 @@ private fun SafetySection(
         modifier = Modifier.fillMaxWidth().testTag("dac_safety_card"),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(stringResource(R.string.dac_safety_title), style = Type.paramLabel, color = c.textDim)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                MaterialIcons.Outlined.Restore,
+                contentDescription = null,
+                tint = c.textDim,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(stringResource(R.string.dac_safety_title), style = Type.paramLabel, color = c.textDim)
+        }
         if (offersFlatEq) {
             HoldAppButton(
                 text = if (flatSending) stringResource(R.string.dac_flat_eq_clearing) else stringResource(R.string.dac_flat_eq_off_action),
