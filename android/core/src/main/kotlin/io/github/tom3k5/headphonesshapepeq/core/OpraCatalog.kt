@@ -149,7 +149,9 @@ object OpraCatalog {
             a.equals("oratory1990", ignoreCase = true) && "harman" in d -> TargetFamily.HARMAN
             a.equals("oratory1990", ignoreCase = true) && "usound" in d -> TargetFamily.USOUND
             a.equals("oratory1990", ignoreCase = true) && "oratory1990" in d -> TargetFamily.ORATORY
-            a.startsWith("Rtings", ignoreCase = true) -> TargetFamily.RTINGS
+            a.startsWith("Rtings", ignoreCase = true) && "harman" in d -> TargetFamily.HARMAN
+            a.startsWith("Rtings", ignoreCase = true) && "rtings" in d -> TargetFamily.RTINGS
+            a.startsWith("Rtings", ignoreCase = true) -> TargetFamily.OTHER
             a.equals("AutoEQ", ignoreCase = true) -> TargetFamily.AUTOEQ_DEFAULT
             else -> TargetFamily.OTHER
         }
@@ -188,6 +190,9 @@ object OpraCatalog {
     fun measurementSource(preset: Preset): String? =
         Regex("""^measured by\s+(.+)$""", RegexOption.IGNORE_CASE)
             .find(preset.details.trim())?.groupValues?.get(1)?.trim()?.lowercase()
+            ?: Regex("""^based on\s+(.+?)\s+measurement\b""", RegexOption.IGNORE_CASE)
+                .find(preset.details.trim())?.groupValues?.get(1)?.trim()?.lowercase()
+            ?: "oratory1990".takeIf { preset.author.equals("oratory1990", ignoreCase = true) }
             ?: "rtings".takeIf { preset.author.equals("Rtings/AutoEQ", ignoreCase = true) }
 
     fun targetLabel(preset: Preset): String? {
@@ -289,16 +294,61 @@ object OpraCatalog {
         val issues: List<String>,
         val simplifiedFrom: Int? = null,
         val simplifiedTo: Int? = null,
+        val rmsErrorDb: Double? = null,
+        val rmsAbove10kDb: Double? = null,
+        val refitted: Boolean = false,
     ) {
         val refused: Boolean get() = issues.isNotEmpty()
     }
 
     /**
-     * Catalog apply: keep `gain_db`, drop preamp until headroom is non-negative in [target] shelf form,
-     * then [DeviceFit]. Simulation fits pass [catalogHeadroom] = false so preamp stays the fitted value.
+     * Converts OPRA shelves authored in [ShelfForm.Q] into [targetForm] using the exact RBJ Q <-> S identity.
+     * When [targetForm] is [ShelfForm.SLOPE] (e.g. MOONDROP Position, CrinEar Protocol Micro, Echo-A, DUSK-SP),
+     * Q = 0.7071 maps to S = 1.00 (preserving the exact biquad curve instead of playing a shallow S = 0.71 shelf).
+     * Rounds safely so the converted slope never crosses the negative-radicand ceiling.
+     */
+    fun convertShelvesFromQ(eq: ImportedEq, targetForm: ShelfForm): ImportedEq {
+        if (targetForm == ShelfForm.Q) return eq
+        val converted = eq.bands.map { b ->
+            if (!b.enabled || !b.type.isShelf) b
+            else {
+                val slope = Dsp.shelfQToSlope(b.q, b.gainDb)
+                if (slope != null) {
+                    var qOut = Math.round(slope * 100.0) / 100.0
+                    if (Dsp.shelfSlopeToQ(qOut, b.gainDb) == null) {
+                        qOut = kotlin.math.floor(slope * 100.0) / 100.0
+                    }
+                    if (qOut > 0.0 && Dsp.shelfSlopeToQ(qOut, b.gainDb) != null) b.copy(q = qOut) else b
+                } else b
+            }
+        }
+        return if (converted == eq.bands) eq else eq.copy(bands = converted)
+    }
+
+    /**
+     * Catalog apply:
+     * 1. Converts OPRA Q-form shelves into [target.shelfForm] (exact algebraic Q -> S for SLOPE DACs).
+     * 2. Drops no-op 0 dB placeholder bands when over the DAC band count or outside device Q/freq bounds.
+     * 3. Checks dual-rate (96 kHz + 48 kHz) headroom and runs [DeviceFit.forSend].
+     * 4. If [DeviceFit.forSend] refuses (e.g. gain > ±10/12 dB, Q < 0.2, Q30 overflow, unsupported LOW_PASS),
+     *    falls back to faithful curve refitting of the exact OPRA response within [target]'s hardware limits.
+     * Simulation fits pass [catalogHeadroom] = false so bands stay in [target.shelfForm] with their fitted preamp.
      */
     fun fitForDevice(eq: ImportedEq, target: DeviceTarget, catalogHeadroom: Boolean): DeviceApply {
-        val ready = if (catalogHeadroom) applyCatalogPreset(eq, target.shelfForm).eq else eq
+        val originalEnabledCount = eq.bands.count { it.enabled }
+        val referenceDesired = if (catalogHeadroom && originalEnabledCount > 0) {
+            runCatching { Dsp.responseDb(eq.bands, ShelfForm.Q, AutoEqTargets.EVALUATION_GRID) }.getOrNull()
+        } else null
+        val prepared = if (catalogHeadroom) {
+            val cleanedBands = cleanNoOpCatalogBands(eq.bands, target)
+            convertShelvesFromQ(eq.copy(bands = cleanedBands), target.shelfForm)
+        } else eq
+        val ready = if (catalogHeadroom) {
+            if (target.walkplay == DeviceProtocol.EPZ_TP65) prepared.copy(preampDb = 0.0)
+            else runCatching {
+                applyCatalogPreset(prepared, target.shelfForm, target.preampStep, include48kHeadroom = true).eq
+            }.getOrElse { prepared }
+        } else prepared
         val profile = Profile(
             id = "opra",
             name = "opra",
@@ -307,26 +357,85 @@ object OpraCatalog {
             createdAt = 0L,
             updatedAt = 0L,
         )
+        fun evalErrors(bands: List<Band>): Pair<Double?, Double?> {
+            val ref = referenceDesired ?: return null to null
+            val (_, rmsLo, rmsHi) = runCatching {
+                AutoEqTargets.curveBandErrors(ref, bands, target.shelfForm, AutoEqTargets.EVALUATION_GRID)
+            }.getOrNull() ?: return null to null
+            return rmsLo to rmsHi
+        }
         return when (val out = DeviceFit.forSend(target, profile)) {
-            is DeviceFit.Out.AsIs, is DeviceFit.Out.EnabledOnly ->
-                DeviceApply(ImportedEq(out.profile.bands, out.profile.preampDb ?: ready.preampDb), emptyList())
+            is DeviceFit.Out.AsIs, is DeviceFit.Out.EnabledOnly -> {
+                val outEq = ImportedEq(out.profile.bands, out.profile.preampDb ?: ready.preampDb)
+                DeviceApply(outEq, emptyList())
+            }
             is DeviceFit.Out.Simplified -> {
                 val simplified = ImportedEq(out.profile.bands, out.profile.preampDb ?: ready.preampDb)
-                val safe = if (catalogHeadroom) applyCatalogPreset(simplified, target.shelfForm, target.preampStep).eq else simplified
+                val safe = if (catalogHeadroom) {
+                    if (target.walkplay == DeviceProtocol.EPZ_TP65) simplified.copy(preampDb = 0.0)
+                    else applyCatalogPreset(simplified, target.shelfForm, target.preampStep, include48kHeadroom = true).eq
+                } else simplified
+                val (rmsLo, rmsHi) = evalErrors(safe.bands)
                 DeviceApply(
                     safe,
                     emptyList(),
-                    out.from,
-                    out.to,
+                    simplifiedFrom = originalEnabledCount,
+                    simplifiedTo = safe.bands.size,
+                    rmsErrorDb = rmsLo,
+                    rmsAbove10kDb = rmsHi,
                 )
             }
-            is DeviceFit.Out.Refused -> DeviceApply(ready, out.issues)
+            is DeviceFit.Out.Refused -> {
+                if (catalogHeadroom && originalEnabledCount > 0) {
+                    val targetCurve = runCatching { Dsp.responseDb(eq.bands, ShelfForm.Q, AutoEqTargets.TARGET_GRID) }.getOrNull()
+                    val refitted = targetCurve?.let { raw ->
+                        AutoEqTargets.fitCatalogCurveForTarget(raw, prepared.bands, target)
+                    }
+                    if (refitted != null) {
+                        val safeEq = when {
+                            target.walkplay == DeviceProtocol.EPZ_TP65 -> refitted.eq.copy(preampDb = 0.0)
+                            target.hasPreamp -> refitted.eq
+                            else -> applyCatalogPreset(refitted.eq, target.shelfForm, target.preampStep, include48kHeadroom = true).eq
+                        }
+                        val (rmsLo, rmsHi) = evalErrors(safeEq.bands)
+                        return DeviceApply(
+                            safeEq,
+                            emptyList(),
+                            simplifiedFrom = if (safeEq.bands.size < originalEnabledCount) originalEnabledCount else null,
+                            simplifiedTo = if (safeEq.bands.size < originalEnabledCount) safeEq.bands.size else null,
+                            rmsErrorDb = rmsLo ?: refitted.rmsErrorDb,
+                            rmsAbove10kDb = rmsHi ?: refitted.rmsAbove10kDb,
+                            refitted = true,
+                        )
+                    }
+                }
+                DeviceApply(ready, out.issues)
+            }
         }
     }
 
-    fun applyCatalogPreset(eq: ImportedEq, form: ShelfForm, stepDb: Double = 0.1): CatalogApply {
+    private fun cleanNoOpCatalogBands(bands: List<Band>, target: DeviceTarget): List<Band> {
+        val caps = target.caps
+        val withoutBrokenNoOps = bands.filterNot { b ->
+            ApoText.doesNothing(b) && (
+                b.type !in caps.types ||
+                    b.freqHz !in caps.freqMinHz..caps.freqMaxHz ||
+                    !caps.acceptsQ(b.type, b.q)
+                )
+        }.ifEmpty { bands.take(1) }
+        val (trimmed, _) = ApoText.dropEmptyToFit(withoutBrokenNoOps, caps.bands)
+        return trimmed.ifEmpty { bands.take(1) }
+    }
+
+    fun applyCatalogPreset(
+        eq: ImportedEq,
+        form: ShelfForm,
+        stepDb: Double = 0.1,
+        include48kHeadroom: Boolean = false,
+    ): CatalogApply {
         val catalogGain = eq.preampDb ?: 0.0
-        val maxResponse = Preamp.maxResponseDb(eq.bands, form)
+        val maxResponse = if (include48kHeadroom) Preamp.maxDualRateResponseDb(eq.bands, form)
+        else Preamp.maxResponseDb(eq.bands, form)
         val catalogHeadroom = -(catalogGain + maxResponse)
         var applied = catalogGain
         if (applied + maxResponse > 1e-9) {

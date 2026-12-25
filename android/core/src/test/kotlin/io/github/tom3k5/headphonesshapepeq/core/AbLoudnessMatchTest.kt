@@ -28,4 +28,26 @@ class AbLoudnessMatchTest {
         val residual = Dsp.abResidualDb(0.0, -1.0, -2.0, 1.0, -18.0)
         assertEquals(1.0, residual, 1e-9)
     }
+
+    @Test fun `TRN complementary Butterworth shelves produce flat 0_01 dB A B trim with negligible ripple`() {
+        val qButterworth = 1.0 / kotlin.math.sqrt(2.0)
+        for (cut in listOf(-0.07, -0.37, -0.63, -0.99)) {
+            val bands = listOf(
+                Band("ls", FilterType.LOW_SHELF, 1_000.0, cut, qButterworth),
+                Band("hs", FilterType.HIGH_SHELF, 1_000.0, cut, qButterworth),
+            )
+            val resp = Dsp.responseDb(bands, ShelfForm.Q)
+            val maxRipple = resp.maxOf { abs(it - cut) }
+            assertTrue(maxRipple < 1e-3, "Complementary shelf trim $cut dB had ripple $maxRipple dB")
+        }
+    }
+
+    @Test fun `FiiO 120-step 0_5 dB and 60-step 1_0 dB A B matching respect volume floor and stay unbiased`() {
+        // 120-step (0.5 dB): loudnessA = -4.23 dB at volume 80 (40.0 dB) -> matches to within 0.25 dB
+        val res120 = Dsp.abResidualDb(currentDb = 40.0, loudnessADb = -4.23, loudnessBDb = 0.0, stepDb = 0.5, minDb = 0.0)
+        assertTrue(abs(res120) <= 0.25 + 1e-9, "120-step residual $res120 dB")
+        // Near minimum volume (vol 2 = 2.0 dB on 60-step): clamps cleanly at 0.0 and reports honest residual
+        val resLow = Dsp.abResidualDb(currentDb = 2.0, loudnessADb = -5.0, loudnessBDb = 0.0, stepDb = 1.0, minDb = 0.0)
+        assertEquals(-3.0, resLow, 1e-9)
+    }
 }

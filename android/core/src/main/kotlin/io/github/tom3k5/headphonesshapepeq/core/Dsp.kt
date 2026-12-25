@@ -61,6 +61,27 @@ object Dsp {
     /** Normalised biquad: b0, b1, b2, a1, a2 with a0 = 1. */
     data class Biquad(val b0: Double, val b1: Double, val b2: Double, val a1: Double, val a2: Double)
 
+    /** Exact RBJ shelf conversion from Q-form ([ShelfForm.Q]) to slope S ([ShelfForm.SLOPE]) preserving the biquad transfer function identically. */
+    fun shelfQToSlope(q: Double, gainDb: Double): Double? {
+        if (!q.isFinite() || q <= 0.0 || !gainDb.isFinite()) return null
+        val a = 10.0.pow(gainDb / 40.0)
+        val spread = a + 1.0 / a
+        val denom = 1.0 + (1.0 / (q * q) - 2.0) / spread
+        if (!denom.isFinite() || denom <= 0.0) return null
+        val s = 1.0 / denom
+        return s.takeIf { it.isFinite() && it > 0.0 }
+    }
+
+    /** Exact RBJ shelf inverse conversion from slope S ([ShelfForm.SLOPE]) to Q-form ([ShelfForm.Q]). */
+    fun shelfSlopeToQ(slope: Double, gainDb: Double): Double? {
+        if (!slope.isFinite() || slope <= 0.0 || !gainDb.isFinite()) return null
+        val a = 10.0.pow(gainDb / 40.0)
+        val radicand = (a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0
+        if (!radicand.isFinite() || radicand <= 0.0) return null
+        val q = 1.0 / sqrt(radicand)
+        return q.takeIf { it.isFinite() && it > 0.0 }
+    }
+
     /** [form] is how the DAC builds a shelf (see [ShelfForm]); peaks and pass filters are the same in both forms. Required, so every call site says which DAC it speaks for. */
     fun biquad(band: Band, form: ShelfForm, fs: Double = FS): Biquad =
         biquad(band.type, band.freqHz, band.gainDb, band.q, form, fs)
@@ -360,10 +381,13 @@ object Dsp {
 
     private fun loudnessWeightsFor(grid: FreqGrid): DoubleArray {
         val kw = DoubleArray(grid.size)
-        // ITU-R BS.1770-4 K-weighting (+4 dB high shelf @ 1681 Hz) combined with pink/music spectral roll-off (100 Hz .. 5.5 kHz).
-        addBandDb(Band("kw_hs", FilterType.HIGH_SHELF, 1_681.0, 4.0, 0.7071, enabled = true), ShelfForm.Q, grid, kw)
-        addBandDb(Band("kw_hp", FilterType.HIGH_PASS, 100.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
-        addBandDb(Band("kw_lp", FilterType.LOW_PASS, 5_500.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
+        // Official ITU-R BS.1770-4 Stage 1 (+4 dB high shelf @ 1681.974 Hz, Q 0.707175) and Stage 2 (RLB HPF @ 38.135 Hz, Q 0.500327),
+        // combined with a music programme spectral envelope (55 Hz .. 4.0 kHz over the 1/f log grid) so bass body,
+        // midrange, and presence cuts match real music loudness without over-attenuating bass-boosted targets.
+        addBandDb(Band("kw_hs", FilterType.HIGH_SHELF, 1_681.974, 3.9998, 0.707175, enabled = true), ShelfForm.Q, grid, kw)
+        addBandDb(Band("kw_rlb", FilterType.HIGH_PASS, 38.135, 0.0, 0.500327, enabled = true), ShelfForm.Q, grid, kw)
+        addBandDb(Band("kw_hp", FilterType.HIGH_PASS, 55.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
+        addBandDb(Band("kw_lp", FilterType.LOW_PASS, 4_000.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
         return DoubleArray(grid.size) { i -> 10.0.pow(kw[i] / 10.0) }
     }
 
@@ -506,6 +530,25 @@ object Preamp {
         if (active.isEmpty()) return 0.0
         return maxActiveDb(active, form)
     }
+
+    /** Maximum response in dB at [sampleRateHz] (e.g. 48 kHz DAC stream rate), safely skipping bands at or above Nyquist. */
+    internal fun maxResponseDbAtRate(bands: List<Band>, form: ShelfForm, sampleRateHz: Double): Double {
+        val nyquist = sampleRateHz / 2.0
+        val active = bands.filter { it.enabled && it.freqHz > 0.0 && it.freqHz < nyquist }
+        if (active.isEmpty()) return 0.0
+        val grid = Dsp.displayGridForRate(sampleRateHz)
+        val gridMax = Dsp.responseDbAtRate(active, form, sampleRateHz).max()
+        val centres = Dsp.FreqGrid(DoubleArray(active.size) { active[it].freqHz }, sampleRateHz)
+        val out = DoubleArray(centres.size)
+        for (b in active) Dsp.addBandDb(b, form, centres, out)
+        val max = maxOf(gridMax, out.max())
+        require(max.isFinite()) { "Rate-specific max response needs a finite response" }
+        return max
+    }
+
+    /** Worst-case peak response across 96 kHz (design rate) and 48 kHz (standard USB audio rate) so bilinear cramping cannot clip. */
+    internal fun maxDualRateResponseDb(bands: List<Band>, form: ShelfForm): Double =
+        maxOf(maxResponseDb(bands, form), maxResponseDbAtRate(bands, form, Dsp.REFERENCE_DAC_FS))
 
     private fun maxActiveDb(active: List<Band>, form: ShelfForm): Double {
         val centres = Dsp.FreqGrid(DoubleArray(active.size) { active[it].freqHz })

@@ -1100,8 +1100,7 @@ fun HeadphonesShapeApp(
                                 AutoEqRepository.simulateHeadphoneModel(appContext, entry, nextSim, targetDevice)
                                     .map { res -> withContext(Dispatchers.Default) { deviceFit(res.eq, catalogHeadroom = false) } }
                             } else {
-                                AutoEqRepository.fetchProfile(appContext, entry).mapCatching { txt ->
-                                    val base = withContext(Dispatchers.Default) { Importer.parse(txt) } ?: throw IllegalStateException("Could not parse OPRA profile")
+                                AutoEqRepository.loadPresetEq(appContext, entry).mapCatching { base ->
                                     if (nextTarget.isDefault) withContext(Dispatchers.Default) { deviceFit(base, catalogHeadroom = true) }
                                     else {
                                         val retargeted = AutoEqRepository.retargetProfile(appContext, entry, base, nextTarget, targetDevice).getOrThrow()

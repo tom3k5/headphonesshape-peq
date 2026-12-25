@@ -1865,8 +1865,8 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                 rateHz = protocol.caps.coefficientRateHz,
             )
         }
-        // Equal-loudness B target: K-weighted perceptual loudness of A, matched to 0.1 dB on TRN via whole-dB RAM preamp
-        // plus an exact 0.000 dB-ripple complementary LS+HS flat cut (0..-0.9 dB) in bands 0 & 1; whole-dB RAM preamp on Micro.
+        // Equal-loudness B target: K-weighted perceptual loudness of A, matched to 0.01 dB on TRN via whole-dB RAM preamp
+        // plus an exact 0.000 dB-ripple complementary LS+HS flat cut (0..-0.99 dB) in bands 0 & 1; whole-dB RAM preamp on Micro.
         val activeBandsA = reference.bands.mapNotNull { b ->
             if (!b.enabled) null
             else {
@@ -1885,8 +1885,8 @@ class DeviceController(private val context: Context, private val scope: Coroutin
         } else {
             kotlin.math.round(clampedTarget).toInt().coerceIn(protocol.preampMin.toInt(), protocol.preampMax.toInt())
         }
-        val fracCutDb = if (useSubDbTrim) (Math.round((clampedTarget - bypassPreampDb) * 10.0) / 10.0).coerceIn(-0.9, 0.0) else 0.0
-        val trimSlots = if (fracCutDb <= -0.05) setOf(0, 1) else emptySet()
+        val fracCutDb = if (useSubDbTrim) (Math.round((clampedTarget - bypassPreampDb) * 100.0) / 100.0).coerceIn(-0.99, 0.0) else 0.0
+        val trimSlots = if (fracCutDb <= -0.01) setOf(0, 1) else emptySet()
         val touchedRegs = reference.bands.map { it.registers }.filter {
             it.gain256 != 0 || it.typeCode == WalkPlay.TYPE_LP || it.typeCode == WalkPlay.TYPE_HP || it.index in trimSlots
         }
@@ -2062,9 +2062,9 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                             val volA = settingValues["volume"]?.value
                             val stepDb = if (settingValues["volume-steps"]?.value == 1) 0.5 else 1.0
                             val loudnessA = snapshotLoudnessA(reference) ?: 0.0
-                            if (volA != null && loudnessA < -(stepDb * 0.5)) {
-                                val deltaSteps = kotlin.math.round(loudnessA / stepDb).toInt()
-                                val volB = (volA + deltaSteps).coerceIn(volRow.min, volA)
+                            if (volA != null) {
+                                val matchedDb = Dsp.abMatchedControlDb(volA * stepDb, loudnessA, 0.0, stepDb, volRow.min * stepDb)
+                                val volB = kotlin.math.round(matchedDb / stepDb).toInt().coerceIn(volRow.min, volA)
                                 if (volB < volA) {
                                     val vr = runCatching { client.writeSetting(d, "volume", volB) }.getOrNull()
                                     if (vr is SettingWriteOutcome.Verified) {
@@ -2119,8 +2119,9 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                             val volA = (reference.familyState as? FamilyState.Fosi)?.snapshot?.settings?.volume
                                 ?: settingValues[FamilySettings.VOLUME]?.value
                             val loudnessA = snapshotLoudnessA(reference) ?: 0.0
-                            if (volA != null && loudnessA < -0.5) {
-                                val volB = (volA + kotlin.math.round(loudnessA).toInt()).coerceIn(volRow.min, volA)
+                            if (volA != null) {
+                                val matchedDb = Dsp.abMatchedControlDb(volA.toDouble(), loudnessA, 0.0, 1.0, volRow.min.toDouble())
+                                val volB = kotlin.math.round(matchedDb).toInt().coerceIn(volRow.min, volA)
                                 if (volB < volA) {
                                     val vr = runCatching { client.writeFosiSetting(d, FamilySettings.VOLUME, volB, confirmed = false) }.getOrNull()
                                     if (vr?.verified == true) {

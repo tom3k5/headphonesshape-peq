@@ -64,6 +64,11 @@ object AutoEqRepository {
         }
     }
 
+    /** Loads the parsed OPRA [ImportedEq] directly without lossy APO text round-tripping. */
+    suspend fun loadPresetEq(context: Context, entry: AutoEqCatalog.Entry): Result<ImportedEq> = withContext(Dispatchers.IO) {
+        runCatching { OpraRepository.preset(context, entry).eq }
+    }
+
     suspend fun loadTargetDisplayCurve(
         context: Context,
         entry: AutoEqCatalog.Entry?,
@@ -121,11 +126,15 @@ object AutoEqRepository {
                 val fitted = AutoEqTargets.simulateFromPeq(source.eq, target.eq, targetDevice, targetDeltaDb = delta, form = ShelfForm.Q)
                     ?: throw IOException("Could not fit EQ filters to ${targetDevice.caps.name}")
                 if (scale == 1.0) fitted
-                else AutoEqTargets.withRealizedFit(
-                    fitted,
-                    fitted.eq.copy(bands = AutoEqTargets.scaleBands(fitted.eq.bands, scale, targetDevice.caps)),
-                    targetDevice,
-                )
+                else {
+                    val scaledDesired = fitted.evaluationDesiredDb?.let { d -> DoubleArray(d.size) { i -> d[i] * scale } }
+                    AutoEqTargets.withRealizedFit(
+                        fitted.copy(evaluationDesiredDb = scaledDesired),
+                        fitted.eq.copy(bands = AutoEqTargets.scaleBands(fitted.eq.bands, scale, targetDevice.caps)),
+                        targetDevice,
+                        include48kHeadroom = true,
+                    )
+                }
             }
         }
     }

@@ -69,6 +69,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.R
+import io.github.tom3k5.headphonesshapepeq.core.Band
 import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.DeviceProtocol
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
@@ -194,8 +195,9 @@ internal fun TuneFootBar(
             SlotRow(device, profile, sender, editor, sender.isOnDac(profile))
         }
 
-        val abLoudnessDeltaDb = remember(profile.bands, profile.preampDb, model.protocol, device.link, device.protocol, device.settingValues) {
-            computeAbLoudnessDeltaDb(model, profile, device)
+        val onDacBands = sender.simplifiedOnDac(profile)?.bands
+        val abLoudnessDeltaDb = remember(profile.bands, profile.preampDb, onDacBands, model.protocol, device.link, device.protocol, device.snapshot, device.settingValues) {
+            computeAbLoudnessDeltaDb(model, profile, device, onDacBands)
         }
 
         Row(
@@ -240,39 +242,49 @@ internal fun TuneFootBar(
     }
 }
 
-private fun computeAbLoudnessDeltaDb(model: AppModel, p: Profile, device: DeviceController): Double =
+private fun computeAbLoudnessDeltaDb(
+    model: AppModel,
+    p: Profile,
+    device: DeviceController,
+    onDacBands: List<Band>? = null,
+): Double =
     runCatching {
-        val effectivePreamp = model.shownPreamp(p)
-        val rawDelta = Dsp.loudnessDeltaDb(p.bands, model.protocol.shelfForm, effectivePreamp)
+        val activeBands = onDacBands ?: p.bands
+        val effectivePreamp = model.shownPreamp(if (onDacBands != null) p.copy(bands = onDacBands) else p)
+        val rawDelta = Dsp.loudnessDeltaDb(activeBands, model.protocol.shelfForm, effectivePreamp)
         if (device.link == Link.CONNECTED && device.protocol.supportsAb) {
             val matchedBLevel = if (device.protocol.walkplay == DeviceProtocol.TRN) {
-                rawDelta.coerceIn(device.protocol.preampMin, device.protocol.preampMax)
+                (Math.round(rawDelta.coerceIn(device.protocol.preampMin, device.protocol.preampMax) * 100.0) / 100.0)
             } else {
                 round(rawDelta).coerceIn(device.protocol.preampMin, device.protocol.preampMax)
             }
             rawDelta - matchedBLevel
         } else if (device.link == Link.CONNECTED && device.protocol.supportsSlotAb) {
             val t = device.protocol
-            val stepDb = when {
-                t.moondrop?.isPosition == true -> Dsp.POSITION_GLOBAL_GAIN_STEP_DB
-                t.fiio?.bypassSlot != null && t.settings.any { it.id == "volume" && it.writeEnabled && !it.reconnectsAfterWrite } && device.settingValues["volume"]?.value != null ->
-                    if (device.settingValues["volume-steps"]?.value == 1) 0.5 else 1.0
-                t.fosi != null && t.settings.any { it.id == FamilySettings.VOLUME && it.writeEnabled } -> 1.0
-                else -> null
-            }
-            val loudnessB = when {
-                t.moondrop?.isPosition == true ->
-                    Dsp.loudnessDeltaDb(Dsp.POSITION_FACTORY_DEFAULT_BANDS, t.shelfForm, Dsp.POSITION_FACTORY_PRE_GAIN_DB)
-                t.fosi?.uac1 == true -> -Dsp.FOSI_UAC1_USER_SLOT_OFFSET_DB
-                else -> 0.0
-            }
-            if (t.moondrop?.isPosition == true) {
-                Dsp.abResidualDb(0.0, rawDelta, loudnessB, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, t.moondrop!!.globalGainMinDb)
-            } else if (stepDb != null && rawDelta - loudnessB < 0.0) {
-                val matched = round((rawDelta - loudnessB) / stepDb) * stepDb
-                (rawDelta - loudnessB) - matched
-            } else {
-                rawDelta - loudnessB
+            when {
+                t.moondrop?.isPosition == true -> {
+                    val globalA = (device.snapshot?.familyState as? FamilyState.Dawn)?.snapshot?.globalGain?.db ?: 0.0
+                    val loudnessB = Dsp.loudnessDeltaDb(Dsp.POSITION_FACTORY_DEFAULT_BANDS, t.shelfForm, Dsp.POSITION_FACTORY_PRE_GAIN_DB)
+                    Dsp.abResidualDb(globalA, rawDelta, loudnessB, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, t.moondrop!!.globalGainMinDb)
+                }
+                t.fiio?.bypassSlot != null -> {
+                    val volRow = t.settings.firstOrNull { it.id == "volume" && it.writeEnabled && !it.reconnectsAfterWrite }
+                    val volA = device.settingValues["volume"]?.value
+                    if (volRow != null && volA != null) {
+                        val stepDb = if (device.settingValues["volume-steps"]?.value == 1) 0.5 else 1.0
+                        Dsp.abResidualDb(volA * stepDb, rawDelta, 0.0, stepDb, volRow.min * stepDb)
+                    } else rawDelta
+                }
+                t.fosi != null -> {
+                    val loudnessB = if (t.fosi?.uac1 == true) -Dsp.FOSI_UAC1_USER_SLOT_OFFSET_DB else 0.0
+                    val volRow = t.settings.firstOrNull { it.id == FamilySettings.VOLUME && it.writeEnabled }
+                    val volA = (device.snapshot?.familyState as? FamilyState.Fosi)?.snapshot?.settings?.volume
+                        ?: device.settingValues[FamilySettings.VOLUME]?.value
+                    if (volRow != null && volA != null) {
+                        Dsp.abResidualDb(volA.toDouble(), rawDelta, loudnessB, 1.0, volRow.min.toDouble())
+                    } else rawDelta - loudnessB
+                }
+                else -> rawDelta
             }
         } else {
             rawDelta

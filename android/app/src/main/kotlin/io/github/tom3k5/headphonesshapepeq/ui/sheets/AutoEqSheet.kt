@@ -85,7 +85,6 @@ import io.github.tom3k5.headphonesshapepeq.core.SimulationTargetDelta
 import io.github.tom3k5.headphonesshapepeq.model.AppModel
 import io.github.tom3k5.headphonesshapepeq.model.AutoEqRepository
 import io.github.tom3k5.headphonesshapepeq.model.ImportFile
-import io.github.tom3k5.headphonesshapepeq.model.Importer
 import io.github.tom3k5.headphonesshapepeq.model.Notice
 import io.github.tom3k5.headphonesshapepeq.model.OpraRepository
 import io.github.tom3k5.headphonesshapepeq.model.SimulationTargetStore
@@ -127,13 +126,13 @@ private val SOURCES = listOf(
     "Rtings/AutoEQ" to "Rtings/AutoEQ",
 )
 
-private fun fitOpraEq(eq: ImportedEq, target: DeviceTarget, catalogHeadroom: Boolean): Pair<ImportedEq, UiText?> {
+private fun fitOpraEq(eq: ImportedEq, target: DeviceTarget, catalogHeadroom: Boolean): Triple<ImportedEq, UiText?, OpraCatalog.DeviceApply> {
     val applied = OpraCatalog.fitForDevice(eq, target, catalogHeadroom)
-    if (applied.refused) return ImportedEq(emptyList(), eq.preampDb) to UiText.plain(applied.issues.joinToString("; "))
+    if (applied.refused) return Triple(ImportedEq(emptyList(), eq.preampDb), UiText.plain(applied.issues.joinToString("; ")), applied)
     val report = if (applied.simplifiedFrom != null && applied.simplifiedTo != null) {
         UiText.plain("${applied.simplifiedFrom} → ${applied.simplifiedTo}")
     } else null
-    return applied.eq to report
+    return Triple(applied.eq, report, applied)
 }
 
 internal data class MyHeadphoneItem(val entry: AutoEqCatalog.Entry, val note: String)
@@ -413,7 +412,6 @@ fun AutoEqSheet(
     var tuneTab by remember(forTune) { mutableIntStateOf(if (initialSimulatedModel != null) 1 else 0) }
     val index = rememberAutoEqIndexState(skipLoad = selected != null)
     var selectedTarget by remember(initialTargetId) { mutableStateOf(AutoEqTargets.findById(initialTargetId)) }
-    var rawText by remember(selected) { mutableStateOf<String?>(null) }
     var baselineEq by remember(selected) { mutableStateOf<ImportedEq?>(null) }
     var profileLoading by remember { mutableStateOf(false) }
     var profileError by remember { mutableStateOf<String?>(null) }
@@ -457,14 +455,14 @@ fun AutoEqSheet(
         if (simulatingOther) {
             val res = AutoEqRepository.simulateHeadphoneModel(context.applicationContext, initialEntry, entry, target)
             res.onSuccess { sim ->
-                val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(sim.eq, target, catalogHeadroom = false) }
-                if (fittedNow.first.bands.isEmpty()) {
-                    profileError = fittedNow.second?.resolve(context) ?: resources.getString(R.string.import_error_no_filters)
+                val (eqOut, report, _) = withContext(Dispatchers.Default) { fitOpraEq(sim.eq, target, catalogHeadroom = false) }
+                if (eqOut.bands.isEmpty()) {
+                    profileError = report?.resolve(context) ?: resources.getString(R.string.import_error_no_filters)
                 } else {
-                    val realized = withContext(Dispatchers.Default) { AutoEqTargets.withRealizedFit(sim, fittedNow.first, target) }
+                    val realized = withContext(Dispatchers.Default) { AutoEqTargets.withRealizedFit(sim, eqOut, target) }
                     fitRmsDb = realized.rmsErrorDb
                     fitRmsHiDb = realized.rmsAbove10kDb
-                    fitted = realized.eq to fittedNow.second
+                    fitted = realized.eq to report
                 }
                 profileLoading = false
             }.onFailure {
@@ -473,16 +471,14 @@ fun AutoEqSheet(
             }
             return@LaunchedEffect
         }
-        val fetched = AutoEqRepository.fetchProfile(context.applicationContext, entry)
-        fetched.onSuccess { txt ->
-            rawText = txt
-            baselineEq = withContext(Dispatchers.Default) { Importer.parse(txt) }
-            if (baselineEq == null) {
+        val fetched = AutoEqRepository.loadPresetEq(context.applicationContext, entry)
+        fetched.onSuccess { eq ->
+            baselineEq = eq
+            if (eq.bands.isEmpty()) {
                 profileLoading = false
                 profileError = resources.getString(R.string.import_error_no_filters)
             }
         }.onFailure {
-            rawText = null
             baselineEq = null
             profileLoading = false
             profileError = it.message ?: resources.getString(R.string.autoeq_error_generic)
@@ -499,24 +495,26 @@ fun AutoEqSheet(
         fitRmsDb = null
         fitRmsHiDb = null
         if (selectedTarget.isDefault) {
-            val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(base, target, catalogHeadroom = true) }
-            if (fittedNow.first.bands.isEmpty()) {
-                profileError = fittedNow.second?.resolve(context) ?: resources.getString(R.string.import_error_no_filters)
+            val (eqOut, report, applied) = withContext(Dispatchers.Default) { fitOpraEq(base, target, catalogHeadroom = true) }
+            if (eqOut.bands.isEmpty()) {
+                profileError = report?.resolve(context) ?: resources.getString(R.string.import_error_no_filters)
             } else {
-                fitted = fittedNow
+                fitRmsDb = applied.rmsErrorDb
+                fitRmsHiDb = applied.rmsAbove10kDb
+                fitted = eqOut to report
             }
             profileLoading = false
         } else {
             val res = AutoEqRepository.retargetProfile(context.applicationContext, entry, base, selectedTarget, target)
             res.onSuccess { retargeted ->
-                val fittedNow = withContext(Dispatchers.Default) { fitOpraEq(retargeted.eq, target, catalogHeadroom = true) }
-                if (fittedNow.first.bands.isEmpty()) {
-                    profileError = fittedNow.second?.resolve(context) ?: resources.getString(R.string.import_error_no_filters)
+                val (eqOut, report, applied) = withContext(Dispatchers.Default) { fitOpraEq(retargeted.eq, target, catalogHeadroom = true) }
+                if (eqOut.bands.isEmpty()) {
+                    profileError = report?.resolve(context) ?: resources.getString(R.string.import_error_no_filters)
                 } else {
-                    val realized = withContext(Dispatchers.Default) { AutoEqTargets.withRealizedFit(retargeted, fittedNow.first, target) }
-                    fitRmsDb = realized.rmsErrorDb
-                    fitRmsHiDb = realized.rmsAbove10kDb
-                    fitted = realized.eq to fittedNow.second
+                    val realized = withContext(Dispatchers.Default) { AutoEqTargets.withRealizedFit(retargeted, eqOut, target) }
+                    fitRmsDb = applied.rmsErrorDb ?: realized.rmsErrorDb
+                    fitRmsHiDb = applied.rmsAbove10kDb ?: realized.rmsAbove10kDb
+                    fitted = realized.eq to report
                 }
                 profileLoading = false
             }.onFailure {

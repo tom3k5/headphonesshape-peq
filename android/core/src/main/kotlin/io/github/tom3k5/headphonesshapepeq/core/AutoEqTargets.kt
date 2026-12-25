@@ -633,11 +633,36 @@ object AutoEqTargets {
     private const val MAX_TARGET_FIT_TRIES = 14
     private val bandNumberPattern = Regex("""(?:^Band | band )(\d+)\b""")
 
+    /**
+     * Regularized config for faithful OPRA catalog curve refitting when [DeviceFit.forSend] refuses a raw preset:
+     * keeps the full 20 Hz - 20 kHz curve without treble collapse while suppressing opposing M-shaping pairs,
+     * ringing high-Q peaks, and runaway resonant shelves.
+     */
+    internal fun catalogRefitConfig(form: ShelfForm): EqSimplify.FitConfig = EqSimplify.FitConfig(
+        peakMaxFreqHz = Dsp.FMAX,
+        peakOnlyMaxFreqHz = Dsp.FMAX,
+        peakQMin = 0.40,
+        peakQMax = 6.5,
+        lowShelfFreqMinHz = Dsp.FMIN,
+        lowShelfFreqMaxHz = 500.0,
+        shelfQMin = 0.35,
+        shelfQMax = if (form == ShelfForm.SLOPE) 1.15 else 1.05,
+        highShelfFreqMinHz = 2_000.0,
+        highShelfFreqMaxHz = 14_000.0,
+        collapseAboveHz = Double.POSITIVE_INFINITY,
+        gainPenalty = 0.03,
+        gainPenaltyThresholdDb = 7.5,
+        sharpnessPenalty = 0.015,
+        cancelPairPenalty = 1.20,
+        pruneGainDb = 0.15,
+    )
+
     internal fun fitCurveForTarget(
         rawDesiredDb: DoubleArray,
         fitDesiredDb: DoubleArray,
         initial: List<Band>,
         target: DeviceTarget,
+        include48kHeadroom: Boolean = false,
     ): RetargetResult? {
         val caps = target.caps
         val fitBands = min(caps.bands, AUTOEQ_MAX_BANDS)
@@ -646,7 +671,40 @@ object AutoEqTargets {
         while (tries++ < MAX_TARGET_FIT_TRIES) {
             val fitted = EqSimplify.fitCurve(fitDesiredDb, initial, fitBands, caps, caps.shelfForm, limits, weights = AUTOEQ_WEIGHTS, config = AUTOEQ_FIT_CONFIG) ?: return null
             val bands = normalizeFittedBands(fitted.bands, target)
-            val preampDb = preampForTarget(bands, target)
+            val preampDb = preampForTarget(bands, target, include48kHeadroom = include48kHeadroom)
+            if (target.readOnly) {
+                val (maxErr, rmsErr, rmsHi) = curveBandErrors(rawDesiredDb, bands, target.shelfForm)
+                return RetargetResult(ImportedEq(bands, preampDb), maxErr, rmsErr, rmsHi)
+            }
+            val probe = Profile("fit", "fit", bands = bands, preampDb = preampDb, createdAt = 0, updatedAt = 0)
+            val issues = DeviceFit.block(target, probe).issues
+            if (issues.isEmpty()) {
+                val (maxErr, rmsErr, rmsHi) = curveBandErrors(rawDesiredDb, bands, target.shelfForm)
+                return RetargetResult(ImportedEq(bands, preampDb), maxErr, rmsErr, rmsHi)
+            }
+            if (!tightenTargetLimits(bands, issues, caps, limits)) break
+        }
+        return null
+    }
+
+    /**
+     * Faithfully refits an existing OPRA catalog curve ([rawDesiredDb] evaluated in [ShelfForm.Q]) onto [target]'s
+     * hardware limits (gain, Q, Q30, band count, filter types) without re-smoothing treble or altering the target shape.
+     */
+    internal fun fitCatalogCurveForTarget(
+        rawDesiredDb: DoubleArray,
+        initial: List<Band>,
+        target: DeviceTarget,
+    ): RetargetResult? {
+        val caps = target.caps
+        val fitBands = min(caps.bands, max(initial.count { it.enabled }, AUTOEQ_MAX_BANDS)).coerceAtLeast(1)
+        val refitConfig = catalogRefitConfig(caps.shelfForm)
+        val limits = HashMap<String, EqSimplify.BandLimit>()
+        var tries = 0
+        while (tries++ < MAX_TARGET_FIT_TRIES) {
+            val fitted = EqSimplify.fitCurve(rawDesiredDb, initial, fitBands, caps, caps.shelfForm, limits, weights = null, config = refitConfig) ?: return null
+            val bands = normalizeFittedBands(fitted.bands, target)
+            val preampDb = preampForTarget(bands, target, include48kHeadroom = true)
             if (target.readOnly) {
                 val (maxErr, rmsErr, rmsHi) = curveBandErrors(rawDesiredDb, bands, target.shelfForm)
                 return RetargetResult(ImportedEq(bands, preampDb), maxErr, rmsErr, rmsHi)
@@ -681,9 +739,14 @@ object AutoEqTargets {
         }
     }
 
-    private fun preampForTarget(bands: List<Band>, target: DeviceTarget): Double {
+    private fun preampForTarget(
+        bands: List<Band>,
+        target: DeviceTarget,
+        include48kHeadroom: Boolean = false,
+    ): Double {
         if (!target.hasPreamp || target.walkplay == DeviceProtocol.EPZ_TP65) return 0.0
-        val maxBoost = Preamp.maxResponseDb(bands, target.shelfForm).coerceAtLeast(0.0)
+        val maxBoost = (if (include48kHeadroom) Preamp.maxDualRateResponseDb(bands, target.shelfForm)
+        else Preamp.maxResponseDb(bands, target.shelfForm)).coerceAtLeast(0.0)
         val step = target.preampStep
         var pre = Preamp.floorTo(-maxBoost, step).coerceIn(target.preampMin, target.preampMax)
         // Guard against Preamp.floorTo's 1e-6 grid tolerance or Q8.8 quantization rounding UP into clipping.
@@ -749,8 +812,13 @@ object AutoEqTargets {
                 b.type == FilterType.PEAK -> {
                     // Positive-gain RBJ PEAK overflows signed Q30 when Q is too low (large alpha) or gain > +6 dB.
                     val raisedQ = min(qHi, max(b.q * 1.35, b.q + 0.15))
-                    if (b.q < 1.2 && raisedQ > cur.qLo + 1e-6) cur.copy(qLo = max(cur.qLo, raisedQ))
-                    else shrinkBandGain(cur, b)
+                    val q30Issue = "Q30" in issue || "represented safely" in issue
+                    when {
+                        q30Issue && b.q < 1.2 && raisedQ > cur.qLo + 1e-6 ->
+                            shrinkBandGain(cur.copy(qLo = max(cur.qLo, raisedQ)), b)
+                        b.q < 1.2 && raisedQ > cur.qLo + 1e-6 -> cur.copy(qLo = max(cur.qLo, raisedQ))
+                        else -> shrinkBandGain(cur, b)
+                    }
                 }
                 else -> cur
             }
@@ -770,7 +838,7 @@ object AutoEqTargets {
      * Computes honest residuals against the unsmoothed [rawDesiredDb] curve:
      * `(maxErr20to10k, rms20to10k, rmsAbove10k)`.
      */
-    private fun curveBandErrors(
+    internal fun curveBandErrors(
         rawDesiredDb: DoubleArray,
         bands: List<Band>,
         form: ShelfForm,
@@ -843,22 +911,27 @@ object AutoEqTargets {
             if (it.size == GRID_POINTS) it else resample(it, EVALUATION_GRID, TARGET_GRID)
         }
         val raw = peqSimulationDesiredDb(sourceEq, targetEq, form, fitDelta) ?: return null
-        val fitted = fitCurveForTarget(raw, prepareFitDesired(raw, TARGET_GRID), emptyList(), target) ?: return null
+        val fitted = fitCurveForTarget(raw, prepareFitDesired(raw, TARGET_GRID), emptyList(), target, include48kHeadroom = true) ?: return null
         val denseDelta = targetDeltaDb?.let { delta ->
             if (delta.size == EVALUATION_GRID.size) delta else resample(delta, TARGET_GRID, EVALUATION_GRID)
         }
         val dense = peqSimulationDesiredDb(sourceEq, targetEq, form, denseDelta, EVALUATION_GRID) ?: return null
-        return withRealizedFit(fitted.copy(evaluationDesiredDb = dense), fitted.eq, target)
+        return withRealizedFit(fitted.copy(evaluationDesiredDb = dense), fitted.eq, target, include48kHeadroom = true)
     }
 
     /**
      * Recalculate headroom and report error after the final device conversion. The reference
      * uses the unprotected desired curve, evaluated on a grid independent of the fit.
      */
-    fun withRealizedFit(result: RetargetResult, eq: ImportedEq, target: DeviceTarget): RetargetResult {
+    fun withRealizedFit(
+        result: RetargetResult,
+        eq: ImportedEq,
+        target: DeviceTarget,
+        include48kHeadroom: Boolean = false,
+    ): RetargetResult {
         val bands = normalizeFittedBands(eq.bands, target)
         val safe = if (target.hasPreamp) {
-            val ceiling = preampForTarget(bands, target)
+            val ceiling = preampForTarget(bands, target, include48kHeadroom = include48kHeadroom)
             val requested = minOf(eq.preampDb ?: ceiling, ceiling)
             val preamp = Preamp.floorTo(requested, target.preampStep).coerceIn(target.preampMin, target.preampMax)
             eq.copy(bands = bands, preampDb = preamp)
