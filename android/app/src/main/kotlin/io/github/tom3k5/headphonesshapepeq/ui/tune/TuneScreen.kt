@@ -159,6 +159,7 @@ import io.github.tom3k5.headphonesshapepeq.ui.kit.SegmentTravel
 import io.github.tom3k5.headphonesshapepeq.ui.lift
 import io.github.tom3k5.headphonesshapepeq.ui.Radii
 import io.github.tom3k5.headphonesshapepeq.ui.pal
+import io.github.tom3k5.headphonesshapepeq.ui.layout.LocalAdaptiveMetrics
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.ChoiceSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sink
 import io.github.tom3k5.headphonesshapepeq.usb.DeviceController
@@ -184,8 +185,8 @@ private val GAP = Grid.GAP
 private val ROW_H = Grid.ROW
 private val COMPACT_H = ROW_H - Grid.INSET * 2
 private val ROW_SHAPE = RoundedCornerShape(Radii.L)
-private val GRAPH_MIN = 134.dp
-private val GRAPH_MIN_PEQ = 114.dp
+private val GRAPH_MIN = 212.dp
+private val GRAPH_MIN_PEQ = 186.dp
 private val BAND_PARAMS = listOf(Param.FREQ, Param.GAIN, Param.Q)
 private enum class EqEditMode { MIXER, PEQ }
 private const val BAND_HOLD_MS = 450L
@@ -229,19 +230,19 @@ fun TuneScreen(
     onOpenDacTab: () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val metrics = LocalAdaptiveMetrics.current
     val p = model.effectiveProfile ?: remember(connectedHeadphone) { model.ensureDraft(connectedHeadphone?.name ?: "") }
     val isDraft = model.isDraft(p)
     val onDac = playsOnDac(device, sender, p) && p.bands.isNotEmpty()
     val slotTitle = if (onDac) device.fosiUserSlotName else editor.openedSlotName
-    // EQ simplified: what the DAC plays instead of the profile on screen; holding the name and ON DAC shows it on the graph.
     val simplified = if (onDac) sender.simplifiedOnDac(p) else null
     var holding by remember { mutableStateOf(false) }
     val previewing = simplified != null && holding
     val loadEpoch = model.profileLoadEpoch
-    var showTarget by remember(p.id, loadEpoch, connectedHeadphone != null || simulatedModel != null || selectedTargetId != AutoEqTargets.DEFAULT.id) {
-        mutableStateOf(connectedHeadphone != null || simulatedModel != null || selectedTargetId != AutoEqTargets.DEFAULT.id)
-    }
+    var experienceMode by remember { mutableStateOf(loadTuneExperienceMode(context)) }
+    var showTarget by remember(p.id, loadEpoch) { mutableStateOf(true) }
     var showOriginal by remember(p.id, loadEpoch, connectedHeadphone) { mutableStateOf(connectedHeadphone != null) }
+    var showCorrected by remember(p.id, loadEpoch) { mutableStateOf(true) }
     var targetCurve by remember(connectedHeadphone, selectedTargetId, simulatedModel, showTarget) { mutableStateOf<DoubleArray?>(null) }
     var originalCurve by remember(connectedHeadphone, showOriginal) { mutableStateOf<DoubleArray?>(null) }
     val selectedTargetSpec = remember(selectedTargetId) { AutoEqTargets.findById(selectedTargetId) }
@@ -276,8 +277,10 @@ fun TuneScreen(
     var peqParam by remember { mutableStateOf(Param.GAIN) }
     var axisLock by remember(p.id, loadEpoch) { mutableStateOf(GraphAxisLock.FREE) }
     var showCramping by remember { mutableStateOf(false) }
+    var deltaView by remember(p.id, loadEpoch) { mutableStateOf(false) }
+    var inspectReading by remember(p.id, loadEpoch, experienceMode) { mutableStateOf<GraphInspectReading?>(null) }
     var localBypass by remember(p.id, loadEpoch) { mutableStateOf(false) }
-    var showToneTilt by remember(p.id, loadEpoch) { mutableStateOf(false) }
+    var hasManualExpertEdits by remember(p.id, loadEpoch, simulatedModel?.relativeDir, selectedTargetId) { mutableStateOf(false) }
     var bassTiltDb by remember(p.id, loadEpoch) { mutableDoubleStateOf(0.0) }
     var vocalsTiltDb by remember(p.id, loadEpoch) { mutableDoubleStateOf(0.0) }
     var airTiltDb by remember(p.id, loadEpoch) { mutableDoubleStateOf(0.0) }
@@ -294,6 +297,16 @@ fun TuneScreen(
             vocalsTiltDb = 0.0
             airTiltDb = 0.0
             if (morphPct != 100) onMorphPctChange(100)
+        }
+    }
+
+    val onExperienceModeChange: (TuneExperienceMode) -> Unit = { next ->
+        experienceMode = next
+        saveTuneExperienceMode(context, next)
+        inspectReading = null
+        if (next == TuneExperienceMode.SIMPLE) {
+            deltaView = false
+            showCramping = false
         }
     }
 
@@ -321,374 +334,418 @@ fun TuneScreen(
     val bandsEnabled = !abBypassed && !sender.abBusy
     val targetDisplayName = simulatedModel?.name ?: if (showTarget) selectedTargetSpec.shortLabel else null
     val slots = device.slotPicker && device.link == Link.CONNECTED
-    val graphMin = if (eqMode == EqEditMode.PEQ) GRAPH_MIN_PEQ else GRAPH_MIN
-    // The block message and the button share one preflight. The controller checks again at send time.
+    val graphMin = if (experienceMode == TuneExperienceMode.EXPERT && eqMode == EqEditMode.PEQ) GRAPH_MIN_PEQ else GRAPH_MIN
     val issues = if (device.link == Link.CONNECTED && (!slots || device.destinationSlot() != null || device.protocol.eqReadOnly)) {
         remember(p, device.protocol, device.snapshot, device.destinationSlot()) { device.sendIssues(p) }
     } else emptyList()
-    val rows = 4 + BAND_PARAMS.size
-    Layout(
-        contents = listOf(
-            {
-                BoxWithConstraints(Modifier.fillMaxSize()) {
-                    val viewport = constraints.maxHeight
-                    // A caption can still leave too little room after the footer gaps have closed. Divide the
-                    // remaining pixels evenly, rounding down so the last card fits even at fractional densities.
-                    val spacing = if (!slots) GAP else with(LocalDensity.current) {
-                        val room = viewport - top.roundToPx() - graphMin.roundToPx() - rows * ROW_H.roundToPx()
-                        (room / rows).toDp().coerceIn(Grid.INSET, GAP)
+
+    val onToggleAb: () -> Unit = {
+        when {
+            sender.canAb(p) -> sender.toggleAb(p)
+            device.link == Link.CONNECTED && (device.protocol.supportsAb || device.protocol.supportsSlotAb) ->
+                model.notice = Notice(UiText.res(R.string.tune_ab_send_first))
+            device.link == Link.CONNECTED ->
+                model.notice = Notice(UiText.res(R.string.tune_ab_hardware_unavailable, device.protocol.caps.name))
+            else -> localBypass = !localBypass
+        }
+    }
+
+    val graphCardContent: @Composable (Modifier) -> Unit = { mod ->
+        val crampDeltaDb = remember(p.bands, model.protocol.shelfForm) {
+            Dsp.maxCrampingDb(p.bands, model.protocol.shelfForm, Dsp.REFERENCE_DAC_FS)
+        }
+        TuneGraphCard(
+            model = model,
+            profile = p,
+            experienceMode = experienceMode,
+            expertInMixer = eqMode == EqEditMode.MIXER,
+            targetLabel = targetDisplayName,
+            isSimulation = simulatingHeadphone,
+            headphoneName = connectedHeadphone?.name,
+            showTarget = showTarget,
+            showOriginal = showOriginal,
+            showCorrected = showCorrected,
+            abBypassed = abBypassed,
+            bandsEnabled = bandsEnabled,
+            previewing = previewing,
+            simplified = simplified,
+            targetCurve = targetCurve,
+            originalCurve = originalCurve,
+            axisLock = axisLock,
+            showCramping = showCramping,
+            deltaView = deltaView,
+            inspectReading = inspectReading,
+            onInspect = { inspectReading = it },
+            onTargetClick = {
+                if (connectedHeadphone == null && simulatedModel == null) onPickTarget()
+                else showTarget = !showTarget
+            },
+            onTargetLongClick = onPickTarget,
+            onOriginalClick = {
+                if (connectedHeadphone == null) onPickHeadphones()
+                else showOriginal = !showOriginal
+            },
+            onOriginalLongClick = onPickHeadphones,
+            onCorrectedClick = {
+                if (abBypassed) {
+                    if (sender.bypassed && sender.canAb(p)) sender.toggleAb(p) else localBypass = false
+                } else {
+                    showCorrected = !showCorrected
+                }
+            },
+            onAxisLockCycle = {
+                val next = when (axisLock) {
+                    GraphAxisLock.FREE -> GraphAxisLock.FREQ_ONLY
+                    GraphAxisLock.FREQ_ONLY -> GraphAxisLock.GAIN_ONLY
+                    GraphAxisLock.GAIN_ONLY -> GraphAxisLock.FREE
+                }
+                axisLock = next
+                model.showOnGraph(
+                    when (next) {
+                        GraphAxisLock.FREQ_ONLY -> UiText.res(R.string.tune_axis_lock_notice_freq)
+                        GraphAxisLock.GAIN_ONLY -> UiText.res(R.string.tune_axis_lock_notice_gain)
+                        GraphAxisLock.FREE -> UiText.res(R.string.tune_axis_lock_notice_free)
+                    },
+                )
+            },
+            onToggleCramping = {
+                val next = !showCramping
+                showCramping = next
+                if (next) {
+                    model.showOnGraph(
+                        if (crampDeltaDb >= 0.15) UiText.res(R.string.tune_nyquist_notice_diff, crampDeltaDb)
+                        else UiText.res(R.string.tune_nyquist_notice_flat),
+                    )
+                } else {
+                    model.graphNotice = null
+                }
+            },
+            onToggleDelta = {
+                val next = !deltaView
+                deltaView = next
+                model.showOnGraph(
+                    if (next) UiText.res(R.string.graph_delta_notice_on)
+                    else UiText.res(R.string.graph_delta_notice_off),
+                )
+            },
+            onExpertBarAction = {
+                localBypass = false
+                hasManualExpertEdits = true
+                lastMacroBands = null
+                macroBaseBands = null
+                bassTiltDb = 0.0
+                vocalsTiltDb = 0.0
+                airTiltDb = 0.0
+                if (morphPct != 100) onMorphPctChange(100)
+                if (eqMode == EqEditMode.MIXER) {
+                    sender.leaveAb { model.zeroAllBands(p.id) }
+                } else {
+                    val idx = model.selectedBand.coerceIn(0, (p.bands.size - 1).coerceAtLeast(0))
+                    sender.leaveAb { model.toggleBypass(idx) }
+                }
+            },
+            canRevertProfile = !isDraft && model.canRevertToSent(p),
+            onRevertProfile = {
+                localBypass = false
+                hasManualExpertEdits = false
+                lastMacroBands = null
+                macroBaseBands = null
+                bassTiltDb = 0.0
+                vocalsTiltDb = 0.0
+                airTiltDb = 0.0
+                if (morphPct != 100) onMorphPctChange(100)
+                sender.leaveAb { actions.revertToSent(p) }
+            },
+            modifier = mod,
+        )
+    }
+
+    val controlsContent: @Composable () -> Unit = {
+        TuneControls(
+            model = model,
+            p = p,
+            device = device,
+            sender = sender,
+            actions = actions,
+            experienceMode = experienceMode,
+            bandsEnabled = bandsEnabled,
+            issues = issues,
+            connectedHeadphone = connectedHeadphone,
+            targetDisplayName = simulatedModel?.name ?: selectedTargetSpec.shortLabel,
+            morphPct = morphPct,
+            bassTiltDb = bassTiltDb,
+            vocalsTiltDb = vocalsTiltDb,
+            airTiltDb = airTiltDb,
+            hasManualExpertEdits = hasManualExpertEdits,
+            canRestoreOpra = !isDraft && model.canRevertToSent(p),
+            onRestoreOpra = {
+                hasManualExpertEdits = false
+                lastMacroBands = null
+                macroBaseBands = null
+                bassTiltDb = 0.0
+                vocalsTiltDb = 0.0
+                airTiltDb = 0.0
+                if (morphPct != 100) onMorphPctChange(100)
+                sender.leaveAb { actions.revertToSent(p) }
+            },
+            onMacroChange = { pct, bDb, vDb, aDb ->
+                localBypass = false
+                if (sender.bypassed || sender.abBusy) return@TuneControls
+                val base = macroBaseBands?.takeIf { it.size == p.bands.size } ?: p.bands.also { macroBaseBands = it }
+                val scaled = AutoEqTargets.scaleBands(base, pct / 100.0, model.protocol.caps)
+                val tilted = ToneTilt.applyToBands(scaled, bDb, vDb, aDb, model.protocol.caps)
+                bassTiltDb = bDb
+                vocalsTiltDb = vDb
+                airTiltDb = aDb
+                lastMacroBands = tilted
+                onMorphPctChange(pct)
+                sender.leaveAb { model.update(p.id) { cur -> cur.copy(bands = tilted) } }
+            },
+            onManualBandEdit = {
+                localBypass = false
+                hasManualExpertEdits = true
+                lastMacroBands = null
+                macroBaseBands = null
+                bassTiltDb = 0.0
+                vocalsTiltDb = 0.0
+                airTiltDb = 0.0
+                if (morphPct != 100) onMorphPctChange(100)
+            },
+            eqMode = eqMode,
+            onEqModeChange = { eqMode = it },
+            peqParam = peqParam,
+            onPeqParamChange = { peqParam = it },
+            onPickHeadphones = { localBypass = false; onPickHeadphones() },
+            onPickTarget = { localBypass = false; onPickTarget() },
+        )
+    }
+
+    val footContent: @Composable () -> Unit = {
+        TuneFoot(
+            model = model,
+            p = p,
+            device = device,
+            sender = sender,
+            editor = editor,
+            actions = actions,
+            issues = issues,
+            abBypassed = abBypassed,
+            hasOriginal = originalCurve != null,
+            onToggleAb = onToggleAb,
+            onBeforeSend = { localBypass = false },
+            onOpenDacTab = onOpenDacTab,
+        )
+    }
+
+    if (metrics.isTwoPane) {
+        // Material 3 Canonical Supporting Pane: Primary Focus Pane (graph) left + fixed Supporting Pane right.
+        val sidePad = metrics.outerMargin
+        val inlineModeSwitch = metrics.isCompactHeight && metrics.maxWidth >= 760.dp
+        Column(
+            modifier = gestures
+                .padding(top = top, bottom = bottom)
+                .padding(horizontal = sidePad),
+            verticalArrangement = Arrangement.spacedBy(if (metrics.isCompactHeight) 8.dp else 12.dp),
+        ) {
+            Header(
+                model = model,
+                p = p,
+                device = device,
+                sender = sender,
+                actions = actions,
+                onDac = onDac,
+                note = simplifiedNote(simplified),
+                slotTitle = slotTitle,
+                connectedHeadphone = connectedHeadphone,
+                isDraft = isDraft,
+                fromDac = model.draftFromDac,
+                inlineExperienceMode = if (inlineModeSwitch) experienceMode else null,
+                onInlineExperienceModeChange = onExperienceModeChange,
+                onPickHeadphones = onPickHeadphones,
+                onOpenDacTab = onOpenDacTab,
+                onHold = { holding = it },
+            )
+            Row(
+                Modifier.fillMaxWidth().weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(metrics.paneGap),
+            ) {
+                graphCardContent(Modifier.weight(1f).fillMaxHeight())
+                Column(
+                    Modifier.width(metrics.supportingPaneWidth).fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (!inlineModeSwitch) {
+                        ExperienceModeSwitch(
+                            mode = experienceMode,
+                            onModeChange = onExperienceModeChange,
+                        )
                     }
-                    Layout(
-                        contents = listOf(
-                            {
-                                Header(
-                                    model = model,
-                                    p = p,
-                                    device = device,
-                                    sender = sender,
-                                    actions = actions,
-                                    onDac = onDac,
-                                    note = simplifiedNote(simplified),
-                                    slotTitle = slotTitle,
-                                    connectedHeadphone = connectedHeadphone,
-                                    isDraft = isDraft,
-                                    fromDac = model.draftFromDac,
-                                    onPickHeadphones = onPickHeadphones,
-                                    onOpenDacTab = onOpenDacTab,
-                                    onHold = { holding = it },
-                                )
-                            },
-                            {
-                                val c = pal
-                                val graphShape = RoundedCornerShape(Radii.L)
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Column(Modifier.fillMaxSize().lift(graphShape).clip(graphShape).background(c.surface)) {
-                                        CurveLegendRow(
-                                            targetLabel = targetDisplayName,
-                                            headphoneName = connectedHeadphone?.name,
-                                            showTarget = showTarget && targetCurve != null && !abBypassed,
-                                            showOriginal = (showOriginal && originalCurve != null) || abBypassed,
-                                            highlightOriginal = abBypassed,
-                                            showCustom = p.bands.isNotEmpty() && !abBypassed,
-                                            onTargetClick = {
-                                                if (targetCurve == null && connectedHeadphone == null && simulatedModel == null) onPickTarget()
-                                                else showTarget = !showTarget
-                                            },
-                                            onTargetLongClick = onPickTarget,
-                                            onOriginalClick = {
-                                                if (connectedHeadphone == null) onPickHeadphones()
-                                                else showOriginal = !showOriginal
-                                            },
-                                            onOriginalLongClick = onPickHeadphones,
-                                            onCustomClick = {
-                                                if (abBypassed) {
-                                                    if (sender.bypassed && sender.canAb(p)) sender.toggleAb(p) else localBypass = false
-                                                } else if (connectedHeadphone != null) showOriginal = !showOriginal
-                                            },
-                                        )
-                                        Box(Modifier.fillMaxWidth().weight(1f)) {
-                                            ResponseGraph(
-                                                model = model,
-                                                profile = p,
-                                                modifier = Modifier.fillMaxSize(),
-                                                bypassed = abBypassed,
-                                                enabled = bandsEnabled,
-                                                dac = if (previewing) simplified.bands else null,
-                                                targetCurve = if (showTarget) targetCurve else null,
-                                                originalCurve = if (showOriginal || abBypassed) originalCurve else null,
-                                                axisLock = axisLock,
-                                                showCramping = showCramping,
-                                                crampingRateHz = Dsp.REFERENCE_DAC_FS,
-                                                surfaceLifted = false,
-                                            )
-                                            if (p.bands.isNotEmpty()) {
-                                                val crampDeltaDb = remember(p.bands, model.protocol.shelfForm) {
-                                                    Dsp.maxCrampingDb(p.bands, model.protocol.shelfForm, Dsp.REFERENCE_DAC_FS)
-                                                }
-                                                Row(
-                                                    Modifier
-                                                        .align(Alignment.BottomStart)
-                                                        .padding(start = 52.dp, bottom = 29.dp)
-                                                        .testTag("graph_tools_row"),
-                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                ) {
-                                                    AxisLockChip(
-                                                        lock = axisLock,
-                                                        enabled = bandsEnabled,
-                                                        onClick = {
-                                                            val next = when (axisLock) {
-                                                                GraphAxisLock.FREE -> GraphAxisLock.FREQ_ONLY
-                                                                GraphAxisLock.FREQ_ONLY -> GraphAxisLock.GAIN_ONLY
-                                                                GraphAxisLock.GAIN_ONLY -> GraphAxisLock.FREE
-                                                            }
-                                                            axisLock = next
-                                                            model.showOnGraph(
-                                                                when (next) {
-                                                                    GraphAxisLock.FREQ_ONLY -> UiText.res(R.string.tune_axis_lock_notice_freq)
-                                                                    GraphAxisLock.GAIN_ONLY -> UiText.res(R.string.tune_axis_lock_notice_gain)
-                                                                    GraphAxisLock.FREE -> UiText.res(R.string.tune_axis_lock_notice_free)
-                                                                },
-                                                            )
-                                                        },
-                                                    )
-                                                    NyquistChip(
-                                                        rateKhz = 48,
-                                                        deltaDb = crampDeltaDb,
-                                                        active = showCramping,
-                                                        enabled = !abBypassed,
-                                                        onClick = {
-                                                            val next = !showCramping
-                                                            showCramping = next
-                                                            if (next) {
-                                                                model.showOnGraph(
-                                                                    if (crampDeltaDb >= 0.15) UiText.res(R.string.tune_nyquist_notice_diff, crampDeltaDb)
-                                                                    else UiText.res(R.string.tune_nyquist_notice_flat),
-                                                                )
-                                                            } else {
-                                                                model.graphNotice = null
-                                                            }
-                                                        },
-                                                    )
-                                                }
-                                            }
-                                            if (previewing) SimplifiedPill(simplified, Modifier.align(Alignment.TopCenter).padding(top = 6.dp, start = 44.dp, end = 14.dp))
-                                            else GraphNotice(model, Modifier.align(Alignment.TopCenter).padding(top = 6.dp, start = 44.dp, end = 14.dp))
-                                        }
-                                    }
-                                }
-                            },
-                            {
-                                TuneControls(
-                                    model = model,
-                                    p = p,
-                                    device = device,
-                                    sender = sender,
-                                    actions = actions,
-                                    bandsEnabled = bandsEnabled,
-                                    issues = issues,
-                                    connectedHeadphone = connectedHeadphone,
-                                    targetDisplayName = simulatedModel?.name ?: selectedTargetSpec.shortLabel,
-                                    morphPct = morphPct,
-                                    showToneTilt = showToneTilt,
-                                    bassTiltDb = bassTiltDb,
-                                    vocalsTiltDb = vocalsTiltDb,
-                                    airTiltDb = airTiltDb,
-                                    onToggleToneTilt = { showToneTilt = !showToneTilt },
-                                    onMacroChange = { pct, bDb, vDb, aDb ->
-                                        localBypass = false
-                                        if (sender.bypassed || sender.abBusy) return@TuneControls
-                                        val base = macroBaseBands?.takeIf { it.size == p.bands.size } ?: p.bands.also { macroBaseBands = it }
-                                        val scaled = AutoEqTargets.scaleBands(base, pct / 100.0, model.protocol.caps)
-                                        val tilted = ToneTilt.applyToBands(scaled, bDb, vDb, aDb, model.protocol.caps)
-                                        bassTiltDb = bDb
-                                        vocalsTiltDb = vDb
-                                        airTiltDb = aDb
-                                        lastMacroBands = tilted
-                                        onMorphPctChange(pct)
-                                        sender.leaveAb { model.update(p.id) { cur -> cur.copy(bands = tilted) } }
-                                    },
-                                    onManualBandEdit = {
-                                        localBypass = false
-                                        lastMacroBands = null
-                                        macroBaseBands = null
-                                        bassTiltDb = 0.0
-                                        vocalsTiltDb = 0.0
-                                        airTiltDb = 0.0
-                                        if (morphPct != 100) onMorphPctChange(100)
-                                    },
-                                    eqMode = eqMode,
-                                    onEqModeChange = { eqMode = it },
-                                    peqParam = peqParam,
-                                    onPeqParamChange = { peqParam = it },
-                                    onPickHeadphones = { localBypass = false; onPickHeadphones() },
-                                    onPickTarget = { localBypass = false; onPickTarget() },
-                                )
-                            },
-                        ),
-                        modifier = Modifier
+                    Column(
+                        Modifier
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            .padding(top = top)
-                            .padding(horizontal = SIDE),
-                    ) { (header, graph, controls), cs ->
-                        val gap = spacing.roundToPx()
-                        val loose = Constraints(maxWidth = cs.maxWidth)
-                        val h = header.first().measure(loose)
-                        val r = controls.first().measure(loose)
-                        val free = viewport - top.roundToPx() - h.height - r.height - gap * 2
-                        val gh = maxOf(graphMin.roundToPx(), free)
-                        val g = graph.first().measure(Constraints.fixed(cs.maxWidth, gh))
-                        layout(cs.maxWidth, h.height + gap + gh + gap + r.height) {
-                            h.place(0, 0)
-                            g.place(0, h.height + gap)
-                            r.place(0, h.height + gap + gh + gap)
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        controlsContent()
+                    }
+                    footContent()
+                }
+            }
+        }
+    } else {
+        // Material 3 Compact (1-pane Supporting Pane): Mode switch -> Flexible Graph -> Full Controls -> Pinned Foot.
+        val rows = 4 + BAND_PARAMS.size
+        Layout(
+            contents = listOf(
+                {
+                    BoxWithConstraints(Modifier.fillMaxSize()) {
+                        val viewport = constraints.maxHeight
+                        val spacing = if (!slots) GAP else with(LocalDensity.current) {
+                            val room = viewport - top.roundToPx() - graphMin.roundToPx() - rows * ROW_H.roundToPx()
+                            (room / rows).toDp().coerceIn(Grid.INSET, GAP)
+                        }
+                        Layout(
+                            contents = listOf(
+                                {
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Header(
+                                            model = model,
+                                            p = p,
+                                            device = device,
+                                            sender = sender,
+                                            actions = actions,
+                                            onDac = onDac,
+                                            note = simplifiedNote(simplified),
+                                            slotTitle = slotTitle,
+                                            connectedHeadphone = connectedHeadphone,
+                                            isDraft = isDraft,
+                                            fromDac = model.draftFromDac,
+                                            onPickHeadphones = onPickHeadphones,
+                                            onOpenDacTab = onOpenDacTab,
+                                            onHold = { holding = it },
+                                        )
+                                        ExperienceModeSwitch(
+                                            mode = experienceMode,
+                                            onModeChange = onExperienceModeChange,
+                                        )
+                                    }
+                                },
+                                { graphCardContent(Modifier.fillMaxSize()) },
+                                { controlsContent() },
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(top = top)
+                                .padding(horizontal = SIDE),
+                        ) { (header, graph, controls), cs ->
+                            val gap = spacing.roundToPx()
+                            val loose = Constraints(maxWidth = cs.maxWidth)
+                            val h = header.first().measure(loose)
+                            val r = controls.first().measure(loose)
+                            val free = viewport - top.roundToPx() - h.height - r.height - gap * 2
+                            val gh = maxOf(graphMin.roundToPx(), free)
+                            val g = graph.first().measure(Constraints.fixed(cs.maxWidth, gh))
+                            layout(cs.maxWidth, h.height + gap + gh + gap + r.height) {
+                                h.place(0, 0)
+                                g.place(0, h.height + gap)
+                                r.place(0, h.height + gap + gh + gap)
+                            }
                         }
                     }
-                }
-            },
-            {
-                Box(Modifier.padding(horizontal = SIDE).padding(top = GAP, bottom = bottomPad)) {
-                    TuneFoot(
-                        model = model,
-                        p = p,
-                        device = device,
-                        sender = sender,
-                        editor = editor,
-                        actions = actions,
-                        issues = issues,
-                        abBypassed = abBypassed,
-                        hasOriginal = originalCurve != null,
-                        onToggleAb = {
-                            when {
-                                sender.canAb(p) -> sender.toggleAb(p)
-                                device.link == Link.CONNECTED && (device.protocol.supportsAb || device.protocol.supportsSlotAb) ->
-                                    model.notice = Notice(UiText.res(R.string.tune_ab_send_first))
-                                device.link == Link.CONNECTED ->
-                                    model.notice = Notice(UiText.res(R.string.tune_ab_hardware_unavailable, device.protocol.caps.name))
-                                else -> localBypass = !localBypass
-                            }
-                        },
-                        onBeforeSend = { localBypass = false },
-                        onOpenDacTab = onOpenDacTab,
-                    )
-                }
-            },
-        ),
-        modifier = gestures,
-    ) { (scrolling, foot), cs ->
-        val f = foot.first().measure(Constraints(maxWidth = cs.maxWidth))
-        // The foot already has GAP on each side (bottom includes the page bar gap). Only spend the extra
-        // space up to GROUP when the picker leaves enough room for the entire editor at the graph minimum.
-        val available = cs.maxHeight - f.height
-        val extra = (Grid.GROUP - GAP).roundToPx()
-        val margin = if (!slots) extra else {
-            val needed = top.roundToPx() + graphMin.roundToPx() + rows * (ROW_H.roundToPx() + GAP.roundToPx())
-            ((available - needed) / 2).coerceIn(0, extra)
-        }
-        val sc = scrolling.first().measure(Constraints.fixed(cs.maxWidth, (available - margin).coerceAtLeast(0)))
-        layout(cs.maxWidth, cs.maxHeight) {
-            sc.place(0, 0)
-            f.place(0, available - margin)
+                },
+                {
+                    Box(Modifier.padding(horizontal = SIDE).padding(top = GAP, bottom = bottomPad)) {
+                        footContent()
+                    }
+                },
+            ),
+            modifier = gestures,
+        ) { (scrolling, foot), cs ->
+            val f = foot.first().measure(Constraints(maxWidth = cs.maxWidth))
+            val available = cs.maxHeight - f.height
+            val extra = (Grid.GROUP - GAP).roundToPx()
+            val margin = if (!slots) extra else {
+                val needed = top.roundToPx() + graphMin.roundToPx() + rows * (ROW_H.roundToPx() + GAP.roundToPx())
+                ((available - needed) / 2).coerceIn(0, extra)
+            }
+            val sc = scrolling.first().measure(Constraints.fixed(cs.maxWidth, (available - margin).coerceAtLeast(0)))
+            layout(cs.maxWidth, cs.maxHeight) {
+                sc.place(0, 0)
+                f.place(0, available - margin)
+            }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+/** Material 3 Single-Select Segmented Button switching between Simple (daily use) and Expert (PEQ). */
 @Composable
-private fun CurveLegendRow(
-    targetLabel: String?,
-    headphoneName: String?,
-    showTarget: Boolean,
-    showOriginal: Boolean,
-    highlightOriginal: Boolean,
-    showCustom: Boolean,
-    onTargetClick: () -> Unit,
-    onTargetLongClick: () -> Unit,
-    onOriginalClick: () -> Unit,
-    onOriginalLongClick: () -> Unit,
-    onCustomClick: () -> Unit,
+private fun ExperienceModeSwitch(
+    mode: TuneExperienceMode,
+    onModeChange: (TuneExperienceMode) -> Unit,
+    modifier: Modifier = Modifier,
+    height: Dp = 48.dp,
 ) {
     val c = pal
     val haptics = LocalHaptics.current
-    val dark = c.shadowAlpha > 0.5f
-    val origColor = originalCurveColor(dark)
-    val targColor = targetCurveColor(dark)
-    val targetDesc = stringResource(R.string.graph_target_picker_desc)
-    val origDesc = stringResource(R.string.graph_original_toggle_desc)
-    val customDesc = stringResource(R.string.graph_custom_mode_desc)
-    Row(
-        Modifier
+    val well = RoundedCornerShape(Radii.M)
+    val pill = RoundedCornerShape(Radii.S)
+    val modes = TuneExperienceMode.entries
+    val idx = modes.indexOf(mode).coerceAtLeast(0)
+    val atState = animateFloatAsState(idx.toFloat(), label = "expMode")
+    SegmentTravel(atState, idx)
+    BoxWithConstraints(
+        modifier
             .fillMaxWidth()
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 2.dp)
-            .testTag("graph_legend"),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .height(height)
+            .clip(well)
+            .background(c.surface)
+            .border(1.dp, c.track, well)
+            .sink(well, strength = 0.6f)
+            .padding(Grid.INSET)
+            .testTag("tune_experience_switch"),
     ) {
-        CurveLegendItem(
-            label = if (targetLabel != null) "${stringResource(R.string.graph_curve_target)} · $targetLabel" else stringResource(R.string.graph_curve_target),
-            lineColor = targColor,
-            dashed = true,
-            active = showTarget,
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(Radii.S))
-                .semantics { contentDescription = targetDesc }
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = { haptics.tap(); onTargetClick() },
-                    onLongClick = { haptics.longPress(); onTargetLongClick() },
-                )
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-                .testTag("legend_target"),
+        val w = maxWidth / modes.size
+        Box(
+            Modifier
+                .offset { IntOffset((w * atState.value).roundToPx(), 0) }
+                .width(w)
+                .fillMaxHeight()
+                .lift(pill, Lift.RAISED)
+                .clip(pill)
+                .background(c.surface2)
+                .border(1.dp, c.text.copy(alpha = 0.14f), pill),
         )
-        CurveLegendItem(
-            label = if (headphoneName != null) stringResource(R.string.graph_curve_original_inverted) else "${stringResource(R.string.graph_curve_original)} +",
-            lineColor = origColor,
-            dashed = !highlightOriginal,
-            active = showOriginal,
-            modifier = Modifier
-                .weight(1f)
-                .clip(RoundedCornerShape(Radii.S))
-                .semantics { contentDescription = origDesc }
-                .combinedClickable(
-                    role = Role.Button,
-                    onClick = { haptics.tap(); onOriginalClick() },
-                    onLongClick = { haptics.longPress(); onOriginalLongClick() },
-                )
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-                .testTag("legend_original"),
-        )
-        CurveLegendItem(
-            label = stringResource(R.string.graph_curve_custom),
-            lineColor = c.text,
-            dashed = false,
-            active = showCustom,
-            modifier = Modifier
-                .wrapContentWidth()
-                .clip(RoundedCornerShape(Radii.S))
-                .semantics { contentDescription = customDesc }
-                .clickable(role = Role.Button) { haptics.tap(); onCustomClick() }
-                .padding(horizontal = 4.dp, vertical = 4.dp)
-                .testTag("legend_custom"),
-        )
-    }
-}
-
-@Composable
-private fun CurveLegendItem(
-    label: String,
-    lineColor: Color,
-    dashed: Boolean,
-    active: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val c = pal
-    val effectiveAlpha = if (active) 1f else 0.42f
-    Row(
-        modifier.alpha(effectiveAlpha),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-    ) {
-        Canvas(Modifier.width(16.dp).height(4.dp)) {
-            val cy = size.height / 2f
-            val effect = if (dashed) PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 2.5.dp.toPx()), 0f) else null
-            drawLine(
-                color = lineColor,
-                start = Offset(0f, cy),
-                end = Offset(size.width, cy),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round,
-                pathEffect = effect,
-            )
+        Row(Modifier.fillMaxSize()) {
+            modes.forEach { m ->
+                val sel = m == mode
+                val label = stringResource(if (m == TuneExperienceMode.SIMPLE) R.string.tune_exp_simple else R.string.tune_exp_expert)
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(pill)
+                        .clickable(role = Role.Tab) {
+                            if (!sel) {
+                                haptics.segTap()
+                                onModeChange(m)
+                            }
+                        }
+                        .testTag("tune_exp_${m.name.lowercase()}"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = Type.segment,
+                        color = if (sel) c.text else c.textDim,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
-        Text(
-            text = label,
-            style = Type.small,
-            color = if (active) c.text else c.textDim,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -700,7 +757,7 @@ internal fun playsOnDac(device: DeviceController, sender: Sender, p: Profile?): 
     return (device.destinationActive || device.busy) && device.holds(slot, p)
 }
 
-/** Bottom-anchored thumb stack above TuneFoot: Pair cards, Morph/Preamp assist bar, Mixer/PEQ switch, Equalizer panel. */
+/** Bottom-anchored thumb stack above TuneFoot: Pair cards, Strength/Preamp assist bar, Simple Tone panel OR Expert Mixer/PEQ. */
 @Composable
 private fun TuneControls(
     model: AppModel,
@@ -708,16 +765,18 @@ private fun TuneControls(
     device: DeviceController,
     sender: Sender,
     actions: TuneActions,
+    experienceMode: TuneExperienceMode,
     bandsEnabled: Boolean,
     issues: List<String>,
     connectedHeadphone: AutoEqCatalog.Entry?,
     targetDisplayName: String,
     morphPct: Int,
-    showToneTilt: Boolean,
     bassTiltDb: Double,
     vocalsTiltDb: Double,
     airTiltDb: Double,
-    onToggleToneTilt: () -> Unit,
+    hasManualExpertEdits: Boolean,
+    canRestoreOpra: Boolean,
+    onRestoreOpra: () -> Unit,
     onMacroChange: (pct: Int, bassDb: Double, vocalsDb: Double, airDb: Double) -> Unit,
     onManualBandEdit: () -> Unit,
     eqMode: EqEditMode,
@@ -743,21 +802,9 @@ private fun TuneControls(
             sender = sender,
             morphPct = morphPct,
             enabled = bandsEnabled && p.bands.isNotEmpty(),
-            showToneTilt = showToneTilt,
-            toneActive = abs(bassTiltDb) >= 0.05 || abs(vocalsTiltDb) >= 0.05 || abs(airTiltDb) >= 0.05,
-            onToggleToneTilt = onToggleToneTilt,
+            allowManualPreampToggle = experienceMode == TuneExperienceMode.EXPERT,
             onMorphPctChange = { pct -> onMacroChange(pct, bassTiltDb, vocalsTiltDb, airTiltDb) },
         )
-
-        AnimatedVisibility(visible = showToneTilt && p.bands.isNotEmpty()) {
-            ToneTiltPanel(
-                bassDb = bassTiltDb,
-                vocalsDb = vocalsTiltDb,
-                airDb = airTiltDb,
-                enabled = bandsEnabled,
-                onChange = { bDb, vDb, aDb -> onMacroChange(morphPct, bDb, vDb, aDb) },
-            )
-        }
 
         if (p.bands.isEmpty()) {
             EmptySessionEqCard(
@@ -767,6 +814,19 @@ private fun TuneControls(
                     sender.leaveAb { model.addBand() }
                 },
             )
+        } else if (experienceMode == TuneExperienceMode.SIMPLE) {
+            Column(Modifier.alpha(if (sender.bypassed) 0.4f else 1f)) {
+                SimpleTunePanel(
+                    bassDb = bassTiltDb,
+                    vocalsDb = vocalsTiltDb,
+                    airDb = airTiltDb,
+                    hasManualExpertEdits = hasManualExpertEdits,
+                    canRestoreOpra = canRestoreOpra,
+                    enabled = bandsEnabled,
+                    onChange = { bDb, vDb, aDb -> onMacroChange(morphPct, bDb, vDb, aDb) },
+                    onRestoreOpra = onRestoreOpra,
+                )
+            }
         } else {
             EqModeSwitch(
                 bandCount = p.bands.size,
@@ -780,7 +840,6 @@ private fun TuneControls(
                         model = model,
                         p = p,
                         sender = sender,
-                        actions = actions,
                         enabled = bandsEnabled,
                         onManualEdit = onManualBandEdit,
                     )
@@ -986,6 +1045,8 @@ private fun Header(
     connectedHeadphone: AutoEqCatalog.Entry? = null,
     isDraft: Boolean = false,
     fromDac: Boolean = false,
+    inlineExperienceMode: TuneExperienceMode? = null,
+    onInlineExperienceModeChange: (TuneExperienceMode) -> Unit = {},
     onPickHeadphones: () -> Unit = {},
     onOpenDacTab: () -> Unit = {},
     onHold: ((Boolean) -> Unit)? = null,
@@ -1043,6 +1104,14 @@ private fun Header(
                 subtitle = AnnotatedString(""),
                 subtitleAlpha = 0f,
                 modifier = Modifier.weight(1f).padding(start = 6.dp),
+            )
+        }
+        if (inlineExperienceMode != null) {
+            ExperienceModeSwitch(
+                mode = inlineExperienceMode,
+                onModeChange = onInlineExperienceModeChange,
+                modifier = Modifier.width(228.dp).padding(end = 4.dp),
+                height = 48.dp,
             )
         }
         if (p != null) {
@@ -1303,9 +1372,9 @@ private fun RenameSlotDialog(label: String, current: String, length: Int, onDism
     )
 }
 
-/** While the preview of EQ simplified is held: "SIMPLIFIED 10 TO 8 BANDS" over "MAX DIFFERENCE 0.6 dB", in the graph notice's place and look (owner's pick 08.12.2026, "Dwie krzywe"). */
+/** While the preview of EQ simplified is held: "SIMPLIFIED 10 TO 8 BANDS" over "MAX DIFFERENCE 0.6 dB", in the graph notice's place and look. */
 @Composable
-private fun SimplifiedPill(s: Sender.OnDacSimplified, modifier: Modifier) {
+internal fun SimplifiedPill(s: Sender.OnDacSimplified, modifier: Modifier) {
     val note = simplifiedNote(s) ?: return
     // two lines: the band counts, then the difference (a wrap of its own put "dB" alone on the second line)
     val text = note + "\n" + stringResource(R.string.simplified_preview_max, oneDecimalDb(s.info.maxErrorDb))
@@ -1326,7 +1395,7 @@ private fun SimplifiedPill(s: Sender.OnDacSimplified, modifier: Modifier) {
 
 /** [AppModel.graphNotice] on the graph: 1.5 s fully visible, then a light fade; touches pass through to the graph. */
 @Composable
-private fun GraphNotice(model: AppModel, modifier: Modifier) {
+internal fun GraphNotice(model: AppModel, modifier: Modifier) {
     val notice = model.graphNotice ?: return
     val alpha = remember(notice) { androidx.compose.animation.core.Animatable(1f) }
     LaunchedEffect(notice) {
@@ -1402,7 +1471,7 @@ private fun PairCardsRow(
     }
 }
 
-/** Morph / Strength slider (0..100%) + Tone Tilt toggle + live Preamp Auto / Clipping assist chip. */
+/** Strength slider (0..100%) + Auto Preamp / Clipping assist chip (read-only in Simple unless clipping). */
 @Composable
 private fun AssistBar(
     model: AppModel,
@@ -1410,9 +1479,7 @@ private fun AssistBar(
     sender: Sender,
     morphPct: Int,
     enabled: Boolean,
-    showToneTilt: Boolean,
-    toneActive: Boolean,
-    onToggleToneTilt: () -> Unit,
+    allowManualPreampToggle: Boolean,
     onMorphPctChange: (Int) -> Unit,
 ) {
     val c = pal
@@ -1433,6 +1500,7 @@ private fun AssistBar(
         else -> stringResource(R.string.tune_preamp_auto)
     }
     val strengthLabel = stringResource(R.string.tune_strength_label)
+    val preampClickable = enabled && (isClipping || (allowManualPreampToggle && autoDb != null))
     Row(
         Modifier
             .fillMaxWidth()
@@ -1450,9 +1518,9 @@ private fun AssistBar(
             description = stringResource(R.string.tune_step_decrease, strengthLabel),
             enabled = enabled && morphPct > 0,
             tag = "morph_step_minus",
-            width = 32.dp,
-            verticalPad = 7.dp,
-            iconSize = 14.dp,
+            width = 34.dp,
+            verticalPad = 6.dp,
+            iconSize = 15.dp,
             onClick = {
                 val next = (morphPct - 1).coerceIn(0, 100)
                 if (next == morphPct) haptics.reject() else { haptics.tap(); onMorphPctChange(next) }
@@ -1479,47 +1547,20 @@ private fun AssistBar(
             description = stringResource(R.string.tune_step_increase, strengthLabel),
             enabled = enabled && morphPct < 100,
             tag = "morph_step_plus",
-            width = 32.dp,
-            verticalPad = 7.dp,
-            iconSize = 14.dp,
+            width = 34.dp,
+            verticalPad = 6.dp,
+            iconSize = 15.dp,
             onClick = {
                 val next = (morphPct + 1).coerceIn(0, 100)
                 if (next == morphPct) haptics.reject() else { haptics.tap(); onMorphPctChange(next) }
             },
         )
-        Text("${morphPct}%", style = Type.small, color = c.text, maxLines = 1, modifier = Modifier.width(30.dp), textAlign = TextAlign.End)
+        Text("${morphPct}%", style = Type.small, color = c.text, maxLines = 1, modifier = Modifier.widthIn(min = 34.dp), textAlign = TextAlign.End)
         Box(
             Modifier
                 .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .fillMaxHeight()
-                .clickable(enabled = p.bands.isNotEmpty()) {
-                    haptics.segTap()
-                    onToggleToneTilt()
-                }
-                .testTag("tone_tilt_toggle"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(Radii.S))
-                    .background(if (showToneTilt || toneActive) c.accent.copy(alpha = 0.2f) else c.surface2)
-                    .border(1.dp, if (showToneTilt || toneActive) c.accent else c.grid, RoundedCornerShape(Radii.S))
-                    .padding(horizontal = 7.dp, vertical = 5.dp),
-            ) {
-                Text(
-                    stringResource(R.string.tune_tone_chip),
-                    style = Type.small,
-                    color = if (showToneTilt || toneActive) c.accent else c.textDim,
-                    maxLines = 1,
-                    softWrap = false,
-                )
-            }
-        }
-        Box(
-            Modifier
-                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                .fillMaxHeight()
-                .clickable(enabled = enabled && (autoDb != null || isClipping)) {
+                .clickable(enabled = preampClickable) {
                     haptics.segTap()
                     sender.leaveAb {
                         if (isClipping) model.setPreampAuto(true)
@@ -1542,126 +1583,6 @@ private fun AssistBar(
                     color = if (isClipping) c.accent else if (auto) c.accent else c.text,
                     maxLines = 1,
                     softWrap = false,
-                )
-            }
-        }
-    }
-}
-
-/** Expandable 3-band macro Tone Tilt (Bass warmth / Vocals mid / Air treble) layered cleanly over active bands. */
-@Composable
-private fun ToneTiltPanel(
-    bassDb: Double,
-    vocalsDb: Double,
-    airDb: Double,
-    enabled: Boolean,
-    onChange: (bassDb: Double, vocalsDb: Double, airDb: Double) -> Unit,
-) {
-    val c = pal
-    val haptics = LocalHaptics.current
-    val shape = RoundedCornerShape(Radii.L)
-    val dirty = abs(bassDb) >= 0.05 || abs(vocalsDb) >= 0.05 || abs(airDb) >= 0.05
-
-    @Composable
-    fun TiltRow(label: String, valueDb: Double, tag: String, onSlide: (Double) -> Unit) {
-        val snap: (Float) -> Double = { raw ->
-            ((raw / ToneTilt.STEP_DB).roundToInt() * ToneTilt.STEP_DB).coerceIn(ToneTilt.MIN_DB, ToneTilt.MAX_DB)
-        }
-        val stepTilt: (Int) -> Unit = { dir ->
-            val next = (valueDb + dir * ToneTilt.STEP_DB).coerceIn(ToneTilt.MIN_DB, ToneTilt.MAX_DB)
-            val quantized = (next / ToneTilt.STEP_DB).roundToInt() * ToneTilt.STEP_DB
-            if (quantized == valueDb) haptics.reject() else { haptics.tap(); onSlide(quantized) }
-        }
-        val formatted = if (abs(valueDb) < 0.05) "0.0"
-        else String.format(java.util.Locale.US, "%+.1f", valueDb)
-        Row(
-            Modifier.fillMaxWidth().height(38.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            Text(
-                label,
-                style = Type.small,
-                color = c.textDim,
-                maxLines = 1,
-                modifier = Modifier.width(62.dp),
-            )
-            ParamStepButton(
-                icon = MaterialIcons.Rounded.Remove,
-                description = stringResource(R.string.tune_step_decrease, label),
-                enabled = enabled && valueDb > ToneTilt.MIN_DB + 1e-6,
-                tag = "${tag}_minus",
-                width = 28.dp,
-                verticalPad = 4.dp,
-                iconSize = 14.dp,
-                onClick = { stepTilt(-1) },
-            )
-            val tiltSliderState = remember {
-                SliderState(value = valueDb.toFloat(), trackRange = ToneTilt.MIN_DB.toFloat()..ToneTilt.MAX_DB.toFloat())
-            }
-            tiltSliderState.value = valueDb.toFloat()
-            Slider(
-                state = tiltSliderState,
-                onValueChange = {
-                    tiltSliderState.value = it
-                    onSlide(snap(it))
-                },
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    thumbColor = c.fill,
-                    activeTrackColor = c.accent,
-                    inactiveTrackColor = c.track,
-                ),
-                modifier = Modifier.weight(1f).testTag(tag),
-            )
-            ParamStepButton(
-                icon = MaterialIcons.Rounded.Add,
-                description = stringResource(R.string.tune_step_increase, label),
-                enabled = enabled && valueDb < ToneTilt.MAX_DB - 1e-6,
-                tag = "${tag}_plus",
-                width = 28.dp,
-                verticalPad = 4.dp,
-                iconSize = 14.dp,
-                onClick = { stepTilt(+1) },
-            )
-            Text(
-                "$formatted dB",
-                style = Type.small,
-                color = if (abs(valueDb) >= 0.05) c.accent else c.textDim,
-                maxLines = 1,
-                textAlign = TextAlign.End,
-                modifier = Modifier.width(50.dp),
-            )
-        }
-    }
-
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .lift(shape)
-            .clip(shape)
-            .background(c.surface)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
-            .testTag("tone_tilt_panel"),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        TiltRow(stringResource(R.string.tune_tone_bass), bassDb, "tilt_bass") { onChange(it, vocalsDb, airDb) }
-        TiltRow(stringResource(R.string.tune_tone_vocals), vocalsDb, "tilt_vocals") { onChange(bassDb, it, airDb) }
-        TiltRow(stringResource(R.string.tune_tone_air), airDb, "tilt_air") { onChange(bassDb, vocalsDb, it) }
-        if (dirty) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    stringResource(R.string.tune_tone_reset),
-                    style = Type.small,
-                    color = c.accent,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radii.S))
-                        .clickable(enabled = enabled) {
-                            haptics.tap()
-                            onChange(0.0, 0.0, 0.0)
-                        }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
-                        .testTag("tilt_reset"),
                 )
             }
         }
@@ -1725,18 +1646,6 @@ private fun compactFreqLabel(hz: Double): String = when {
     else -> "${hz.roundToInt()}"
 }
 
-private fun filterShortTag(type: FilterType): String = when (type) {
-    FilterType.PEAK -> "PK"
-    FilterType.LOW_SHELF -> "LS"
-    FilterType.HIGH_SHELF -> "HS"
-    FilterType.HIGH_PASS -> "HP"
-    FilterType.LOW_PASS -> "LP"
-    FilterType.BAND_PASS -> "BP"
-    FilterType.ALL_PASS -> "AP"
-    FilterType.NOTCH -> "NT"
-    FilterType.BAND_STOP -> "BS"
-}
-
 /** Shown when the active headphone/DAC session has no EQ bands yet: invites choosing a target/model or adding a band manually. */
 @Composable
 private fun EmptySessionEqCard(onPickTarget: () -> Unit, onAddBand: () -> Unit) {
@@ -1781,7 +1690,6 @@ private fun BipolarVerticalMixer(
     model: AppModel,
     p: Profile,
     sender: Sender,
-    actions: TuneActions,
     enabled: Boolean,
     onManualEdit: () -> Unit,
 ) {
@@ -1792,7 +1700,6 @@ private fun BipolarVerticalMixer(
     val negColor = originalCurveColor(dark)
     val sorted = remember(p.bands) { p.bands.mapIndexed { idx, band -> idx to band }.sortedBy { it.second.freqHz } }
     val selOrig = model.selectedBand.coerceIn(0, (p.bands.size - 1).coerceAtLeast(0))
-    val selBand = p.bands.getOrNull(selOrig)
     val scroll = rememberScrollState()
     val shape = RoundedCornerShape(Radii.L)
     val profState = rememberUpdatedState(p)
@@ -1806,68 +1713,10 @@ private fun BipolarVerticalMixer(
             .background(c.surface)
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .testTag("bipolar_mixer"),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            if (selBand != null) {
-                val summary = if (!selBand.enabled) {
-                    stringResource(R.string.tune_band_muted)
-                } else {
-                    "${Fmt.freq(selBand.freqHz)} Hz · ${Fmt.gain(selBand.gainDb)} dB · ${filterShortTag(selBand.type)}"
-                }
-                Text(summary, style = Type.small, color = c.accent, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            } else {
-                Spacer(Modifier.weight(1f))
-            }
-            val canRestoreProfile = !model.isDraft(p) && model.canRevertToSent(p)
-            val canZeroBands = model.hasNonFlatEq(p)
-            if (canRestoreProfile) {
-                val chipShape = RoundedCornerShape(Radii.S)
-                Text(
-                    text = stringResource(R.string.tune_mixer_restore),
-                    style = Type.small,
-                    color = c.accent,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(chipShape)
-                        .background(c.accent.copy(alpha = 0.14f))
-                        .clickable(enabled = enabled, role = Role.Button) {
-                            haptics.tap()
-                            manualState.value()
-                            sender.leaveAb { actions.revertToSent(profState.value) }
-                        }
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                        .testTag("mixer_restore_profile"),
-                )
-            }
-            if (canZeroBands) {
-                val chipShape = RoundedCornerShape(Radii.S)
-                Text(
-                    text = stringResource(R.string.tune_mixer_zero),
-                    style = Type.small,
-                    color = c.textDim,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(chipShape)
-                        .background(c.surface2)
-                        .clickable(enabled = enabled, role = Role.Button) {
-                            haptics.centre()
-                            manualState.value()
-                            sender.leaveAb { model.zeroAllBands(profState.value.id) }
-                        }
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                        .testTag("mixer_zero_all"),
-                )
-            } else if (!canRestoreProfile) {
-                Text(stringResource(R.string.tune_mixer_double_tap), style = Type.small, color = c.textDim, maxLines = 1)
-            }
-        }
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(128.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().height(126.dp)) {
                 val fitsAll = sorted.size <= 10
                 val colW = if (fitsAll) maxWidth / sorted.size.coerceAtLeast(1) else 34.dp
                 Row(
@@ -2062,15 +1911,8 @@ private fun PrecisionPeqPanel(
     val pill = RoundedCornerShape(Radii.M)
     val canDelete = enabled && (bands.size > 1 || model.isDraft(p))
     val canAdd = enabled && bands.size < model.maxBands
-    var holdHint by remember { mutableStateOf<String?>(null) }
     val minusHint = stringResource(R.string.tune_hold_minus_hint)
     val plusHint = stringResource(R.string.tune_hold_plus_hint)
-    LaunchedEffect(holdHint) {
-        if (holdHint != null) {
-            kotlinx.coroutines.delay(1700)
-            holdHint = null
-        }
-    }
 
     Column(
         Modifier
@@ -2082,7 +1924,7 @@ private fun PrecisionPeqPanel(
             .testTag("precision_peq_panel"),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        // 1. Flanked band selector: Hold − on left, 48x48 dp band pills (scrolls when >4) in middle, Hold + on right
+        // 1. Flanked band selector (band summary + Mute now live in GraphInspectorBar above the graph!)
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             val stripScroll = rememberScrollState()
             val density = LocalDensity.current
@@ -2096,7 +1938,7 @@ private fun PrecisionPeqPanel(
                     contentDescription = stringResource(R.string.tune_delete_band),
                     enabled = canDelete,
                     tag = "peq_hold_delete",
-                    onQuickTap = { holdHint = minusHint },
+                    onQuickTap = { model.showOnGraph(UiText.plain(minusHint)) },
                     onHoldComplete = {
                         onManualEdit()
                         sender.leaveAb { model.deleteBand(selIdx) }
@@ -2152,7 +1994,7 @@ private fun PrecisionPeqPanel(
                                 Box(
                                     Modifier
                                         .fillMaxSize()
-                                        .padding(vertical = 4.dp)
+                                        .padding(vertical = 3.dp)
                                         .clip(pill)
                                         .then(
                                             when {
@@ -2184,51 +2026,11 @@ private fun PrecisionPeqPanel(
                     contentDescription = stringResource(R.string.tune_add_band),
                     enabled = canAdd,
                     tag = "peq_hold_add",
-                    onQuickTap = { holdHint = plusHint },
+                    onQuickTap = { model.showOnGraph(UiText.plain(plusHint)) },
                     onHoldComplete = {
                         onManualEdit()
                         sender.leaveAb { model.addBand() }
                     },
-                )
-            }
-        }
-
-        // 2. Band info (or temporary Hold −/+ feedback) + Mute toggle + Filter type strip
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(
-                text = holdHint ?: "#${selIdx + 1} · ${filterShortTag(band.type)} · ${Fmt.freq(band.freqHz)} Hz · ${Fmt.gain(band.gainDb)} dB · Q ${Fmt.q(band.q)}",
-                style = Type.small,
-                color = when {
-                    holdHint != null -> c.accent
-                    band.enabled -> c.text
-                    else -> c.textMute
-                },
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(Radii.S))
-                    .background(if (band.enabled) c.surface2 else c.accent.copy(alpha = 0.22f))
-                    .border(1.dp, if (band.enabled) c.grid else c.accent, RoundedCornerShape(Radii.S))
-                    .clickable(enabled = enabled) {
-                        haptics.segTap()
-                        onManualEdit()
-                        sender.leaveAb { model.toggleBypass(selIdx) }
-                    }
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                    .testTag("peq_mute_band"),
-            ) {
-                Text(
-                    if (band.enabled) stringResource(R.string.tune_band_active) else stringResource(R.string.tune_band_muted),
-                    style = Type.small,
-                    color = if (band.enabled) c.textDim else c.accent,
-                    maxLines = 1,
                 )
             }
         }
@@ -2411,87 +2213,6 @@ private fun PrecisionPeqPanel(
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun NyquistChip(
-    rateKhz: Int,
-    deltaDb: Double,
-    active: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = pal
-    val haptics = LocalHaptics.current
-    val crampColor = crampingCurveColor(c.shadowAlpha > 0.5f)
-    val label = if (deltaDb >= 0.15) {
-        stringResource(R.string.tune_nyquist_chip_diff, rateKhz, deltaDb)
-    } else {
-        stringResource(R.string.tune_nyquist_chip, rateKhz)
-    }
-    val desc = stringResource(R.string.tune_nyquist_desc, rateKhz)
-    val shape = RoundedCornerShape(50)
-    val bg = if (active && enabled) crampColor.copy(alpha = 0.20f).compositeOver(c.surface) else c.surface2.copy(alpha = 0.92f)
-    Box(
-        modifier
-            .alpha(if (enabled) 1f else 0.42f)
-            .semantics { contentDescription = desc }
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, if (active && enabled) crampColor else c.grid, shape)
-            .clickable(enabled = enabled, role = Role.Button) { haptics.segTap(); onClick() }
-            .padding(horizontal = 9.dp, vertical = 4.dp)
-            .testTag("graph_nyquist_toggle"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = Type.small,
-            color = if (active && enabled) crampColor else if (deltaDb >= 0.5) c.text else c.textDim,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun AxisLockChip(
-    lock: GraphAxisLock,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val c = pal
-    val haptics = LocalHaptics.current
-    val active = lock != GraphAxisLock.FREE
-    val label = when (lock) {
-        GraphAxisLock.FREE -> stringResource(R.string.tune_axis_lock_free)
-        GraphAxisLock.FREQ_ONLY -> stringResource(R.string.tune_axis_lock_freq)
-        GraphAxisLock.GAIN_ONLY -> stringResource(R.string.tune_axis_lock_gain)
-    }
-    val desc = stringResource(R.string.tune_axis_lock_desc, label)
-    val shape = RoundedCornerShape(50)
-    val bg = if (active && enabled) c.accent.copy(alpha = 0.18f).compositeOver(c.surface) else c.surface2.copy(alpha = 0.92f)
-    Box(
-        modifier
-            .alpha(if (enabled) 1f else 0.42f)
-            .semantics { contentDescription = desc }
-            .widthIn(min = 48.dp)
-            .clip(shape)
-            .background(bg)
-            .border(1.dp, if (active && enabled) c.accent else c.grid, shape)
-            .clickable(enabled = enabled, role = Role.Button) { haptics.segTap(); onClick() }
-            .padding(horizontal = 9.dp, vertical = 4.dp)
-            .testTag("graph_axis_lock"),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = Type.small,
-            color = if (active && enabled) c.accent else c.textDim,
-            maxLines = 1,
-        )
     }
 }
 
@@ -3002,7 +2723,7 @@ private fun AbButton(
                 Text(
                     text = when {
                         bypassed -> stringResource(if (hasOriginal) R.string.tune_ab_original else R.string.tune_ab_bypass)
-                        else -> stringResource(R.string.tune_ab_custom)
+                        else -> stringResource(R.string.tune_ab_corrected)
                     },
                     style = Type.segment,
                     color = when {

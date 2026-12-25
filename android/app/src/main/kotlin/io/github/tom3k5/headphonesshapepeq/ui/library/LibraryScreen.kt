@@ -45,8 +45,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,7 +151,9 @@ import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
 import io.github.tom3k5.headphonesshapepeq.ui.kit.ProfileIcons
 import io.github.tom3k5.headphonesshapepeq.ui.kit.SwipeFeel
 import io.github.tom3k5.headphonesshapepeq.ui.kit.layoutSign
+import io.github.tom3k5.headphonesshapepeq.ui.layout.LocalAdaptiveMetrics
 import io.github.tom3k5.headphonesshapepeq.ui.lift
+import io.github.tom3k5.headphonesshapepeq.ui.oneDecimalDb
 import io.github.tom3k5.headphonesshapepeq.ui.pal
 import io.github.tom3k5.headphonesshapepeq.ui.rememberLiftAnyHeight
 import io.github.tom3k5.headphonesshapepeq.ui.rememberShadowSteps
@@ -252,9 +256,11 @@ fun LibraryScreen(
     isPro: Boolean = true,
 ) {
     val c = pal
+    val metrics = LocalAdaptiveMetrics.current
     val listState = rememberLazyListState()
     var openId by remember { mutableStateOf<String?>(null) }
     var openSide by remember { mutableStateOf(Side.RIGHT) }
+    var inspectedId by remember(model.currentId) { mutableStateOf(model.currentId) }
     // The shipped SOFTER VOCALS profile (DUSK before 1.6.1) hints the swipe until someone swipes a row once - remembered
     // for good (app data survives updates), so the hint never returns, whatever happens to that profile.
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -333,10 +339,15 @@ fun LibraryScreen(
         }
     }
     val blockGlue by animateFloatAsState(if (reorder) 0f else 1f, tween(280, easing = Reorder.SEPARATE), label = "block")
+    val detailScroll = rememberScrollState()
+    val inspectedProfile = inspectedId?.let(model::byId)
+        ?: model.current
+        ?: active.firstOrNull()
+        ?: archived.firstOrNull()
 
+    Row(Modifier.fillMaxSize()) {
     Box(
-        Modifier
-            .fillMaxSize()
+        (if (metrics.isTwoPane) Modifier.width(metrics.listPaneWidth).fillMaxHeight() else Modifier.fillMaxSize())
             .onGloballyPositioned { rootOrigin = it.positionInWindow(); rootBottom = rootOrigin.y + it.size.height }
             // Hold any active profile row still until longPressTimeout to lift and drag-reorder.
             .pointerInput(Unit) {
@@ -415,16 +426,19 @@ fun LibraryScreen(
             Modifier.fillMaxSize(),
             state = listState,
             contentPadding = PaddingValues(top = top, bottom = bottom + 8.dp),
-            verticalArrangement = BottomPinnedFooterArrangement,
+            verticalArrangement = if (metrics.isTwoPane) Arrangement.Top else BottomPinnedFooterArrangement,
         ) {
             item(key = "header") {
                 LibraryHeader(model, device, onDac, actions, reorder, primaryUnknown, unknownAlways)
             }
-            if (!reorder) item(key = "actions") {
+            item(key = "actions") {
                 LibraryActionBar(
+                    reorder = reorder,
+                    canReorder = active.size > 1,
                     onNewProfile = { openId = null; actions.newProfile() },
                     onSyncAll = { openId = null; actions.syncAll() },
                     onBackup = { openId = null; actions.backup() },
+                    onToggleReorder = { openId = null; onReorder(!reorder) },
                     modifier = Modifier.padding(horizontal = SIDE).padding(bottom = Grid.GAP),
                 )
             }
@@ -441,7 +455,7 @@ fun LibraryScreen(
                 }
             }
             // the list's item indexes of the two blocks, from the same conditions that emit the items above them
-            val blockIndex = 1 + (if (reorder) 0 else 1 + io.github.tom3k5.headphonesshapepeq.usb.TestWatch.cards.size + unknown.count { it.likelyEq })
+            val blockIndex = 2 + (if (reorder) 0 else io.github.tom3k5.headphonesshapepeq.usb.TestWatch.cards.size + unknown.count { it.likelyEq })
             val archiveIndex = blockIndex + 2
             if (active.isNotEmpty()) item(key = "block") {
                 val blockShadow = rememberLiftAnyHeight(BLOCK, Lift.CARD)
@@ -465,7 +479,7 @@ fun LibraryScreen(
                             val savedBands = model.savedBands(p)
                             val canRevert = model.canRevertToSent(p)
                             val isOnDac = p.id in onDac
-                            val isCurrent = p.id == model.currentId
+                            val isCurrent = if (metrics.isTwoPane) p.id == inspectedProfile?.id else p.id == model.currentId
                             val onDacNote = if (isOnDac) simplifiedNote(sender.simplifiedOnDac(model.savedProfile(p))) else null
                             val rowActions = remember(p.id, p.name, actions) {
                                 listOf(
@@ -483,7 +497,12 @@ fun LibraryScreen(
                             val onMoveUp = remember(model, p.id, i) { if (i > 0) ({ model.moveActive(p.id, i - 1) }) else null }
                             val onMoveDown = remember(model, p.id, i, active.lastIndex) { if (i < active.lastIndex) ({ model.moveActive(p.id, i + 1) }) else null }
                             val onOpen = remember(p.id) { { side: Side -> if (side != Side.NONE) { openId = p.id; openSide = side } else if (openId == p.id) openId = null } }
-                            val onTap = remember<() -> Unit>(actions, p.id) { { actions.choose(pNow.value) } }
+                            val onTap = remember<() -> Unit>(actions, p.id, metrics.isTwoPane) {
+                                {
+                                    if (metrics.isTwoPane) inspectedId = pNow.value.id
+                                    else actions.choose(pNow.value)
+                                }
+                            }
                             val fullAction = remember(actions, p.id, p.name) { { actions.archive(pNow.value) } }
                             val leftFull = remember(actions, p.id) { { actions.overwriteSent(pNow.value) } }
                             SwipeRow(
@@ -569,12 +588,17 @@ fun LibraryScreen(
                                         )
                                     }
                                     val onOpen = remember(p.id) { { side: Side -> if (side != Side.NONE) { openId = p.id; openSide = side } else if (openId == p.id) openId = null } }
-                                    val onTap = remember<() -> Unit>(actions, p.id) { { actions.choose(pNow.value) } }
+                                    val onTap = remember<() -> Unit>(actions, p.id, metrics.isTwoPane) {
+                                        {
+                                            if (metrics.isTwoPane) inspectedId = pNow.value.id
+                                            else actions.choose(pNow.value)
+                                        }
+                                    }
                                     val fullAction = remember(actions, p.id) { { actions.restore(pNow.value) } }
                                     SwipeRow(
                                         modifier = Modifier.layoutId(i),
                                         row = rowDisplay,
-                                        current = false,
+                                        current = metrics.isTwoPane && p.id == inspectedProfile?.id,
                                         onDac = p.id in onDac,
                                         onDacNote = if (p.id in onDac) simplifiedNote(sender.simplifiedOnDac(model.savedProfile(p))) else null,
                                         saved = model.savedBands(p),
@@ -599,38 +623,206 @@ fun LibraryScreen(
                     }
                 }
             }
-            item(key = "library_settings") {
-                AnimatedVisibility(!reorder, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
-                    LibrarySettingsSection(optionW = optionW)
+            if (!metrics.isTwoPane) {
+                item(key = "library_settings") {
+                    androidx.compose.animation.AnimatedVisibility(visible = !reorder, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
+                        LibrarySettingsSection(optionW = optionW)
+                    }
                 }
-            }
-            item(key = "foot") {
-                AnimatedVisibility(!reorder, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
-                    LibraryBottomFooter(
-                        showProRow = showProRow,
-                        isPro = isPro,
-                        onUpgradePro = { openId = null; actions.upgradePro() },
-                        onAbout = { openId = null; actions.licences() },
-                        onSupportOpenFailed = { url -> actions.notice(UiText.res(R.string.support_open_failed, url)) },
-                    )
+                item(key = "foot") {
+                    androidx.compose.animation.AnimatedVisibility(visible = !reorder, enter = fadeIn(tween(220)), exit = fadeOut(tween(220))) {
+                        LibraryBottomFooter(
+                            showProRow = showProRow,
+                            isPro = isPro,
+                            onUpgradePro = { openId = null; actions.upgradePro() },
+                            onAbout = { openId = null; actions.licences() },
+                            onSupportOpenFailed = { url -> actions.notice(UiText.res(R.string.support_open_failed, url)) },
+                        )
+                    }
                 }
             }
         }
     }
+    if (metrics.isTwoPane) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(1.dp)
+                .background(c.grid),
+        )
+        Column(
+            Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .padding(top = top)
+                .verticalScroll(detailScroll)
+                .padding(bottom = bottom + 12.dp)
+                .padding(horizontal = metrics.outerMargin)
+                .testTag("library_detail_pane"),
+            verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+        ) {
+            if (inspectedProfile != null) {
+                ProfileDetailCard(
+                    profile = inspectedProfile,
+                    model = model,
+                    onDac = inspectedProfile.id in onDac,
+                    onDacNote = if (inspectedProfile.id in onDac) simplifiedNote(sender.simplifiedOnDac(model.savedProfile(inspectedProfile))) else null,
+                    actions = actions,
+                )
+            }
+            LibrarySettingsSection(optionW = optionW, horizontalPadding = 0.dp)
+            LibraryBottomFooter(
+                showProRow = showProRow,
+                isPro = isPro,
+                onUpgradePro = { openId = null; actions.upgradePro() },
+                onAbout = { openId = null; actions.licences() },
+                onSupportOpenFailed = { url -> actions.notice(UiText.res(R.string.support_open_failed, url)) },
+                horizontalPadding = 0.dp,
+            )
+        }
+    }
+    }
 }
 
-/** Top action bar: prominent accent CTA to create/import a profile (long-press triggers Save All) alongside compact Backup. */
+/** Detail pane card for Material 3 List-Detail (Medium / Expanded): exposes curve preview and all Swipe L/P actions directly. */
+@Composable
+private fun ProfileDetailCard(
+    profile: Profile,
+    model: AppModel,
+    onDac: Boolean,
+    onDacNote: String?,
+    actions: LibraryActions,
+) {
+    val c = pal
+    val savedBands = model.savedBands(profile)
+    val edited = model.canRevertToSent(profile)
+    val isArchived = profile.archived
+    val preamp = runCatching { profile.effectivePreampDb(model.protocol.shelfForm) }.getOrNull()
+    val metaLine = buildList {
+        add(pluralStringResource(R.plurals.autoeq_fit_filters, savedBands.size, savedBands.size))
+        if (preamp != null) add("${stringResource(R.string.param_preamp)} ${oneDecimalDb(preamp)} dB")
+        if (onDac) add(onDacNote?.let { "${stringResource(R.string.library_on_dac)} · $it" } ?: stringResource(R.string.library_on_dac))
+        if (edited) add(stringResource(R.string.save_changes_title))
+        if (isArchived) add(stringResource(R.string.library_archive_header))
+    }.joinToString(" · ")
+
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .lift(BLOCK, Lift.CARD)
+            .clip(BLOCK)
+            .background(c.surface)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(Radii.M))
+                    .background(c.surface2),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    ProfileIcons.of(profile.icon),
+                    contentDescription = null,
+                    tint = c.accent,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(profile.name, style = Type.profileTitle, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (profile.subtitle.isNotBlank()) {
+                    Text(profile.subtitle, style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Text(metaLine, style = Type.small, color = if (onDac || edited) c.accent else c.textMute, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(96.dp)
+                .clip(RoundedCornerShape(Radii.M))
+                .background(c.track)
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            ResponseThumb(savedBands, model.protocol.shelfForm, c.accent, Modifier.fillMaxSize())
+        }
+        AppButton(
+            text = stringResource(R.string.library_detail_open_eq),
+            onClick = { actions.choose(profile) },
+            modifier = Modifier.fillMaxWidth().testTag("detail_open_eq"),
+            primary = true,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+            AppButton(
+                text = stringResource(R.string.library_detail_edit_export),
+                onClick = { actions.edit(profile.id) },
+                modifier = Modifier.weight(1f).testTag("detail_edit"),
+            )
+            if (!isArchived) {
+                AppButton(
+                    text = stringResource(R.string.library_action_save),
+                    onClick = { actions.saveEdited(profile) },
+                    enabled = edited,
+                    modifier = Modifier.weight(1f).testTag("detail_save"),
+                )
+            } else {
+                AppButton(
+                    text = stringResource(R.string.library_action_unarchive),
+                    onClick = { actions.restore(profile) },
+                    modifier = Modifier.weight(1f).testTag("detail_unarchive"),
+                )
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+            if (!isArchived) {
+                AppButton(
+                    text = stringResource(R.string.library_action_restore),
+                    onClick = { actions.restoreSent(profile) },
+                    enabled = edited,
+                    modifier = Modifier.weight(1f).testTag("detail_restore"),
+                )
+                AppButton(
+                    text = stringResource(R.string.library_action_archive),
+                    onClick = { actions.archive(profile) },
+                    modifier = Modifier.weight(1f).testTag("detail_archive"),
+                )
+            }
+            AppButton(
+                text = stringResource(R.string.library_action_delete),
+                onClick = { actions.delete(profile) },
+                modifier = Modifier.weight(1f).testTag("detail_delete"),
+            )
+        }
+    }
+}
+
+/** Top action bar: prominent accent CTA to create/import a profile (long-press triggers Save All), compact Backup, and Reorder toggle. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LibraryActionBar(
+    reorder: Boolean,
+    canReorder: Boolean,
     onNewProfile: () -> Unit,
     onSyncAll: () -> Unit,
     onBackup: () -> Unit,
+    onToggleReorder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val c = pal
     val haptics = LocalHaptics.current
     val shape = RoundedCornerShape(Radii.M)
+    if (reorder) {
+        AppButton(
+            text = stringResource(R.string.library_reorder_done),
+            onClick = { haptics.segTap(); onToggleReorder() },
+            modifier = modifier.fillMaxWidth().testTag("library_reorder_done"),
+            primary = true,
+        )
+        return
+    }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
         Box(
             Modifier
@@ -667,17 +859,37 @@ private fun LibraryActionBar(
                 .background(c.surface)
                 .border(1.dp, c.track, shape)
                 .clickable(role = Role.Button) { haptics.tap(); onBackup() }
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = 14.dp)
                 .testTag("library_backup"),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(
-                text = stringResource(R.string.library_backup),
+                text = stringResource(R.string.library_backup_short),
                 style = Type.segment.copy(color = c.text),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 autoSize = TextAutoSize.StepBased(minFontSize = 10.sp, maxFontSize = Type.segment.fontSize, stepSize = 1.sp),
             )
+        }
+        if (canReorder) {
+            Box(
+                Modifier
+                    .size(48.dp)
+                    .lift(shape, Lift.RAISED)
+                    .clip(shape)
+                    .background(c.surface)
+                    .border(1.dp, c.track, shape)
+                    .clickable(role = Role.Button) { haptics.segTap(); onToggleReorder() }
+                    .testTag("library_reorder"),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    MaterialIcons.Rounded.SwapVert,
+                    contentDescription = stringResource(R.string.library_reorder_short),
+                    tint = c.text,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }
@@ -703,12 +915,12 @@ private object BottomPinnedFooterArrangement : Arrangement.Vertical {
  * App settings card (USB auto-attach & Haptics) directly under the profile lists.
  */
 @Composable
-private fun LibrarySettingsSection(optionW: Dp) {
+private fun LibrarySettingsSection(optionW: Dp, horizontalPadding: Dp = SIDE) {
     val c = pal
     Column(
         Modifier
             .fillMaxWidth()
-            .padding(start = SIDE, end = SIDE, top = Grid.GROUP)
+            .padding(start = horizontalPadding, end = horizontalPadding, top = Grid.GROUP)
             .lift(BLOCK, Lift.CARD)
             .background(c.surface, BLOCK)
             .testTag("library_foot"),
@@ -729,6 +941,7 @@ private fun LibraryBottomFooter(
     onUpgradePro: () -> Unit,
     onAbout: () -> Unit,
     onSupportOpenFailed: (String) -> Unit,
+    horizontalPadding: Dp = SIDE,
 ) {
     val c = pal
     Column(Modifier.fillMaxWidth().padding(top = Grid.GROUP)) {
@@ -739,21 +952,21 @@ private fun LibraryBottomFooter(
                 primary = !isPro,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = SIDE)
+                    .padding(horizontal = horizontalPadding)
                     .padding(bottom = Grid.GAP)
                     .testTag("library_pro_button"),
             )
         }
         if (BuildConfig.SHOW_DONATE_LINKS) {
             SupportCoffeeCard(
-                modifier = Modifier.padding(horizontal = SIDE),
+                modifier = Modifier.padding(horizontal = horizontalPadding),
                 onOpenFailed = onSupportOpenFailed,
             )
         }
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = SIDE)
+                .padding(horizontal = horizontalPadding)
                 .height(Grid.ROW)
                 .clip(BLOCK)
                 .clickable(onClick = onAbout)

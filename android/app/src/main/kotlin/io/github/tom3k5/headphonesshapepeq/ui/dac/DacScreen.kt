@@ -66,11 +66,10 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.tom3k5.headphonesshapepeq.core.AutoEqCatalog
-import io.github.tom3k5.headphonesshapepeq.core.BuildChannel
 import io.github.tom3k5.headphonesshapepeq.core.DeviceSpecSummary
 import io.github.tom3k5.headphonesshapepeq.core.DeviceSpecs
 import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
-import io.github.tom3k5.headphonesshapepeq.core.Proven
+import io.github.tom3k5.headphonesshapepeq.ui.layout.LocalAdaptiveMetrics
 import io.github.tom3k5.headphonesshapepeq.core.native.DacSetting
 import io.github.tom3k5.headphonesshapepeq.core.native.FamilySettings
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.SheetFrame
@@ -109,6 +108,7 @@ import io.github.tom3k5.headphonesshapepeq.ui.tune.VALUE_W
 import io.github.tom3k5.headphonesshapepeq.ui.tune.waitUp
 import io.github.tom3k5.headphonesshapepeq.usb.DeviceController
 import io.github.tom3k5.headphonesshapepeq.usb.Link
+import io.github.tom3k5.headphonesshapepeq.usb.ResetUi
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -174,7 +174,7 @@ internal fun DacScreen(
     val settings = device.dacSettings
     val name = target.caps.name
     val preview = device.dacIsPreview
-    val review = Proven.channel == BuildChannel.PERF
+    val metrics = LocalAdaptiveMetrics.current
     val blocked = { label: String -> UiText.res(R.string.dac_not_sent_read_only, UiText.Core(label)) }
     // While waiting for USB permission (NEEDS_PERMISSION), tapping a control asks to connect instead of claiming the setting is read only.
     val onControlBlocked: (DacSetting) -> Unit = { s -> if (device.tapToConnect) device.connect() else onNotSent(blocked(s.label)) }
@@ -269,81 +269,169 @@ internal fun DacScreen(
     }
     // The scroll area starts under the status bar (rows never draw behind the clock) and ends above the footer strip; a new DAC starts at the top.
     val scroll = remember(target) { ScrollState(0) }
+    val leftScroll = remember(target) { ScrollState(0) }
+    val rightScroll = remember(target) { ScrollState(0) }
     val bottomPad = bottom + FOOTER_H + Grid.GAP
-    Box(Modifier.fillMaxSize()) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(top = top)
-                .verticalScroll(scroll)
-                .padding(bottom = bottomPad)
-                .padding(horizontal = Grid.SIDE),
-            verticalArrangement = Arrangement.spacedBy(Grid.GAP),
-        ) {
-            // DAC SETTINGS - 48 kHz - FW 1.2.0: a part the DAC did not answer is left out
-            val infoParts = target.info.mapNotNull { i -> valueOf(i.id)?.let(i.format) }.toMutableList()
-            val snapshotFw = if (!preview) device.snapshot?.firmware?.trim()?.takeIf { it.isNotEmpty() && it.first().isDigit() } else null
-            if (target.info.none { it.id == "fw" || it.id == "fw2" } && snapshotFw != null) {
-                infoParts.add("FW $snapshotFw")
+
+    // DAC SETTINGS - 48 kHz - FW 1.2.0: a part the DAC did not answer is left out
+    val infoParts = target.info.mapNotNull { i -> valueOf(i.id)?.let(i.format) }.toMutableList()
+    val snapshotFw = if (!preview) device.snapshot?.firmware?.trim()?.takeIf { it.isNotEmpty() && it.first().isDigit() } else null
+    if (target.info.none { it.id == "fw" || it.id == "fw2" } && snapshotFw != null) {
+        infoParts.add("FW $snapshotFw")
+    }
+    val firmware = target.info.firstOrNull { it.id == "fw" || it.id == "fw2" }
+        ?.let { i -> valueOf(i.id)?.let(i.format) }
+        ?.removePrefix("FW ")
+        ?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: snapshotFw
+    val header = (listOf(stringResource(R.string.dac_settings_header)) + infoParts.map { CoreText.translate(context, it) }).joinToString(" · ")
+    val offersFlatEq = !preview && !target.eqReadOnly && !device.slotPicker &&
+        target.settings.none { it.id == FamilySettings.EQ_SWITCH || it.id == FamilySettings.PRESET } &&
+        target.moondrop == null
+    val offersReset = device.resetOffered && device.resetEnabled
+    val orderedSettings = remember(settings) { orderDacSettings(settings) }
+    val settingsPass = device.settingsPasses
+
+    val renderConnectAndNotices: @Composable () -> Unit = {
+        if (target.moondrop?.freedspMini == true) Text(
+            UiText.Core(io.github.tom3k5.headphonesshapepeq.core.native.MoondropCatalog.FREEDSP_MINI_NOTICE).asString(),
+            style = Type.small,
+            color = c.textDim,
+            modifier = Modifier.padding(start = 6.dp).testTag("dac_read_only_note"),
+        )
+        if (target.gen1?.testerWrite == true || target.ktMicro?.testerWrite == true || target.fiioTesterWrite) {
+            OwnRiskNotice(Modifier.padding(start = 6.dp), align = TextAlign.Start)
+        }
+        if (!preview && device.tapToConnect) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .lift(CARD)
+                    .background(c.surface, CARD)
+                    .padding(16.dp)
+                    .testTag("dac_connect_card"),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(stringResource(R.string.onboarding_dac_permission), style = Type.small, color = c.textDim)
+                AppButton(
+                    stringResource(R.string.status_tap_to_connect),
+                    { device.connect() },
+                    Modifier.fillMaxWidth().testTag("dac_connect_button"),
+                    primary = true,
+                )
             }
-            val firmware = target.info.firstOrNull { it.id == "fw" || it.id == "fw2" }
-                ?.let { i -> valueOf(i.id)?.let(i.format) }
-                ?.removePrefix("FW ")
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?: snapshotFw
-            val header = (listOf(stringResource(R.string.dac_settings_header)) + infoParts.map { CoreText.translate(context, it) }).joinToString(" · ")
-            TabHeader(
-                title = name.uppercase(),
-                subtitle = header,
-                titleTag = "dac_title",
-                subtitleTag = "dac_header",
+        }
+    }
+
+    val renderAudioChain: @Composable () -> Unit = {
+        Text(
+            stringResource(R.string.dac_chain_title),
+            style = Type.paramLabel,
+            color = c.textDim,
+            modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+        )
+        AudioChainCard(
+            target = target,
+            slotCount = device.pickerSlots.size,
+            slotNames = device.slotNames,
+            firmware = firmware,
+            headphone = connectedHeadphone,
+            dacName = name,
+            onPickHeadphones = onPickHeadphones,
+        )
+        (device.snapshot?.familyState as? io.github.tom3k5.headphonesshapepeq.core.native.FamilyState.FreeDspMini)?.let { mini ->
+            Text(
+                mini.pageLines().joinToString("\n") { CoreText.translate(context, it) },
+                style = Type.small,
+                color = c.textDim,
+                modifier = Modifier.padding(start = 6.dp, top = 4.dp).testTag("dac_mini_read"),
             )
-            // the FreeDSP Mini: the page says what the build writes (Custom EQ, slot 7, only); its slot and PRE GAIN rows below stay read only
-            if (target.moondrop?.freedspMini == true) Text(UiText.Core(io.github.tom3k5.headphonesshapepeq.core.native.MoondropCatalog.FREEDSP_MINI_NOTICE).asString(), style = Type.small, color = c.textDim, modifier = Modifier.padding(start = 6.dp).testTag("dac_read_only_note"))
-            // a cable nobody has written yet (the MAY while MoondropGen1Catalog.MAY_TESTER_WRITE), and the FiiO Air Link while its record was unverified (FiioAirLink.testerWrite; the Kiwi Ears AD1 Pro was confirmed in 1.9.6-test4 and the Air Link in 1.9.6-test7, neither has the notice now): the risk notice of an added DAC (TestDacPage), gone with the switch or with the first confirmed send
-            if (target.gen1?.testerWrite == true || target.ktMicro?.testerWrite == true || target.fiioTesterWrite) OwnRiskNotice(Modifier.padding(start = 6.dp), align = TextAlign.Start)
-            if (!preview && device.tapToConnect) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .lift(CARD)
-                        .background(c.surface, CARD)
-                        .padding(16.dp)
-                        .testTag("dac_connect_card"),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(stringResource(R.string.onboarding_dac_permission), style = Type.small, color = c.textDim)
-                    AppButton(
-                        stringResource(R.string.status_tap_to_connect),
-                        { device.connect() },
-                        Modifier.fillMaxWidth().testTag("dac_connect_button"),
-                        primary = true,
-                    )
+        }
+    }
+
+    val renderHardwareSettings: @Composable () -> Unit = {
+        if (orderedSettings.isNotEmpty()) {
+            Text(
+                stringResource(R.string.dac_settings_header),
+                style = Type.paramLabel,
+                color = c.textDim,
+                modifier = Modifier.padding(start = 6.dp, top = 2.dp),
+            )
+        }
+        orderedSettings.forEachIndexed { i, s ->
+            val shown: Shown
+            val value: Int?
+            if (preview) {
+                value = local[s.id]
+                shown = if (value != null) Shown.VALUE else Shown.NONE
+            } else if (s.read == null) {
+                value = null; shown = Shown.NONE
+            } else if (device.link != Link.CONNECTED) {
+                value = null; shown = Shown.PENDING
+            } else {
+                val r = pending[s.id] ?: device.settingValues[s.id]?.value
+                value = r
+                shown = when {
+                    r != null -> Shown.VALUE
+                    s.id == FamilySettings.SAMPLE_FORMAT && device.settingValues[s.id]?.note != null -> Shown.NONE
+                    device.settingsRead -> Shown.NO_REPLY
+                    else -> Shown.PENDING
                 }
             }
-            DeviceCapabilitiesCard(
-                target = target,
-                slotCount = device.pickerSlots.size,
-                slotNames = device.slotNames,
-                firmware = firmware,
+            val dim = shown == Shown.NONE || (shown == Shown.PENDING && device.link != Link.CONNECTED)
+            val levelMax = s.maxFor { id -> valueOf(id) }
+            val epoch = device.connectionEpoch
+            val scaleChange = edits.scaleChange
+            val writable = !preview && s.writeEnabled && s.read != null && device.link == Link.CONNECTED
+            val groupGap = if (i > 0 && hasDacSectionBreakBefore(orderedSettings, i)) SECTION_EXTRA else 0.dp
+            if (s.kind == SettingKind.CHOICE && s.inlineChoice) InlineChoice(
+                s, value, preview || writable, dim,
+                onPick = { v -> pick(s, v) },
+                onBlocked = { onControlBlocked(s) },
+                modifier = Modifier.padding(top = groupGap),
+            ) else SettingRow(
+                s, value, shown, dim, preview || writable, levelMax,
+                detail = when {
+                    target.fosi == null -> null
+                    s.id == FamilySettings.UPSAMPLING -> stringResource(R.string.ds3_upsampling)
+                    s.id == FamilySettings.LED_COLOUR || s.id == FamilySettings.SAMPLE_FORMAT -> device.settingValues[s.id]?.note
+                    else -> null
+                },
+                canDrag = check@{
+                    if (device.connectionEpoch != epoch || device.dacIsPreview != preview || device.dacTarget != target) return@check false
+                    if (preview) return@check true
+                    if (device.link != Link.CONNECTED) return@check false
+                    val reading = device.settingValues[s.id] ?: return@check false
+                    val read = reading.value ?: return@check false
+                    val rule = s.maxRule ?: return@check true
+                    val steps = device.settingValues[rule.settingId]?.value ?: return@check false
+                    scaleChange == edits.scaleChange && rule.settingId !in pending && !device.settingsReading &&
+                        settingsPass > edits.volumeHeldThroughPass && rule.maxima.getOrNull(steps) == levelMax && read in s.min..levelMax
+                },
+                onMove = { v -> if (preview) local[s.id] = v else pending[s.id] = v },
+                onCommit = { v -> if (preview) onSettingCommitted(s.id, v) else send(s, v) },
+                onCancel = { if (!preview) { pending.remove(s.id); sending[s.id]?.let { pending[s.id] = it.second } } },
+                onPick = { v -> pick(s, v) },
+                onBlocked = { onControlBlocked(s) },
+                onOpen = { if (!preview && device.tapToConnect) device.connect() else choosing = s.id },
+                modifier = Modifier.padding(top = groupGap),
             )
-            // the FreeDSP Mini: what was read (firmware, slot, pre-gain, every band) as plain text, so a user without adb can screenshot it; it wraps and the page scrolls
-            (device.snapshot?.familyState as? io.github.tom3k5.headphonesshapepeq.core.native.FamilyState.FreeDspMini)?.let { mini ->
-                Text(mini.pageLines().joinToString("\n") { CoreText.translate(context, it) }, style = Type.small, color = c.textDim, modifier = Modifier.padding(start = 6.dp, top = 8.dp).testTag("dac_mini_read"))
-            }
-            if (device.resetOffered && device.resetEnabled) ResetRow(
-                connected = device.link == Link.CONNECTED,
-                tapToConnect = device.tapToConnect,
-                sending = device.busy || device.transferring,
-                onConnect = { device.connect() },
-                onHoldComplete = { device.askFactoryReset() },
-                onQuickTap = { onNotSent(UiText.res(R.string.dac_factory_reset_hold_hint)) },
+            if (s.id == VolumeTrim.ID) Text(
+                stringResource(R.string.dac_max_volume_note), style = Type.small, color = c.textDim,
+                modifier = Modifier.padding(start = 6.dp).testTag("dac_note_${s.id}"),
             )
-            // Single-slot writable DACs without a Default/Bypass slot or EQ switch (e.g. TRN Black Pearl): turn off active EQ by writing 0 dB flat.
-            val offersFlatEq = !preview && !target.eqReadOnly && !device.slotPicker &&
-                target.settings.none { it.id == FamilySettings.EQ_SWITCH || it.id == FamilySettings.PRESET } &&
-                target.moondrop == null
+        }
+    }
+
+    val renderSafety: @Composable () -> Unit = {
+        if (offersFlatEq || offersReset) {
+            Text(
+                stringResource(R.string.dac_safety_title),
+                style = Type.paramLabel,
+                color = c.textDim,
+                modifier = Modifier.padding(start = 6.dp, top = SECTION_EXTRA),
+            )
             if (offersFlatEq) {
                 val snap = if (device.link == Link.CONNECTED) device.snapshot else null
                 val hasCustomCurve = remember(snap) { snap?.hasActiveEqCurve() }
@@ -357,85 +445,85 @@ internal fun DacScreen(
                     onQuickTap = { onNotSent(UiText.res(R.string.dac_flat_eq_hold_hint)) },
                 )
             }
-            // Order settings ergonomically: top block (capabilities, reset, DAC sound), then Section 1 (peripheral controls:
-            // balance, mic, etc.), then Section 2 (sound/mode controls: amp class, gain, filter, volume), then Section 3 (headphones at the bottom).
-            val orderedSettings = remember(settings) { orderDacSettings(settings) }
-            val settingsPass = device.settingsPasses
-            orderedSettings.forEachIndexed { i, s ->
-                val shown: Shown
-                val value: Int?
-                if (preview) {
-                    value = local[s.id]
-                    shown = if (value != null) Shown.VALUE else Shown.NONE
-                } else if (s.read == null) {
-                    value = null; shown = Shown.NONE
-                } else if (device.link != Link.CONNECTED) {
-                    value = null; shown = Shown.PENDING
-                } else {
-                    val r = pending[s.id] ?: device.settingValues[s.id]?.value
-                    value = r
-                    shown = when {
-                        r != null -> Shown.VALUE
-                        s.id == FamilySettings.SAMPLE_FORMAT && device.settingValues[s.id]?.note != null -> Shown.NONE // format answered, rate unknown
-                        device.settingsRead -> Shown.NO_REPLY
-                        else -> Shown.PENDING
-                    }
-                }
-                val dim = shown == Shown.NONE || (shown == Shown.PENDING && device.link != Link.CONNECTED)
-                // the slider top may follow another setting (the Tiny A volume follows VOLUME STEPS); no reply there = the setting's own max
-                val levelMax = s.maxFor { id -> valueOf(id) }
-                val epoch = device.connectionEpoch
-                val scaleChange = edits.scaleChange
-                // preview: the controls move locally; real DAC: only a setting that passed the write self-test (writeVerified) or, in a review build, any row with a write frame is sent
-                val writable = !preview && s.writeEnabled && s.read != null && device.link == Link.CONNECTED
-                val groupGap = if (hasDacSectionBreakBefore(orderedSettings, i)) SECTION_EXTRA else 0.dp
-                if (s.kind == SettingKind.CHOICE && s.inlineChoice) InlineChoice(
-                    s, value, preview || writable, dim,
-                    onPick = { v -> pick(s, v) },
-                    onBlocked = { onControlBlocked(s) },
-                    modifier = Modifier.padding(top = groupGap),
-                ) else SettingRow(
-                    s, value, shown, dim, preview || writable, levelMax,
-                    detail = when {
-                        target.fosi == null -> null
-                        s.id == FamilySettings.UPSAMPLING -> stringResource(R.string.ds3_upsampling)
-                        s.id == FamilySettings.LED_COLOUR || s.id == FamilySettings.SAMPLE_FORMAT -> device.settingValues[s.id]?.note
-                        else -> null
-                    },
-                    // This predicate is retained from touch-down and checked again at lift, even before recomposition.
-                    canDrag = check@{
-                        if (device.connectionEpoch != epoch || device.dacIsPreview != preview || device.dacTarget != target) return@check false
-                        if (preview) return@check true
-                        if (device.link != Link.CONNECTED) return@check false
-                        val reading = device.settingValues[s.id] ?: return@check false
-                        val read = reading.value ?: return@check false
-                        val rule = s.maxRule ?: return@check true
-                        val steps = device.settingValues[rule.settingId]?.value ?: return@check false
-                        scaleChange == edits.scaleChange && rule.settingId !in pending && !device.settingsReading &&
-                            settingsPass > edits.volumeHeldThroughPass && rule.maxima.getOrNull(steps) == levelMax && read in s.min..levelMax
-                    },
-                    onMove = { v -> if (preview) local[s.id] = v else pending[s.id] = v },
-                    // let go on the value the DAC holds: still through the queue, so a write of this row that waits is replaced (the controller sends nothing for it)
-                    onCommit = { v -> if (preview) onSettingCommitted(s.id, v) else send(s, v) },
-                    // a drag the system took away (no lift) sends nothing: the control goes back to the write still waiting for this row, else to what the DAC holds
-                    onCancel = { if (!preview) { pending.remove(s.id); sending[s.id]?.let { pending[s.id] = it.second } } },
-                    onPick = { v -> pick(s, v) },
-                    onBlocked = { onControlBlocked(s) },
-                    onOpen = { if (!preview && device.tapToConnect) device.connect() else choosing = s.id },
-                    modifier = Modifier.padding(top = groupGap),
-                )
-                // MAX VOLUME is not a register of its own: one line says what it does (owner's sketch A, 25.11.2026)
-                if (s.id == VolumeTrim.ID) Text(
-                    stringResource(R.string.dac_max_volume_note), style = Type.small, color = c.textDim,
-                    modifier = Modifier.padding(start = 6.dp).testTag("dac_note_${s.id}"),
+            if (offersReset) {
+                val resetRunning = device.resetUi is ResetUi.Running || device.resetUi == ResetUi.Restoring
+                ResetRow(
+                    connected = device.link == Link.CONNECTED && !device.busy && !device.transferring,
+                    tapToConnect = device.tapToConnect,
+                    sending = resetRunning,
+                    onConnect = { device.connect() },
+                    onHoldComplete = { device.askFactoryReset() },
+                    onQuickTap = { onNotSent(UiText.res(R.string.dac_factory_reset_hold_hint)) },
                 )
             }
-            HeadphonesRow(
-                headphone = connectedHeadphone,
-                dacName = name,
-                onClick = onPickHeadphones,
-                modifier = Modifier.padding(top = SECTION_EXTRA),
-            )
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        if (metrics.isTwoPane) {
+            // Material 3 Feed / 2-Column Adaptive Grid: Left = Audio Chain + Safety, Right = Hardware Controls.
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = top)
+                    .padding(horizontal = metrics.outerMargin),
+                verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+            ) {
+                TabHeader(
+                    title = name.uppercase(),
+                    subtitle = header,
+                    titleTag = "dac_title",
+                    subtitleTag = "dac_header",
+                )
+                Row(
+                    Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(metrics.paneGap),
+                ) {
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(leftScroll)
+                            .padding(bottom = bottomPad),
+                        verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+                    ) {
+                        renderConnectAndNotices()
+                        renderAudioChain()
+                        renderSafety()
+                    }
+                    Column(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .verticalScroll(rightScroll)
+                            .padding(bottom = bottomPad),
+                        verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+                    ) {
+                        renderHardwareSettings()
+                    }
+                }
+            }
+        } else {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .padding(top = top)
+                    .verticalScroll(scroll)
+                    .padding(bottom = bottomPad)
+                    .padding(horizontal = metrics.outerMargin),
+                verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+            ) {
+                TabHeader(
+                    title = name.uppercase(),
+                    subtitle = header,
+                    titleTag = "dac_title",
+                    subtitleTag = "dac_header",
+                )
+                renderConnectAndNotices()
+                renderAudioChain()
+                renderHardwareSettings()
+                renderSafety()
+            }
         }
         confirmMode?.let { (row, value) ->
             val choice = CoreText.translate(context, row.options[value])
@@ -894,13 +982,16 @@ private fun HeadphonesRow(
     }
 }
 
-/** Compact hardware capabilities & limits card (bands, filter types, gain/preamp bounds, DSP rate, slots) for connected/preview DACs. */
+/** Unified Audio Chain card: expandable 1-line DAC hardware capabilities + OPRA connected headphone model. */
 @Composable
-private fun DeviceCapabilitiesCard(
+private fun AudioChainCard(
     target: DeviceTarget,
     slotCount: Int,
     slotNames: Boolean,
-    firmware: String? = null,
+    firmware: String?,
+    headphone: AutoEqCatalog.Entry?,
+    dacName: String,
+    onPickHeadphones: () -> Unit,
 ) {
     val c = pal
     val haptics = LocalHaptics.current
@@ -909,6 +1000,9 @@ private fun DeviceCapabilitiesCard(
     }
     var expanded by remember(target) { mutableStateOf(false) }
     val rateKhz = (summary.sampleRateHz / 1000).coerceAtLeast(1)
+    val well = RoundedCornerShape(Radii.M)
+    val leftValue = headphone?.formFactor?.uppercase() ?: stringResource(R.string.dac_headphones_default_short)
+    val rightText = headphone?.name ?: dacName
 
     Column(
         Modifier
@@ -916,36 +1010,108 @@ private fun DeviceCapabilitiesCard(
             .lift(CARD)
             .clip(CARD)
             .background(c.surface)
-            .animateContentSize()
-            .clickable { haptics.tap(); expanded = !expanded }
-            .padding(horizontal = Grid.TEXT, vertical = 12.dp)
-            .testTag("dac_specs_card"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .animateContentSize(),
     ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.dac_specs_title), style = Type.paramLabel, color = c.textDim, maxLines = 1)
-                Text(
-                    pluralStringResource(R.plurals.dac_specs_summary_line, summary.bandCount, summary.bandCount, summary.filterCodes, rateKhz),
-                    style = Type.segment,
-                    color = c.text,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .clickable { haptics.tap(); expanded = !expanded }
+                .padding(horizontal = Grid.TEXT, vertical = 12.dp)
+                .testTag("dac_specs_card"),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.dac_specs_title), style = Type.paramLabel, color = c.textDim, maxLines = 1)
+                    Text(
+                        pluralStringResource(R.plurals.dac_specs_summary_line, summary.bandCount, summary.bandCount, summary.filterCodes, rateKhz),
+                        style = Type.segment,
+                        color = c.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (summary.uac1Only) {
+                    SpecsBadge(stringResource(R.string.dac_specs_uac1_badge))
+                } else if (summary.readOnly) {
+                    SpecsBadge(stringResource(R.string.dac_specs_read_only_badge))
+                }
+                Icon(
+                    if (expanded) MaterialIcons.Rounded.ExpandLess else MaterialIcons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    tint = c.textDim,
                 )
             }
-            if (summary.uac1Only) {
-                SpecsBadge(stringResource(R.string.dac_specs_uac1_badge))
-            } else if (summary.readOnly) {
-                SpecsBadge(stringResource(R.string.dac_specs_read_only_badge))
+            if (expanded) {
+                SpecsDetailGrid(summary, rateKhz, firmware)
             }
-            Icon(
-                if (expanded) MaterialIcons.Rounded.ExpandLess else MaterialIcons.Rounded.ExpandMore,
-                contentDescription = null,
-                tint = c.textDim,
-            )
         }
-        if (expanded) {
-            SpecsDetailGrid(summary, rateKhz, firmware)
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.grid))
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(Grid.ROW)
+                .padding(start = Grid.TEXT)
+                .testTag("dac_row_headphones"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.width(VALUE_W - Grid.TEXT).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                Column(verticalArrangement = Arrangement.Center) {
+                    BasicText(
+                        stringResource(R.string.dac_headphones),
+                        style = Type.paramLabel.copy(
+                            color = c.textDim,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 5.sp, maxFontSize = Type.paramLabel.fontSize, stepSize = 0.5.sp),
+                    )
+                    androidx.compose.foundation.layout.Spacer(Modifier.height(1.dp))
+                    BasicText(
+                        leftValue,
+                        style = Type.value.copy(
+                            color = c.text,
+                            platformStyle = PlatformTextStyle(includeFontPadding = false),
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = Type.value.fontSize, stepSize = 1.sp),
+                    )
+                }
+            }
+            Box(Modifier.weight(1f).fillMaxHeight().padding(Grid.INSET)) {
+                Row(
+                    Modifier
+                        .fillMaxSize()
+                        .clip(well)
+                        .background(c.track)
+                        .sink(well)
+                        .clickable { haptics.tap(); onPickHeadphones() }
+                        .padding(horizontal = Grid.TEXT)
+                        .testTag("dac_choice_headphones"),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.CenterStart) {
+                        BasicText(
+                            rightText,
+                            style = Type.segment.copy(
+                                color = if (headphone != null) c.text else c.textDim,
+                                lineHeight = Type.segment.fontSize,
+                                platformStyle = PlatformTextStyle(includeFontPadding = false),
+                                lineHeightStyle = LineHeightStyle(
+                                    alignment = LineHeightStyle.Alignment.Center,
+                                    trim = LineHeightStyle.Trim.Both,
+                                ),
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            autoSize = TextAutoSize.StepBased(minFontSize = Type.small.fontSize, maxFontSize = Type.segment.fontSize, stepSize = 1.sp),
+                        )
+                    }
+                    Icon(MaterialIcons.Outlined.ExpandMore, contentDescription = null, tint = c.textDim)
+                }
+            }
         }
     }
 }
@@ -1279,6 +1445,7 @@ private fun OfflineDacPage(
     bottom: Dp,
 ) {
     val c = pal
+    val metrics = LocalAdaptiveMetrics.current
     val bottomPad = bottom + FOOTER_H + Grid.GAP
     Column(
         Modifier
@@ -1286,7 +1453,7 @@ private fun OfflineDacPage(
             .padding(top = top)
             .verticalScroll(rememberScrollStateCompat())
             .padding(bottom = bottomPad)
-            .padding(horizontal = Grid.SIDE),
+            .padding(horizontal = metrics.outerMargin),
         verticalArrangement = Arrangement.spacedBy(Grid.GAP),
     ) {
         TabHeader(
@@ -1295,29 +1462,61 @@ private fun OfflineDacPage(
             titleTag = "dac_title",
         )
 
-        HeadphonesRow(
-            headphone = connectedHeadphone,
-            dacName = dacName,
-            onClick = onPickHeadphones,
-        )
+        if (metrics.isTwoPane) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(metrics.paneGap)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+                    Text(stringResource(R.string.dac_chain_title), style = Type.paramLabel, color = c.textDim, modifier = Modifier.padding(start = 6.dp))
+                    HeadphonesRow(
+                        headphone = connectedHeadphone,
+                        dacName = dacName,
+                        onClick = onPickHeadphones,
+                    )
+                }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .lift(CARD)
+                        .background(c.surface, CARD)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Text(stringResource(R.string.dac_offline_title), style = Type.rowName, color = c.text)
+                    Text(stringResource(R.string.dac_offline_detail), style = Type.small, color = c.textDim)
+                    if (device.tapToConnect) {
+                        AppButton(
+                            stringResource(R.string.status_tap_to_connect),
+                            { device.connect() },
+                            Modifier.fillMaxWidth().padding(top = 6.dp),
+                            primary = true,
+                        )
+                    }
+                }
+            }
+        } else {
+            HeadphonesRow(
+                headphone = connectedHeadphone,
+                dacName = dacName,
+                onClick = onPickHeadphones,
+            )
 
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .lift(CARD)
-                .background(c.surface, CARD)
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(stringResource(R.string.dac_offline_title), style = Type.rowName, color = c.text)
-            Text(stringResource(R.string.dac_offline_detail), style = Type.small, color = c.textDim)
-            if (device.tapToConnect) {
-                AppButton(
-                    stringResource(R.string.status_tap_to_connect),
-                    { device.connect() },
-                    Modifier.fillMaxWidth().padding(top = 6.dp),
-                    primary = true,
-                )
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .lift(CARD)
+                    .background(c.surface, CARD)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(stringResource(R.string.dac_offline_title), style = Type.rowName, color = c.text)
+                Text(stringResource(R.string.dac_offline_detail), style = Type.small, color = c.textDim)
+                if (device.tapToConnect) {
+                    AppButton(
+                        stringResource(R.string.status_tap_to_connect),
+                        { device.connect() },
+                        Modifier.fillMaxWidth().padding(top = 6.dp),
+                        primary = true,
+                    )
+                }
             }
         }
     }

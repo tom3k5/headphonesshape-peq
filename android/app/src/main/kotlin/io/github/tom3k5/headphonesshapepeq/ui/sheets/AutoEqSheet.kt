@@ -20,8 +20,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -36,15 +34,12 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberBottomSheetState
+import io.github.tom3k5.headphonesshapepeq.ui.layout.AdaptiveSheetHost
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -57,7 +52,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -85,7 +79,6 @@ import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
@@ -310,7 +303,6 @@ private fun CatalogRefreshButton(
 /**
  * Picks which headphone/IEM model is plugged into the connected DAC (saved per DAC and used as the default in [AutoEqSheet]).
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun HeadphonePickerSheet(
     model: AppModel,
@@ -324,66 +316,60 @@ fun HeadphonePickerSheet(
     val c = pal
     val context = LocalContext.current
     val haptics = LocalHaptics.current
-    val scope = rememberCoroutineScope()
-    val state = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     val index = rememberAutoEqIndexState()
     val myItems = rememberMyHeadphoneItems(model, index.entries, maxItems = featureGate.maxMyHeadphones)
 
-    ModalBottomSheet(onDismissRequest = onDone, sheetState = state, dragHandle = null) {
-        DoneHandle { scope.launch { state.hide() }.invokeOnCompletion { onDone() } }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .semantics { testTagsAsResourceId = true }
-                .padding(horizontal = Grid.SIDE)
-                .padding(bottom = Grid.SIDE)
-                .navigationBarsPadding()
-                .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(Grid.GAP),
-        ) {
-            OpraAttributionHeader()
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    SheetTitle(stringResource(R.string.headphones_picker_title))
-                    val sub = index.refreshStatus
-                        ?: current?.let { "${it.name} · ${it.source}" }
-                        ?: stringResource(R.string.dac_headphones_default_detail, dacName)
-                    Text(
-                        sub,
-                        style = Type.small,
-                        color = if (index.refreshStatus != null) c.accent else c.textDim,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+    AdaptiveSheetHost(onDismiss = onDone) { requestClose ->
+        Column(Modifier.fillMaxWidth()) {
+            DoneHandle(requestClose)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = Grid.SIDE)
+                    .padding(bottom = Grid.SIDE),
+                verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+            ) {
+                OpraAttributionHeader()
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SheetTitle(stringResource(R.string.headphones_picker_title))
+                        val sub = index.refreshStatus
+                            ?: current?.let { "${it.name} · ${it.source}" }
+                            ?: stringResource(R.string.dac_headphones_default_detail, dacName)
+                        Text(
+                            sub,
+                            style = Type.small,
+                            color = if (index.refreshStatus != null) c.accent else c.textDim,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    CatalogRefreshButton(
+                        loading = index.loading,
+                        onClick = { haptics.tap(); index.refresh() },
+                        tag = "headphones_refresh",
                     )
                 }
-                CatalogRefreshButton(
+
+                HeadphoneBrowser(
+                    entries = index.entries,
                     loading = index.loading,
-                    onClick = { haptics.tap(); index.refresh() },
-                    tag = "headphones_refresh",
+                    error = index.error,
+                    myItems = myItems,
+                    onRetry = { index.refresh() },
+                    onPick = { entry -> onSelect(entry) },
+                    onRemoveMy = { entry -> AutoEqRepository.removeMyHeadphone(context, entry.relativeDir) },
+                    myLimited = featureGate.maxMyHeadphones != null,
+                    onUpgradePro = onUpgradePro,
                 )
-            }
 
-            HeadphoneBrowser(
-                entries = index.entries,
-                loading = index.loading,
-                error = index.error,
-                myItems = myItems,
-                onRetry = { index.refresh() },
-                onPick = { entry -> onSelect(entry) },
-                onRemoveMy = { entry -> AutoEqRepository.removeMyHeadphone(context, entry.relativeDir) },
-                myLimited = featureGate.maxMyHeadphones != null,
-                onUpgradePro = onUpgradePro,
-            )
-
-            if (current != null) {
-                AppButton(
-                    stringResource(R.string.headphones_picker_clear, dacName),
-                    { onSelect(null) },
-                    Modifier.fillMaxWidth().testTag("headphones_clear"),
-                )
+                if (current != null) {
+                    AppButton(
+                        stringResource(R.string.headphones_picker_clear, dacName),
+                        { onSelect(null) },
+                        Modifier.fillMaxWidth().testTag("headphones_clear"),
+                    )
+                }
             }
         }
     }
@@ -393,7 +379,6 @@ fun HeadphonePickerSheet(
  * Downloads an AutoEQ profile for the headphones connected to the DAC (defaulting to [initialEntry] when selected on the DAC tab),
  * letting the user switch the AutoEQ target curve and fit directly to the DAC's hardware limits before adding to Library.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 fun AutoEqSheet(
     model: AppModel,
@@ -415,11 +400,6 @@ fun AutoEqSheet(
     val c = pal
     val haptics = LocalHaptics.current
     val keyboard = LocalSoftwareKeyboardController.current
-    val scope = rememberCoroutineScope()
-    val state = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
 
     var selected by remember { mutableStateOf<AutoEqCatalog.Entry?>(null) }
     var tuneTab by remember(forTune) { mutableIntStateOf(0) } // 0 = Simulate / Browse models, 1 = Target curves
@@ -572,16 +552,14 @@ fun AutoEqSheet(
         }
     }
 
-    ModalBottomSheet(onDismissRequest = onDone, sheetState = state, dragHandle = null) {
-        DoneHandle { scope.launch { state.hide() }.invokeOnCompletion { onDone() } }
+    AdaptiveSheetHost(onDismiss = onDone) { requestClose ->
+        Column(Modifier.fillMaxWidth()) {
+        DoneHandle(requestClose)
         Column(
             Modifier
                 .fillMaxWidth()
-                .semantics { testTagsAsResourceId = true }
                 .padding(horizontal = Grid.SIDE)
-                .padding(bottom = Grid.SIDE)
-                .navigationBarsPadding()
-                .imePadding(),
+                .padding(bottom = Grid.SIDE),
             verticalArrangement = Arrangement.spacedBy(Grid.GAP),
         ) {
             OpraAttributionHeader()
@@ -940,6 +918,7 @@ fun AutoEqSheet(
 
             Text(stringResource(R.string.autoeq_credit), style = Type.small, color = c.textMute)
         }
+        }
     }
 }
 
@@ -1008,7 +987,7 @@ private suspend fun readTargetCurve(context: android.content.Context, uri: Uri):
         OpraTargetCurves.parse(ImportFile.decode(bytes))
     }
 
-/** Import two explicitly identified targets only when the user can use and share the result. */
+/** Import two explicitly identified targets only when the user can use and share the result (collapsible advanced section). */
 @Composable
 private fun OpraSimulationTargets(
     adjustment: SimulationTargetDelta?,
@@ -1016,8 +995,10 @@ private fun OpraSimulationTargets(
     onClear: () -> Unit,
 ) {
     val c = pal
+    val haptics = LocalHaptics.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var expanded by remember(adjustment != null) { mutableStateOf(adjustment != null) }
     var a by remember { mutableStateOf<List<Pair<Double, Double>>?>(null) }
     var b by remember { mutableStateOf<List<Pair<Double, Double>>?>(null) }
     var attribution by remember { mutableStateOf("") }
@@ -1039,6 +1020,33 @@ private fun OpraSimulationTargets(
             )
         }
     }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(Radii.M))
+            .background(c.surface2)
+            .clickable(role = Role.Button) { haptics.tap(); expanded = !expanded }
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag("autoeq_advanced_target_csv"),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            stringResource(R.string.autoeq_advanced_target_csv),
+            style = Type.small,
+            color = if (adjustment != null) c.accent else c.textDim,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            if (expanded) MaterialIcons.Rounded.ExpandLess else MaterialIcons.Rounded.ExpandMore,
+            contentDescription = null,
+            tint = c.textDim,
+        )
+    }
+    if (!expanded) return
     Text(stringResource(R.string.opra_target_import_hint), style = Type.small, color = c.textDim)
     if (adjustment != null) {
         Text(stringResource(R.string.opra_target_applied, adjustment.attribution), style = Type.small, color = c.accent)

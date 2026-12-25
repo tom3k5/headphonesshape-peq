@@ -864,4 +864,39 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="opra_export_attribution">此导出包含 OPRA 频段。署名：OPRA，CC BY-SA 4.0，innovibe.pl/opra/。</string>
     <string name="graph_curve_original_inverted">原始（−EQ）</string>
 
+    <!-- M3 Canonical Layout, Simple/Expert EQ & OPRA Graph v2 -->
+    <string name="tune_exp_simple">简洁</string>
+    <string name="tune_exp_expert">专家 (PEQ)</string>
+    <string name="graph_curve_target_opra">目标 (OPRA)</string>
+    <string name="graph_curve_corrected">校正后</string>
+    <string name="graph_inspect_prompt">轻触曲线查看数值</string>
+    <string name="graph_inspect_reading">%1$s · 原始 %2$s → 校正 %3$s dB</string>
+    <string name="graph_zone_subbass">极低频</string>
+    <string name="graph_zone_bass">低频</string>
+    <string name="graph_zone_mid">中频</string>
+    <string name="graph_zone_treble">高频</string>
+    <string name="graph_precision_note">~6k+ 精度较低</string>
+    <string name="graph_tool_axis">坐标：%1$s</string>
+    <string name="graph_tool_delta">偏差 Δ</string>
+    <string name="graph_delta_notice_on">偏差视图：相对目标曲线 (0 dB)</string>
+    <string name="graph_delta_notice_off">标准曲线视图</string>
+    <string name="tune_tone_title">音色倾向 (TONE TILT)</string>
+    <string name="tune_mood_neutral">中性</string>
+    <string name="tune_mood_warm">温暖</string>
+    <string name="tune_mood_vocal">人声</string>
+    <string name="tune_mood_bright">明亮</string>
+    <string name="tune_manual_edits_banner">包含专家模式手动调整</string>
+    <string name="tune_restore_opra">恢复 OPRA</string>
+    <string name="tune_ab_corrected">A/B · 校正后</string>
+    <string name="dac_chain_title">音频链路 · DAC 与耳机</string>
+    <string name="dac_safety_title">DAC 安全与存储</string>
+    <string name="library_reorder_short">排序</string>
+    <string name="library_reorder_done">完成</string>
+    <string name="library_backup_short">备份</string>
+    <string name="library_backup_sheet_title">备份与恢复</string>
+    <string name="library_backup_save_detail">将所有配置保存为一个离线 JSON 文件</string>
+    <string name="library_detail_open_eq">在 EQ 中打开</string>
+    <string name="library_detail_edit_export">编辑 / 导出</string>
+    <string name="autoeq_advanced_target_csv">高级：目标 CSV 校正</string>
+
 </resources>

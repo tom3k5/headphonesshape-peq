@@ -121,9 +121,12 @@ import io.github.tom3k5.headphonesshapepeq.ui.kit.rememberGatedHapticFeedback
 import io.github.tom3k5.headphonesshapepeq.ui.kit.rememberHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.dac.DacScreen
 import io.github.tom3k5.headphonesshapepeq.ui.dac.DacEdits
+import io.github.tom3k5.headphonesshapepeq.ui.layout.AdaptiveNavigationRail
+import io.github.tom3k5.headphonesshapepeq.ui.layout.ProvideAdaptiveMetrics
 import io.github.tom3k5.headphonesshapepeq.ui.library.LibraryActions
 import io.github.tom3k5.headphonesshapepeq.ui.library.LibraryScreen
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.AutoEqSheet
+import io.github.tom3k5.headphonesshapepeq.ui.sheets.BackupRestoreSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.BandSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.EditSheet
 import io.github.tom3k5.headphonesshapepeq.ui.sheets.FactoryResetSheet
@@ -597,9 +600,9 @@ fun HeadphonesShapeApp(
                 override fun service() { if (Proven.channel == BuildChannel.PERF) sender.leaveAb { service = true } } // the service screen is a review tool: a release has no long-press
                 override fun licences() { sender.leaveAb { licences = true } }
                 override fun upgradePro() { sender.leaveAb { sheet = Sheet.ProUpgrade } }
-                // BACKUP never touches the DAC (no leaveAb: it may write to it); it only asks the system for a file
+                // BACKUP opens the Backup & Restore sheet (Save JSON / Restore JSON) without touching the DAC.
                 override fun backup() {
-                    if (!featureGateNow.value.canExportFiles) sheet = Sheet.ProUpgrade else onBackup()
+                    sheet = Sheet.Backup
                 }
                 // REPORT THIS DAC reads the bus and writes nothing to a DAC (no leaveAb)
                 override fun report(dac: UnknownDac) { sheet = Sheet.Report(dac) }
@@ -653,7 +656,7 @@ fun HeadphonesShapeApp(
             }
         }
 
-        Box(
+        ProvideAdaptiveMetrics(
             Modifier
                 .fillMaxSize()
                 .background(pal.bg)
@@ -661,7 +664,24 @@ fun HeadphonesShapeApp(
                 // Landscape (E2E-2): the content stays clear of the camera cutout and of a side navigation bar; the background above is drawn edge to edge, so the strips beside the content
                 // have the page colour. Horizontal only: portrait has none of these insets, so it is laid out exactly as before. The insets are consumed here (DebugScreen and LicencesScreen below read safeDrawing too).
                 .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
-        ) {
+        ) { metrics ->
+            val pageBottom = if (metrics.useNavigationRail) nav + Grid.GAP else bottom
+            val selectPage: (Int) -> Unit = { page ->
+                if (!reorder) sender.leaveAb {
+                    scope.launch { pagesNow.value.indexOf(page).takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } }
+                }
+            }
+            Row(Modifier.fillMaxSize()) {
+                if (metrics.useNavigationRail) {
+                    AdaptiveNavigationRail(
+                        pages = pages,
+                        current = logicalPage(pager.currentPage) ?: Page.TUNE,
+                        onSelect = selectPage,
+                        enabled = !reorder,
+                    )
+                    Box(Modifier.fillMaxHeight().width(1.dp).background(pal.grid))
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) {
             HorizontalPager(
                 state = pager,
                 beyondViewportPageCount = 1,
@@ -677,7 +697,7 @@ fun HeadphonesShapeApp(
                         val testDac = device.protocol.added?.takeIf { device.dacIsTest }
                         if (testDac != null) {
                             // an added (TEST) DAC has no settings: SEND REPORT and REMOVE FROM HEADPHONESSHAPE PEQ (held), which forgets it and touches nothing on it
-                            TestDacPage(testDac, pageTop, bottom, onToast = ::toast) {
+                            TestDacPage(testDac, pageTop, pageBottom, onToast = ::toast) {
                                 if (device.protocol.added != testDac || !device.dacIsTest) return@TestDacPage
                                 if (!io.github.tom3k5.headphonesshapepeq.usb.AddedStore.tryRemove(context.applicationContext, testDac)) {
                                     toast(UiText.res(R.string.app_not_saved))
@@ -688,7 +708,7 @@ fun HeadphonesShapeApp(
                             }
                         } else {
                             DacScreen(
-                                device, dacEdits, pageTop, bottom,
+                                device, dacEdits, pageTop, pageBottom,
                                 onNotSent = ::toast,
                                 onBack = { model.pageRequest = Page.DAC },
                                 connectedHeadphone = connectedHeadphone,
@@ -720,7 +740,7 @@ fun HeadphonesShapeApp(
                     Column(Modifier.fillMaxSize().testTag("page_tune")) {
                         val pageTop = abRestoreWarning(sender, top)
                         TuneScreen(
-                            model, device, sender, editor, tuneActions, pageTop, bottom,
+                            model, device, sender, editor, tuneActions, pageTop, pageBottom,
                             connectedHeadphone = connectedHeadphone,
                             selectedTargetId = selectedTargetId,
                             simulatedModel = simulatedModel,
@@ -751,7 +771,7 @@ fun HeadphonesShapeApp(
                             model, device, sender, libraryActions,
                             archiveOpen = archiveOpen,
                             onArchiveOpen = { archiveOpen = it; prefs.edit().putBoolean("archiveOpen", it).apply() },
-                            top = pageTop, bottom = bottom,
+                            top = pageTop, bottom = pageBottom,
                             visible = pager.settledPage == page,
                             reorder = reorder,
                             onReorder = { reorder = it },
@@ -768,9 +788,9 @@ fun HeadphonesShapeApp(
             // the page colour behind the status bar only (a fade under it darkened the top edge of CLEAR EQ on the Pixel).
             Box(Modifier.align(Alignment.TopCenter).fillMaxWidth().height(top).background(pal.bg))
             val doneShown by animateFloatAsState(if (reorder) 1f else 0f, tween(220, easing = CubicBezierEasing(0.2f, 0.8f, 0.2f, 1f)), label = "done-bar")
-            if (doneShown < 1f) PageBar(
+            if (!metrics.useNavigationRail && doneShown < 1f) PageBar(
                 pager, pages,
-                onPage = { page -> if (!reorder) sender.leaveAb { scope.launch { pagesNow.value.indexOf(page).takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } } } },
+                onPage = selectPage,
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = nav + BAR_EDGE).graphicsLayer {
                     alpha = 1f - doneShown
                     translationY = 80.dp.toPx() * doneShown
@@ -811,7 +831,8 @@ fun HeadphonesShapeApp(
             }
             if (service) DebugScreen(device, billing) { service = false }
             if (licences) LicencesScreen { licences = false }
-        }
+                }
+            }
 
         LaunchedEffect(billingMessage) {
             val msg = billingMessage ?: return@LaunchedEffect
@@ -1156,6 +1177,15 @@ fun HeadphonesShapeApp(
                 }
             }
             Sheet.ProUpgrade -> ProUpgradeSheet(billing, close)
+            Sheet.Backup -> BackupRestoreSheet(
+                onBackup = {
+                    if (!featureGateNow.value.canExportFiles) sheet = Sheet.ProUpgrade else onBackup()
+                },
+                onRestore = {
+                    if (!featureGateNow.value.canImportMultiProfileBackup) sheet = Sheet.ProUpgrade else onRestoreBackup()
+                },
+                onDone = close,
+            )
 
             null -> Unit
         }
@@ -1174,6 +1204,7 @@ fun HeadphonesShapeApp(
         BackHandler(enabled = sheet == null && !service && !licences && (backFrom == Page.TUNE || backFrom == Page.DAC)) {
             val to = if (backFrom == Page.DAC) Page.TUNE else Page.LIBRARY
             sender.leaveAb { scope.launch { pagesNow.value.indexOf(to).takeIf { it >= 0 }?.let { pager.animateScrollToPage(it) } } }
+        }
         }
     }
 }

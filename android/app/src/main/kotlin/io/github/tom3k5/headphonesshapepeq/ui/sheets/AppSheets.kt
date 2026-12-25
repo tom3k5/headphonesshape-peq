@@ -11,12 +11,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -38,12 +35,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberBottomSheetState
+import io.github.tom3k5.headphonesshapepeq.ui.layout.AdaptiveSheetHost
+import io.github.tom3k5.headphonesshapepeq.ui.layout.LocalAdaptiveMetrics
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,7 +48,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -66,7 +61,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
@@ -100,7 +94,6 @@ import io.github.tom3k5.headphonesshapepeq.ui.sink
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.graphicsLayer
@@ -136,38 +129,65 @@ sealed interface Sheet {
     data class Report(val dac: io.github.tom3k5.headphonesshapepeq.usb.UnknownDac) : Sheet
     /** Google Play one-time Pro Lifetime upgrade paywall ([io.github.tom3k5.headphonesshapepeq.billing.ProUpgradeSheet]). */
     data object ProUpgrade : Sheet
+    /** Combined JSON Backup & Restore sheet on the Profiles tab. */
+    data object Backup : Sheet
 }
 
-/** A Material 3 bottom sheet whose contents keep their test tags as resource ids (it is its own window). [dismissible] false: a swipe, the scrim and BACK leave it open (the factory reset while it runs). */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
+/**
+ * Adaptive Material 3 sheet frame: content-hugging ModalBottomSheet on Compact, trailing Modal Side Sheet on Medium / Expanded.
+ * [dismissible] false keeps the sheet open during active factory reset steps.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SheetFrame(onDismiss: () -> Unit, dismissible: Boolean = true, doneHandle: Boolean = false, content: @Composable () -> Unit) {
-    val state = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-        confirmValueChange = { dismissible || it != SheetValue.Hidden },
-    )
-    val scope = rememberCoroutineScope()
-    // [doneHandle]: the grab handle is a wider pressed-in pill with an orange DONE in it (maintainer 16.11.2026): tap it or pull the sheet down.
-    // It is the sheet's first row, not Material's dragHandle: in that slot Material wraps it in a clickable of its own, two clickables on one spot
-    // (Google Play pre-launch report 1.8.3: "Multiple clickable items share this location").
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = state,
-        dragHandle = if (doneHandle) null else ({ BottomSheetDefaults.DragHandle() }),
-    ) {
-        if (doneHandle) DoneHandle { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() } }
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .semantics { testTagsAsResourceId = true }
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Grid.SIDE)
-                .padding(bottom = Grid.SIDE)
-                .navigationBarsPadding()
-                .imePadding(),
-            verticalArrangement = Arrangement.spacedBy(Grid.GAP),
-        ) { content() }
+    val metrics = LocalAdaptiveMetrics.current
+    AdaptiveSheetHost(onDismiss = onDismiss, dismissible = dismissible) { requestClose ->
+        Column(Modifier.fillMaxWidth()) {
+            when {
+                doneHandle || (metrics.useSideSheet && dismissible) -> DoneHandle(requestClose)
+                !metrics.useSideSheet -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    BottomSheetDefaults.DragHandle()
+                }
+            }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Grid.SIDE)
+                    .padding(bottom = Grid.SIDE),
+                verticalArrangement = Arrangement.spacedBy(Grid.GAP),
+            ) { content() }
+        }
+    }
+}
+
+/** Combined Backup & Restore sheet opened from the Profiles action bar. */
+@Composable
+fun BackupRestoreSheet(
+    onBackup: () -> Unit,
+    onRestore: () -> Unit,
+    onDone: () -> Unit,
+) {
+    SheetFrame(onDone, doneHandle = true) {
+        SheetTitle(stringResource(R.string.library_backup_sheet_title))
+        Option(
+            title = stringResource(R.string.library_backup),
+            detail = stringResource(R.string.library_backup_save_detail),
+            enabled = true,
+            tag = "backup_save_option",
+        ) {
+            onDone()
+            onBackup()
+        }
+        Option(
+            title = stringResource(R.string.library_restore_backup),
+            detail = stringResource(R.string.new_restore_backup_detail),
+            enabled = true,
+            tag = "backup_restore_option",
+        ) {
+            onDone()
+            onRestore()
+        }
     }
 }
 
@@ -384,58 +404,49 @@ private fun IconCard(icon: String, scale: () -> Float, onClick: () -> Unit) {
  * The icon board: a half-screen sheet over EDIT PROFILE with only the icons (6 columns, 54 dp cells, 30 dp glyphs, the current one on the orange
  * pill), its own DONE handle and dim. A pick sets the icon and the board closes 140 ms later; back or a pull down closes the board first.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalComposeUiApi::class)
 @Composable
 private fun IconBoard(current: String, onPick: (String) -> Unit, onDismiss: () -> Unit) {
     val c = pal
-    val state = rememberBottomSheetState(
-        initialValue = SheetValue.Hidden,
-        enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
-    )
     val scope = rememberCoroutineScope()
-    val close = { scope.launch { state.hide() }.invokeOnCompletion { onDismiss() }; Unit }
     val shown = ProfileIcons.shown(current)
     var picked by remember { mutableStateOf(false) }
     val cell = RoundedCornerShape(Radii.M)
-    // DONE as the first row, not in Material's dragHandle slot (see [SheetFrame])
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state, dragHandle = null) {
-        DoneHandle(close)
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .semantics { testTagsAsResourceId = true }
-                // 7 rows of icons are ~480 dp: a landscape or split-screen window is shorter, and the last rows must still be reachable (review 18.11.2026)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = Grid.SIDE)
-                .padding(bottom = 20.dp)
-                .navigationBarsPadding()
-                .testTag("icon_board"),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            ProfileIcons.ALL.chunked(6).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    row.forEach { (n, v) ->
-                        val sel = n == shown
-                        Box(
-                            Modifier
-                                .weight(1f)
-                                .height(54.dp)
-                                .let { if (sel) it.lift(cell, Lift.RAISED) else it }
-                                .clip(cell)
-                                // the chosen icon is orange, like every other selection in the app
-                                .background(if (sel) c.accent else c.surface2)
-                                .clickable {
-                                    if (picked) return@clickable
-                                    picked = true
-                                    onPick(n)
-                                    scope.launch { delay(140); state.hide() }.invokeOnCompletion { onDismiss() }
-                                }
-                                .semantics { selected = sel }
-                                .testTag("icon_$n"),
-                            contentAlignment = Alignment.Center,
-                        ) { Icon(v, stringResource(ProfileIcons.descriptionRes(n)), Modifier.size(30.dp), tint = if (sel) c.onAccent else c.textDim) }
+    AdaptiveSheetHost(onDismiss = onDismiss) { requestClose ->
+        Column(Modifier.fillMaxWidth()) {
+            DoneHandle(requestClose)
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = Grid.SIDE)
+                    .padding(bottom = 20.dp)
+                    .testTag("icon_board"),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                ProfileIcons.ALL.chunked(6).forEach { row ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        row.forEach { (n, v) ->
+                            val sel = n == shown
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .height(54.dp)
+                                    .let { if (sel) it.lift(cell, Lift.RAISED) else it }
+                                    .clip(cell)
+                                    .background(if (sel) c.accent else c.surface2)
+                                    .clickable {
+                                        if (picked) return@clickable
+                                        picked = true
+                                        onPick(n)
+                                        scope.launch { delay(140); requestClose() }
+                                    }
+                                    .semantics { selected = sel }
+                                    .testTag("icon_$n"),
+                                contentAlignment = Alignment.Center,
+                            ) { Icon(v, stringResource(ProfileIcons.descriptionRes(n)), Modifier.size(30.dp), tint = if (sel) c.onAccent else c.textDim) }
+                        }
+                        repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    repeat(6 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

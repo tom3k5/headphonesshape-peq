@@ -1025,4 +1025,39 @@
     <string name="opra_export_attribution">Ten eksport zawiera pasma OPRA. Atrybucja: OPRA, CC BY-SA 4.0, innovibe.pl/opra/.</string>
     <string name="graph_curve_original_inverted">ORYGINAŁ (−EQ)</string>
 
+    <!-- M3 Canonical Layout, Simple/Expert EQ & OPRA Graph v2 -->
+    <string name="tune_exp_simple">Prosty</string>
+    <string name="tune_exp_expert">Ekspert (PEQ)</string>
+    <string name="graph_curve_target_opra">Cel (OPRA)</string>
+    <string name="graph_curve_corrected">Po korekcji</string>
+    <string name="graph_inspect_prompt">Dotknij wykres, aby odczytać wartości</string>
+    <string name="graph_inspect_reading">%1$s · Oryg. %2$s → Po kor. %3$s dB</string>
+    <string name="graph_zone_subbass">Subbas</string>
+    <string name="graph_zone_bass">Bas</string>
+    <string name="graph_zone_mid">Środek</string>
+    <string name="graph_zone_treble">Góra</string>
+    <string name="graph_precision_note">~6k+ mniejsza precyzja</string>
+    <string name="graph_tool_axis">Oś: %1$s</string>
+    <string name="graph_tool_delta">Odchyłka Δ</string>
+    <string name="graph_delta_notice_on">Widok odchyłki od celu (0 dB)</string>
+    <string name="graph_delta_notice_off">Standardowy widok krzywych</string>
+    <string name="tune_tone_title">BARWA (TONE TILT)</string>
+    <string name="tune_mood_neutral">Neutralny</string>
+    <string name="tune_mood_warm">Cieplej</string>
+    <string name="tune_mood_vocal">Wokal</string>
+    <string name="tune_mood_bright">Jaśniej</string>
+    <string name="tune_manual_edits_banner">Ręczne poprawki z trybu Ekspert</string>
+    <string name="tune_restore_opra">Przywróć OPRA</string>
+    <string name="tune_ab_corrected">A/B · PO KOR.</string>
+    <string name="dac_chain_title">TOR AUDIO · DAC I SŁUCHAWKI</string>
+    <string name="dac_safety_title">BEZPIECZEŃSTWO I PAMIĘĆ DAC</string>
+    <string name="library_reorder_short">Kolejność</string>
+    <string name="library_reorder_done">GOTOWE</string>
+    <string name="library_backup_short">KOPIA</string>
+    <string name="library_backup_sheet_title">KOPIA ZAPASOWA I PRZYWRACANIE</string>
+    <string name="library_backup_save_detail">Zapisuje wszystkie profile do jednego pliku JSON offline</string>
+    <string name="library_detail_open_eq">OTWÓRZ W EQ</string>
+    <string name="library_detail_edit_export">EDYTUJ / EKSPORT</string>
+    <string name="autoeq_advanced_target_csv">Zaawansowane: korekta targetów CSV</string>
+
 </resources>

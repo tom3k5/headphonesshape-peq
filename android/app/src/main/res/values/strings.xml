@@ -1129,4 +1129,39 @@
     <string name="opra_export_attribution">This export includes OPRA bands. Attribution: OPRA, CC BY-SA 4.0, innovibe.pl/opra/.</string>
     <string name="graph_curve_original_inverted">ORIGINAL (−EQ)</string>
 
+    <!-- M3 Canonical Layout, Simple/Expert EQ & OPRA Graph v2 -->
+    <string name="tune_exp_simple">Simple</string>
+    <string name="tune_exp_expert">Expert (PEQ)</string>
+    <string name="graph_curve_target_opra">Target (OPRA)</string>
+    <string name="graph_curve_corrected">Corrected</string>
+    <string name="graph_inspect_prompt">Touch graph to inspect values</string>
+    <string name="graph_inspect_reading">%1$s · Orig %2$s → Corr %3$s dB</string>
+    <string name="graph_zone_subbass">Sub-bass</string>
+    <string name="graph_zone_bass">Bass</string>
+    <string name="graph_zone_mid">Mids</string>
+    <string name="graph_zone_treble">Treble</string>
+    <string name="graph_precision_note">~6k+ lower precision</string>
+    <string name="graph_tool_axis">Axis: %1$s</string>
+    <string name="graph_tool_delta">Delta Δ</string>
+    <string name="graph_delta_notice_on">Delta view: deviation from target (0 dB)</string>
+    <string name="graph_delta_notice_off">Standard curve view</string>
+    <string name="tune_tone_title">TONE TILT</string>
+    <string name="tune_mood_neutral">Neutral</string>
+    <string name="tune_mood_warm">Warm</string>
+    <string name="tune_mood_vocal">Vocal</string>
+    <string name="tune_mood_bright">Bright</string>
+    <string name="tune_manual_edits_banner">Includes manual edits from Expert</string>
+    <string name="tune_restore_opra">Restore OPRA</string>
+    <string name="tune_ab_corrected">A/B · CORR.</string>
+    <string name="dac_chain_title">AUDIO CHAIN · DAC &amp; HEADPHONES</string>
+    <string name="dac_safety_title">DAC SAFETY &amp; MEMORY</string>
+    <string name="library_reorder_short">Order</string>
+    <string name="library_reorder_done">DONE</string>
+    <string name="library_backup_short">BACKUP</string>
+    <string name="library_backup_sheet_title">BACKUP &amp; RESTORE</string>
+    <string name="library_backup_save_detail">Save all profiles to one offline JSON file</string>
+    <string name="library_detail_open_eq">OPEN IN EQ</string>
+    <string name="library_detail_edit_export">EDIT / EXPORT</string>
+    <string name="autoeq_advanced_target_csv">Advanced: target CSV correction</string>
+
 </resources>

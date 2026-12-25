@@ -499,6 +499,37 @@ internal object MaterialIcons {
                 close()
             }
         }
+
+        val SwapVert: ImageVector by lazy {
+            materialIcon("Rounded.SwapVert") {
+                moveTo(16.0f, 17.01f)
+                verticalLineTo(11.0f)
+                curveToRelative(0f, -0.55f, -0.45f, -1.0f, -1.0f, -1.0f)
+                reflectiveCurveToRelative(-1.0f, 0.45f, -1.0f, 1.0f)
+                verticalLineToRelative(6.01f)
+                horizontalLineToRelative(-1.79f)
+                curveToRelative(-0.45f, 0f, -0.67f, 0.54f, -0.35f, 0.85f)
+                lineToRelative(2.79f, 2.78f)
+                curveToRelative(0.2f, 0.19f, 0.51f, 0.19f, 0.71f, 0f)
+                lineToRelative(2.79f, -2.78f)
+                curveToRelative(0.32f, -0.31f, 0.09f, -0.85f, -0.35f, -0.85f)
+                horizontalLineTo(16.0f)
+                close()
+                moveTo(8.65f, 3.35f)
+                lineTo(5.86f, 6.14f)
+                curveToRelative(-0.32f, 0.31f, -0.1f, 0.85f, 0.35f, 0.85f)
+                horizontalLineTo(8.0f)
+                verticalLineTo(13.0f)
+                curveToRelative(0f, 0.55f, 0.45f, 1.0f, 1.0f, 1.0f)
+                reflectiveCurveToRelative(1.0f, -0.45f, 1.0f, -1.0f)
+                verticalLineTo(6.99f)
+                horizontalLineToRelative(1.79f)
+                curveToRelative(0.45f, 0f, 0.67f, -0.54f, 0.35f, -0.85f)
+                lineTo(9.35f, 3.35f)
+                curveToRelative(-0.19f, -0.19f, -0.51f, -0.19f, -0.7f, 0f)
+                close()
+            }
+        }
     }
 
     object AutoMirrored {
