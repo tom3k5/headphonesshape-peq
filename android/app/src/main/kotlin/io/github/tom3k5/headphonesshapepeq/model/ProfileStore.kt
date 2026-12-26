@@ -8,6 +8,15 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 
+/** Unsaved working session on Tune when no saved library profile is selected ([SavedState.lastOpen] == null). */
+@Serializable
+data class SavedDraft(
+    val profile: Profile,
+    val fromDac: Boolean = false,
+    val edited: Boolean = false,
+    val fitted: Boolean = false,
+)
+
 /** filesDir/state.json: everything the library needs besides the profiles themselves. */
 @Serializable
 data class SavedState(
@@ -17,6 +26,7 @@ data class SavedState(
     val lastSent: String? = null,
     val seeded: Boolean = false,
     val deletedIds: Set<String> = emptySet(),
+    val draft: SavedDraft? = null,
 )
 
 /** Per-profile JSON and state.json. All methods are invoked by the process-owned IO worker. */

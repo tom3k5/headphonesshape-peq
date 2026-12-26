@@ -102,6 +102,8 @@ object MoondropCatalog {
         val hardwareVerified: Boolean = false,
         /** The Moondrop FreeDSP Mini route (record `moondrop-freedsp-mini`): read with FreeDSP-Studio's Mini frames ([FreeDspMiniCodec]), written only by [MoondropSession.writeMini] and only while [FREEDSP_MINI_TESTER_WRITE] is true. Every other model: false. */
         val freedspMini: Boolean = false,
+        val wrapQ30: Boolean = false,
+        val qShelfFallback: Boolean = false,
     ) {
         /** Every frame with OP 0x01 is refused for this model, before any I/O ([MoondropSession]): the FreeDSP Mini while [FREEDSP_MINI_TESTER_WRITE] is false. With the switch on, its allow-list is the only way out. */
         val writesBlocked: Boolean get() = freedspMini && !FREEDSP_MINI_TESTER_WRITE
@@ -128,7 +130,7 @@ object MoondropCatalog {
 
     val dawnPro2 = Model(dawn.productName, setOf(dawn.productId), dawn.bands, dawn.reportId, dawn.writableIndex, dawn.writableIndexes,
         dawn.gainMinDb, dawn.gainMaxDb, dawn.qMin, dawn.qMax, dawn.shelfQScale, dawn.shelfForm, dawn.freqMinHz, dawn.freqMaxHz,
-        dawn.preGainMinDb, dawn.preGainMaxDb, dawn.globalGainMinDb, dawn.globalGainMaxDb, dawn.reportBytes, hardwareVerified = true)
+        dawn.preGainMinDb, dawn.preGainMaxDb, dawn.globalGainMinDb, dawn.globalGainMaxDb, dawn.reportBytes, hardwareVerified = true, wrapQ30 = dawn.wrapQ30, qShelfFallback = dawn.qShelfFallback)
     val models = listOf(dawnPro2)
 
     /**

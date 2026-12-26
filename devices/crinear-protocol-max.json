@@ -51,8 +51,11 @@
     "types": { "PEAK": 2, "LOW_SHELF": 1, "HIGH_SHELF": 3, "LOW_PASS": 4, "HIGH_PASS": 5 },
     "heldTypes": {},
     "shelfQScale": "sqrt2",
+    "shelfQMax": 8,
     "shelfForm": "q",
     "coefficientRateHz": 96000,
+    "wrapQ30": true,
+    "qHighShelfFallback": true,
     "emulation": null
   },
   "preamp": { "present": true, "db": [-30, 0], "step": 0.1, "wholeDb": true, "registerOffsetDb": 0 },

@@ -101,10 +101,10 @@ sealed interface ResetUi {
     data object Idle : ResetUi
     /** The confirmation sheet is open: nothing has been read or sent. */
     data object Confirm : ResetUi
-    /** [step] is the step in progress. */
-    data class Running(val step: Step) : ResetUi
-    /** The reset was sent and the DAC was read again: [changes] are what differs from the saved copy (empty = nothing, the reset may not have run); [sentNote] says what is unknown about the frame. */
-    data class Result(val changes: List<String>, val sentNote: String?, val backupFile: String) : ResetUi
+    /** [step] is the step in progress; [steps] is the full fixed step list for this reset run. */
+    data class Running(val step: Step, val steps: List<Step>) : ResetUi
+    /** The reset was sent and the DAC was read again: [changes] are what differs from the saved copy (empty when unchanged or run without backup); [sentNote] says what is unknown about the frame; [backupFile] is null when run without backup. */
+    data class Result(val changes: List<String>, val sentNote: String?, val backupFile: String?) : ResetUi
     data object Restoring : ResetUi
     /** The saved copy was written back, one line per slot and setting; [ok] = every one read back as saved. */
     data class Restored(val lines: List<String>, val ok: Boolean) : ResetUi
@@ -2675,15 +2675,20 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     }
 
     /**
-     * The confirmation sheet's button. Reads the DAC (every USER slot with its name, every readable setting) and keeps that copy as a file; only then does the flow hand out the
-     * ticket and the one reset frame go out. Then it waits for the DAC to come back, reads it again and shows what changed ([ResetUi.Result]); the copy is written back only by
-     * [restoreAfterFactoryReset]. A failure before the frame says so and sends nothing.
+     * The confirmation sheet's button. When [saveBackup] is true, reads the DAC (every USER slot with its name, every readable setting) and keeps that copy as a file before
+     * issuing the ticket; when [saveBackup] is false, skips the backup on explicit user choice. Then sends the reset frame, waits for the DAC to come back, reads it again and
+     * shows the result ([ResetUi.Result]); any saved copy is written back only by [restoreAfterFactoryReset]. A failure before the frame says so and sends nothing.
      */
-    fun confirmFactoryReset() {
-        protocol.walkplayProfile?.let { return confirmWalkPlayReset(it) }
+    fun confirmFactoryReset(saveBackup: Boolean = true) {
+        protocol.walkplayProfile?.let { return confirmWalkPlayReset(it, saveBackup) }
         val config = protocol.fiio
         if (resetUi != ResetUi.Confirm || config == null || !FiioReset.enabledInApp(config) || dacIsPreview || link != Link.CONNECTED || resetRunning) return
-        resetUi = ResetUi.Running(ResetUi.Step.COPY)
+        val steps = if (saveBackup) {
+            listOf(ResetUi.Step.COPY, ResetUi.Step.SEND, ResetUi.Step.REPLUG, ResetUi.Step.WAIT, ResetUi.Step.READ)
+        } else {
+            listOf(ResetUi.Step.SEND, ResetUi.Step.REPLUG, ResetUi.Step.WAIT, ResetUi.Step.READ)
+        }
+        resetUi = ResetUi.Running(steps.first(), steps)
         val flow = FiioResetFlow(config)
         val target = protocol
         resetFlow = flow
@@ -2698,12 +2703,16 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                 val d = confirmedResetDac()
                 busy = true
                 held = true
-                val taken = client.captureForReset(d, System.currentTimeMillis())
-                confirmedResetDac()
-                resetFile = saveResetBackup(config, taken)
-                flow.begin(taken)
-                resetUi = ResetUi.Running(ResetUi.Step.SEND)
-                val ticket = flow.confirm(true)
+                val ticket = if (saveBackup) {
+                    val taken = client.captureForReset(d, System.currentTimeMillis())
+                    confirmedResetDac()
+                    resetFile = saveResetBackup(config, taken)
+                    flow.begin(taken)
+                    resetUi = ResetUi.Running(ResetUi.Step.SEND, steps)
+                    flow.confirm(true)
+                } else {
+                    flow.confirmWithoutBackup(true, System.currentTimeMillis())
+                }
                 replugSawMissing = false
                 replugMarkDetaches = dacDetaches
                 replugMarkAttaches = dacAttaches
@@ -2716,16 +2725,19 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                 dropDacWork()
                 UsbLog.line("reset: frame sent${sent.note?.let { ", $it" }.orEmpty()}")
                 // None of the FiiO resets is proven, and the controller state after 0x21 is the one difference from a normal session: the DAC is read and written again only after a replug.
-                resetUi = ResetUi.Running(ResetUi.Step.REPLUG)
-                awaitReplug() ?: throw AppFailure(UiText.res(R.string.reset_failure_not_replugged), "The DAC was not unplugged and plugged back in.")
-                resetUi = ResetUi.Running(ResetUi.Step.WAIT)
+                resetUi = ResetUi.Running(ResetUi.Step.REPLUG, steps)
+                awaitReplug() ?: throw AppFailure(
+                    UiText.res(if (saveBackup) R.string.reset_failure_not_replugged else R.string.reset_failure_not_replugged_no_backup),
+                    "The DAC was not unplugged and plugged back in.",
+                )
+                resetUi = ResetUi.Running(ResetUi.Step.WAIT, steps)
                 delay(FiioReset.SETTLE_MS)
                 var after: FiioResetBackup? = null
                 var lastError: String? = null
                 for (attempt in 0 until 3) {
                     if (after != null) break
                     val back = awaitDacBack(if (attempt == 0) RESET_BACK_MS else RESET_BACK_MS / 2) ?: continue
-                    resetUi = ResetUi.Running(ResetUi.Step.READ)
+                    resetUi = ResetUi.Running(ResetUi.Step.READ, steps)
                     try {
                         after = client.captureForReset(back, System.currentTimeMillis())
                     } catch (e: Exception) {
@@ -2736,10 +2748,12 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                     }
                 }
                 val read = after ?: throw AppFailure(UiText.res(R.string.reset_failure_read_after), "The DAC could not be read after the reset (${lastError ?: "it did not come back"}).")
-                val changes = flow.compared(read, { id -> target.settings.firstOrNull { s -> s.id == id }?.label ?: id },
-                    { id, v -> resetValueText(target.settings.firstOrNull { s -> s.id == id }, v) })
-                UsbLog.line("reset: ${changes.size} change(s) against the copy")
-                resetUi = ResetUi.Result(changes, sent.note, requireNotNull(resetFile).name)
+                val changes = if (saveBackup) {
+                    flow.compared(read, { id -> target.settings.firstOrNull { s -> s.id == id }?.label ?: id },
+                        { id, v -> resetValueText(target.settings.firstOrNull { s -> s.id == id }, v) })
+                } else emptyList()
+                UsbLog.line(if (saveBackup) "reset: ${changes.size} change(s) against the copy" else "reset: completed without backup")
+                resetUi = ResetUi.Result(changes, sent.note, resetFile?.name)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 UsbLog.line("reset failed: ${e.message}")
@@ -2754,12 +2768,17 @@ class DeviceController(private val context: Context, private val scope: Coroutin
     }
 
     /**
-     * The WalkPlay counterpart of [confirmFactoryReset] (Protocol Micro, Echo-A, TRN): the same steps, [WalkPlayResetFlow] and the session's own sequence. The copy is every band, the
-     * preamp, the slot byte and every setting the DAC answers; the DAC may restart after the sequence ([WalkPlayReset.SETTLE_MS]).
+     * The WalkPlay counterpart of [confirmFactoryReset] (Protocol Micro, Echo-A, TRN): the same steps, [WalkPlayResetFlow] and the session's own sequence. When [saveBackup] is true,
+     * copies every band, the preamp, the slot byte and every setting the DAC answers before sending; when false, skips the backup on explicit user choice.
      */
-    private fun confirmWalkPlayReset(profile: WalkPlayProfile) {
+    private fun confirmWalkPlayReset(profile: WalkPlayProfile, saveBackup: Boolean = true) {
         if (resetUi != ResetUi.Confirm || !WalkPlayReset.enabled(profile) || dacIsPreview || link != Link.CONNECTED || resetRunning) return
-        resetUi = ResetUi.Running(ResetUi.Step.COPY)
+        val steps = if (saveBackup) {
+            listOf(ResetUi.Step.COPY, ResetUi.Step.SEND, ResetUi.Step.WAIT, ResetUi.Step.READ)
+        } else {
+            listOf(ResetUi.Step.SEND, ResetUi.Step.WAIT, ResetUi.Step.READ)
+        }
+        resetUi = ResetUi.Running(steps.first(), steps)
         val flow = WalkPlayResetFlow(profile)
         val target = protocol
         walkPlayResetFlow = flow
@@ -2774,23 +2793,27 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                 val d = confirmedResetDac()
                 busy = true
                 held = true
-                val taken = client.captureWalkPlayForReset(d, System.currentTimeMillis())
-                confirmedResetDac()
-                resetFile = saveWalkPlayResetBackup(profile, taken)
-                flow.begin(taken)
-                resetUi = ResetUi.Running(ResetUi.Step.SEND)
-                val ticket = flow.confirm(true)
+                val ticket = if (saveBackup) {
+                    val taken = client.captureWalkPlayForReset(d, System.currentTimeMillis())
+                    confirmedResetDac()
+                    resetFile = saveWalkPlayResetBackup(profile, taken)
+                    flow.begin(taken)
+                    resetUi = ResetUi.Running(ResetUi.Step.SEND, steps)
+                    flow.confirm(true)
+                } else {
+                    flow.confirmWithoutBackup(true, System.currentTimeMillis())
+                }
                 val sent: WalkPlayResetSent = client.walkPlayFactoryReset(d, ticket)
                 flow.sent()
                 UsbLog.line("reset: ${sent.steps} frame(s) sent${sent.note?.let { ", $it" }.orEmpty()}")
-                resetUi = ResetUi.Running(ResetUi.Step.WAIT)
+                resetUi = ResetUi.Running(ResetUi.Step.WAIT, steps)
                 delay(WalkPlayReset.SETTLE_MS)
                 var after: WalkPlayResetBackup? = null
                 var lastError: String? = null
                 for (attempt in 0 until 3) {
                     if (after != null) break
                     val back = awaitDacBack(if (attempt == 0) RESET_BACK_MS else RESET_BACK_MS / 2) ?: continue
-                    resetUi = ResetUi.Running(ResetUi.Step.READ)
+                    resetUi = ResetUi.Running(ResetUi.Step.READ, steps)
                     try {
                         after = client.captureWalkPlayForReset(back, System.currentTimeMillis())
                     } catch (e: Exception) {
@@ -2801,11 +2824,13 @@ class DeviceController(private val context: Context, private val scope: Coroutin
                     }
                 }
                 val read = after ?: throw AppFailure(UiText.res(R.string.reset_failure_read_after), "The DAC could not be read after the reset (${lastError ?: "it did not come back"}).")
-                val rows = WalkPlaySettings.of(profile)
-                val changes = flow.compared(read, { id -> rows.firstOrNull { s -> s.id == id }?.label ?: id },
-                    { id, v -> resetValueText(rows.firstOrNull { s -> s.id == id }, v) })
-                UsbLog.line("reset: ${changes.size} change(s) against the copy")
-                resetUi = ResetUi.Result(changes, sent.note, requireNotNull(resetFile).name)
+                val changes = if (saveBackup) {
+                    val rows = WalkPlaySettings.of(profile)
+                    flow.compared(read, { id -> rows.firstOrNull { s -> s.id == id }?.label ?: id },
+                        { id, v -> resetValueText(rows.firstOrNull { s -> s.id == id }, v) })
+                } else emptyList()
+                UsbLog.line(if (saveBackup) "reset: ${changes.size} change(s) against the copy" else "reset: completed without backup")
+                resetUi = ResetUi.Result(changes, sent.note, resetFile?.name)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 UsbLog.line("reset failed: ${e.message}")
@@ -2873,7 +2898,7 @@ class DeviceController(private val context: Context, private val scope: Coroutin
             try {
                 // A reset whose replug did not happen (the wait ran out) gets it now: the saved copy is not written to a controller that 0x21 left running.
                 if (!resetReplugged) {
-                    resetUi = ResetUi.Running(ResetUi.Step.REPLUG)
+                    resetUi = ResetUi.Running(ResetUi.Step.REPLUG, listOf(ResetUi.Step.REPLUG))
                     awaitReplug() ?: throw AppFailure(UiText.res(R.string.reset_failure_not_replugged_kept), "The DAC was not unplugged and plugged back in; the copy is kept.")
                     resetUi = ResetUi.Restoring
                 }

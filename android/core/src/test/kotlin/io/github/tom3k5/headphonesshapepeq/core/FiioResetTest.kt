@@ -590,4 +590,21 @@ class FiioResetTest {
         assertTrue(dac.commands().isNotEmpty() && 0x21 !in dac.commands(), dac.commands().toString())
         assertEquals(0, dac.resets)
     }
+
+    @Test fun `KA15 confirmWithoutBackup requires explicit consent, issues a single-use ticket, and leaves backup null`() {
+        val dac = simKa()
+        val session = NativeSession(ka, dac)
+        val flow = FiioResetFlow(kaConfig)
+        assertFailsWith<IllegalArgumentException> { flow.confirmWithoutBackup(false) }
+        assertEquals(FiioResetFlow.Step.START, flow.step)
+        assertFailsWith<IllegalArgumentException> { FiioResetFlow(requireNotNull(DeviceTarget.K13.fiio)).confirmWithoutBackup(true) }
+        val t = flow.confirmWithoutBackup(true, takenAtMs = 42L)
+        assertEquals(FiioResetFlow.Step.CONFIRMED, flow.step)
+        assertNull(flow.backup)
+        session.factoryReset(t)
+        flow.sent()
+        assertEquals(FiioResetFlow.Step.SENT, flow.step)
+        assertEquals(1, dac.resets)
+        assertFailsWith<IllegalArgumentException> { session.factoryReset(t) }
+    }
 }

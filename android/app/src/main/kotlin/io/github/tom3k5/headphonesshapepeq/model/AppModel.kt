@@ -29,6 +29,7 @@ import java.util.UUID
 import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -69,7 +70,14 @@ class ProfileNames(val seeds: List<String>, val profile: (Int) -> String, val fr
  * [restoreSent] / [overwriteSent] do the same or replace it for any row).
  * A touch on Tune ([beginGesture] .. [endGesture]) is one step however many values the drag went through.
  */
-class AppModel(private val store: ProfileStore, private val scope: CoroutineScope, val names: ProfileNames, private val beforeLoad: () -> Unit = {}) {
+class AppModel(
+    private val store: ProfileStore,
+    private val scope: CoroutineScope,
+    val names: ProfileNames,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val mainDispatcher: CoroutineDispatcher = Dispatchers.Main,
+    private val beforeLoad: () -> Unit = {},
+) {
     var protocol by mutableStateOf(DeviceTarget.MICRO)
     /** The DAC an import (PASTE, OPEN FILE, a file opened with or shared to HeadphonesShape PEQ) is fitted to: the attached one, else the last one found ([LastDac]), else [protocol]. */
     var importTarget by mutableStateOf(DeviceTarget.MICRO)
@@ -147,7 +155,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
     init {
         // This scope is process-owned, not Activity-owned. One channel reader serializes writes;
         // initial/retry load completes before it ever enqueues one, and the same model survives recreation.
-        scope.launch(Dispatchers.IO) {
+        scope.launch(ioDispatcher) {
             val outstanding = HashMap<String, Profile?>()
             var writtenHistory: Map<String, ProfileHistory>? = null
             var restorePending = false
@@ -181,7 +189,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
                     Log.e(ProfileStore.TAG, "Library save failed", e)
                     failed = true
                 }
-                withContext(Dispatchers.Main) {
+                withContext(mainDispatcher) {
                     if (failed) saveError = true else {
                         request.changes.forEach { (id, value) -> if (dirty.containsKey(id) && dirty[id] == value) dirty.remove(id) }
                         saveError = false
@@ -202,7 +210,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         scope.launch {
             // Backup, reads and any first-run writes must stay off the main thread.
             val loaded = try {
-                withContext(Dispatchers.IO) {
+                withContext(ioDispatcher) {
                     beforeLoad()
                     val saved = store.loadState()
                     loadedHistory = store.loadHistory()
@@ -224,7 +232,12 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             val sorted = list.sortedWith(compareBy({ order.indexOf(it.id).let { i -> if (i < 0) Int.MAX_VALUE else i } }, { it.createdAt }))
             profiles.clear()
             profiles.addAll(sorted)
-            currentId = saved?.lastOpen?.takeIf { id -> sorted.any { it.id == id } } ?: sorted.firstOrNull { !it.archived }?.id
+            currentId = saved?.lastOpen?.takeIf { id -> sorted.any { it.id == id } }
+            val restoredDraft = if (currentId == null) saved?.draft else null
+            draft = restoredDraft?.profile?.copy(id = DRAFT_ID)
+            draftFromDac = restoredDraft?.fromDac ?: false
+            draftEdited = restoredDraft?.edited ?: false
+            draftFitted = restoredDraft?.fitted ?: false
             selectedBand = saved?.lastBand ?: 0
             lastSentId = saved?.lastSent
             seeded = saved?.seeded ?: true
@@ -287,9 +300,21 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
 
     // ---- persistence ----------------------------------------------------------------------------------
 
-    private fun savedState() = SavedState(profiles.map { it.id }.filterNot { it in pendingDeletes },
-        currentId?.takeUnless { it in pendingDeletes }, selectedBand, lastSentId, seeded,
-        deletedIds + pendingDeletes.keys)
+    private fun savedState(): SavedState {
+        val openId = currentId?.takeUnless { it in pendingDeletes }
+        val savedDraft = if (openId == null) {
+            draft?.let { SavedDraft(it, fromDac = draftFromDac, edited = draftEdited, fitted = draftFitted) }
+        } else null
+        return SavedState(
+            order = profiles.map { it.id }.filterNot { it in pendingDeletes },
+            lastOpen = openId,
+            lastBand = selectedBand,
+            lastSent = lastSentId,
+            seeded = seeded,
+            deletedIds = deletedIds + pendingDeletes.keys,
+            draft = savedDraft,
+        )
+    }
 
     private fun enqueueWrite(restore: Boolean = false) {
         if (!loading && !loadError) writes.trySend(WriteRequest(savedState(), dirty.toMap(), history.filterKeys { it != DRAFT_ID }, restore))
@@ -465,7 +490,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             pageRequest = Page.TUNE
             touches++
         }
-        scheduleState()
+        saveStateNow()
     }
 
     /** Commits the active working session ([draft]) as a named saved profile in Library. */
@@ -509,7 +534,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         history.remove(DRAFT_ID)
         selectedBand = 0
         profileLoadEpoch++
-        scheduleState()
+        saveStateNow()
     }
 
     /** Called after flat EQ (0 dB) is verified on the DAC: reverts any unsaved edits on the active profile and opens a clean flat session on Tune. */
@@ -540,6 +565,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
             if (!restoring && eqChanged) draftEdited = true
             if (eqChanged) touches++
             draft = t.copy(updatedAt = System.currentTimeMillis())
+            scheduleState()
             return
         }
         val i = profiles.indexOfFirst { it.id == id }
@@ -916,7 +942,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         update(targetId) { p -> p.copy(bands = p.bands.filterIndexed { i, _ -> i != index }) }
         if (selectedBand >= index && selectedBand > 0) selectedBand--
         clampSelection()
-        if (targetId != DRAFT_ID) scheduleState()
+        scheduleState()
     }
 
     /** CLEAR EQ: back to flat bands (matching device caps in draft, or one flat band in saved profiles) and AUTO preamp; one UNDO step like any other edit. */
@@ -925,7 +951,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         update(id) { it.copy(bands = if (id == DRAFT_ID) flatBandsForDevice(protocol.caps) else listOf(flatBand()), preampDb = null) }
         if (id == currentId || id == DRAFT_ID) {
             selectedBand = 0
-            if (id != DRAFT_ID) scheduleState()
+            scheduleState()
         }
     }
 
@@ -993,7 +1019,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         history.remove(DRAFT_ID)
         selectedBand = 0
         clampSelection()
-        scheduleState()
+        saveStateNow()
     }
 
     /**
@@ -1035,7 +1061,7 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         selectedBand = 0
         clampSelection()
         profileLoadEpoch++
-        scheduleState()
+        saveStateNow()
     }
 
     fun setType(type: FilterType) {

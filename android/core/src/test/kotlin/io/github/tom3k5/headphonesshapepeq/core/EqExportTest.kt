@@ -63,5 +63,41 @@ class EqExportTest {
         assertEquals("A B Test Filters.txt", EqExport.fileNameFor("A/B:Test", ExportFormat.APO_TXT))
         assertEquals("A B Test EasyEffects.json", EqExport.fileNameFor("A/B:Test", ExportFormat.EASYEFFECTS_JSON))
         assertEquals("A B Test Biquad SOS.txt", EqExport.fileNameFor("A/B:Test", ExportFormat.BIQUAD_SOS))
+        assertEquals("A B Test GraphicEQ.txt", EqExport.fileNameFor("A/B:Test", ExportFormat.GRAPHIC_EQ))
+        assertEquals("A B Test Wavelet.txt", EqExport.fileNameFor("A/B:Test", ExportFormat.WAVELET_TXT))
+    }
+
+    @Test fun `graphicEqText exports exact 127 AutoEq frequencies with preamp and round-trips`() {
+        val target = DeviceTarget.MOONDROP_POSITION
+        val text = EqExport.graphicEqText(sampleProfile, target)
+        assertTrue(text.startsWith("GraphicEQ: 20 "))
+        assertTrue(text.endsWith("\n"))
+        assertEquals(1, text.trim().lines().size)
+
+        val parsed = AutoEqTargets.parseGraphicEq(text)
+        assertEquals(127, parsed.size)
+        assertEquals(20.0, parsed.first().first, 1e-6)
+        assertEquals(19871.0, parsed.last().first, 1e-6)
+
+        val expected = Dsp.responseDb(sampleProfile.bands, target.shelfForm, Dsp.FreqGrid(EqExport.GRAPHIC_EQ_FREQS_HZ, 48_000.0))
+        val preamp = target.shownPreamp(sampleProfile)
+        for (i in parsed.indices) {
+            assertEquals(EqExport.GRAPHIC_EQ_FREQS_HZ[i], parsed[i].first, 1e-6)
+            assertEquals(expected[i] + preamp, parsed[i].second, 0.055)
+        }
+        assertTrue(!text.contains("-0.0"), "Must normalize -0.0 to 0.0")
+    }
+
+    @Test fun `fileText preserves OPRA attribution on GRAPHIC_EQ but keeps WAVELET_TXT strict single-line`() {
+        val attr = listOf("# Attribution: Test Author (CC BY-SA 4.0)")
+        val geq = EqExport.fileText(sampleProfile, DeviceTarget.MOONDROP_POSITION, ExportFormat.GRAPHIC_EQ, attribution = attr)
+        assertTrue(geq.startsWith("# Attribution: Test Author (CC BY-SA 4.0)\nGraphicEQ: 20 "))
+        assertEquals(127, AutoEqTargets.parseGraphicEq(geq).size)
+
+        val wavelet = EqExport.fileText(sampleProfile, DeviceTarget.MOONDROP_POSITION, ExportFormat.WAVELET_TXT, attribution = attr)
+        assertTrue(wavelet.startsWith("GraphicEQ: 20 "))
+        assertEquals(1, wavelet.trim().lines().size)
+        assertEquals("text/plain", EqExport.mimeType(ExportFormat.GRAPHIC_EQ))
+        assertEquals("text/plain", EqExport.mimeType(ExportFormat.WAVELET_TXT))
     }
 }

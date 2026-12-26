@@ -80,6 +80,7 @@
     <string name="reset_failure_no_dac">未检测到 DAC，未发送任何指令。</string>
     <string name="reset_failure_no_permission">没有 USB 权限，未发送任何指令。</string>
     <string name="reset_failure_not_replugged">未检测到 DAC 被重新插拔。请重新插拔 DAC，然后写回备份。</string>
+    <string name="reset_failure_not_replugged_no_backup">未检测到 DAC 被重新插拔。请先重新插拔 DAC 后再继续使用。</string>
     <string name="reset_failure_not_replugged_kept">未检测到 DAC 被重新插拔。请重新插拔 DAC，然后写回备份；备份已保留。</string>
     <string name="reset_failure_read_after">恢复出厂设置后无法读取 DAC。请重新插拔 DAC 后再读取一次。</string>
     <string name="reset_failure_not_connected_kept">DAC 未连接。请插上后再试一次；备份已保留。</string>
@@ -425,11 +426,12 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="band_enable">启用</string>
     <string name="band_delete">删除</string>
     <string name="send_failed_title">写入失败</string>
-    <string name="reset_erase_note_walkplay">恢复出厂设置会把 EQ 恢复为厂商默认的平直频段和 0 dB，还可能清除更多内容。HeadphonesShape PEQ 会先备份全部频段、前置增益和所有能读取的设置，之后可以帮你写回。</string>
-    <string name="reset_erase_note_fiio">恢复出厂设置可能会清除 USER 存储位及其名称，以及 DAC 的各项设置。HeadphonesShape PEQ 会先备份这些内容，之后可以帮你写回。</string>
+    <string name="reset_erase_note_walkplay">恢复出厂设置会把 EQ 恢复为厂商默认的平直频段和 0 dB，还可能清除更多内容。HeadphonesShape PEQ 可以先备份全部频段、前置增益和所有能读取的设置，之后帮你写回。</string>
+    <string name="reset_erase_note_fiio">恢复出厂设置可能会清除 USER 存储位及其名称，以及 DAC 的各项设置。HeadphonesShape PEQ 可以先备份这些内容，之后帮你写回。</string>
     <string name="reset_keep_plugged_walkplay">在 HeadphonesShape PEQ 提示恢复出厂完成之前，请勿拔下 DAC。</string>
     <string name="reset_keep_plugged_fiio">请勿拔下 DAC，恢复出厂后 HeadphonesShape PEQ 会提示你重新插拔。</string>
     <string name="reset_confirm">备份并恢复出厂</string>
+    <string name="reset_confirm_no_backup">不备份直接恢复出厂</string>
     <string name="reset_step_copy">正在读取并备份 DAC</string>
     <string name="reset_step_send">正在发送恢复出厂指令</string>
     <string name="reset_step_replug">请重新插拔 DAC</string>
@@ -439,6 +441,7 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="reset_do_not_unplug">请勿拔下 DAC。</string>
     <string name="reset_stop_waiting">停止等待</string>
     <string name="reset_sent_title">已发送恢复出厂指令</string>
+    <string name="reset_done_no_backup">已恢复出厂设置，重置后已重新读取 DAC。</string>
     <string name="reset_unchanged">DAC 的读取结果与备份相同：恢复出厂可能没有执行，或者没有清除任何内容。</string>
     <string name="reset_changed">恢复出厂后有以下变化：</string>
     <string name="reset_copy_saved_before">恢复出厂前的备份已保存在手机上（%1$s）。</string>
@@ -899,5 +902,41 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="library_detail_open_eq">在 EQ 中打开</string>
     <string name="library_detail_edit_export">编辑 / 导出</string>
     <string name="autoeq_advanced_target_csv">高级：目标 CSV 校正</string>
+
+    <!-- C5 GraphicEQ / Wavelet export & I1 Offline FR Measurement Import -->
+    <string name="edit_save_graphiceq">GRAPHICEQ .TXT</string>
+    <string name="edit_save_wavelet">WAVELET .TXT</string>
+    <string name="new_fr_import">导入频响测量</string>
+    <string name="new_fr_import_detail">squig.link / REW CSV、GraphicEQ.txt、ASR CSV/XLSX（离线）</string>
+    <string name="fr_import_title">导入频响测量</string>
+    <string name="fr_import_subtitle">离线 · 适配 %1$s（%2$d 频段）</string>
+    <string name="fr_import_pick_file">选择频响文件</string>
+    <string name="fr_import_change_file">更换文件</string>
+    <string name="fr_import_formats_hint">支持 squig.link / REW CSV、AutoEq GraphicEQ.txt、ASR CSV 左/右声道及旧版 ASR XLSX。</string>
+    <string name="fr_import_format_squig">squig.link / REW CSV</string>
+    <string name="fr_import_format_graphiceq">AutoEq GraphicEQ</string>
+    <string name="fr_import_format_asr_csv">ASR CSV（左/右）</string>
+    <string name="fr_import_format_asr_xlsx">ASR XLSX</string>
+    <string name="fr_import_points_summary">%1$s · %2$d 点 · %3$d–%4$d Hz</string>
+    <string name="fr_import_lr_averaged">已平均左/右声道（最大差值 %1$.1f dB @ %2$d Hz）</string>
+    <string name="fr_import_lr_imbalance_warn">左右声道差异较大（%1$.1f dB @ %2$d Hz）— 请检查佩戴密封性或单元一致性。</string>
+    <string name="fr_import_mode_correction">EQ 校正曲线</string>
+    <string name="fr_import_mode_measurement">原始频响</string>
+    <string name="fr_import_rig_label">测量仿真耳 (RIG)</string>
+    <string name="fr_import_rig_unspecified">未指定</string>
+    <string name="fr_import_rig_45ca">GRAS 45CA/43AC</string>
+    <string name="fr_import_rig_711">IEC 711</string>
+    <string name="fr_import_rig_5128">B&amp;K 5128</string>
+    <string name="fr_import_rig_other">其他</string>
+    <string name="fr_import_rig_unspecified_warn">未声明测量平台：将按平直 (0 dB) 或您提供的同平台目标曲线拟合。</string>
+    <string name="fr_import_target_label">目标曲线</string>
+    <string name="fr_import_target_flat">平直（0 dB 参考）</string>
+    <string name="fr_import_target_pick">载入目标文件</string>
+    <string name="fr_import_target_clear">使用平直</string>
+    <string name="fr_import_target_rig_note">自定义目标：%1$s — 请确认与所选测量平台一致。</string>
+    <string name="fr_import_fitting">正在为 %1$s 拟合 PEQ 滤波器…</string>
+    <string name="fr_import_above_10k_note">校正聚焦 20 Hz – 10 kHz；10 kHz 以上残差仅供参考。</string>
+    <string name="fr_import_error_read">无法读取文件：%1$s</string>
+    <string name="fr_import_error_fit">无法在 %1$s 限制内拟合 PEQ。</string>
 
 </resources>

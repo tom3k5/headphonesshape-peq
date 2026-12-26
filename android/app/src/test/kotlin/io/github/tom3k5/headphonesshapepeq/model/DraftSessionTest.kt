@@ -5,11 +5,13 @@ import io.github.tom3k5.headphonesshapepeq.core.DeviceTarget
 import io.github.tom3k5.headphonesshapepeq.core.FilterType
 import io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone
 import io.github.tom3k5.headphonesshapepeq.core.ToneTilt
+import java.io.File
 import java.nio.file.Files
 import kotlin.math.abs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlinx.coroutines.CoroutineScope
@@ -19,16 +21,26 @@ import kotlinx.coroutines.cancel
 
 class DraftSessionTest {
 
-    private fun testModel(target: DeviceTarget = DeviceTarget.MICRO): Pair<AppModel, CoroutineScope> {
-        val dir = Files.createTempDirectory("hs-draft-test").toFile().apply { deleteOnExit() }
+    private fun testModel(
+        target: DeviceTarget = DeviceTarget.MICRO,
+        dir: File = Files.createTempDirectory("hs-draft-test").toFile().apply { deleteOnExit() },
+        load: Boolean = false,
+    ): Pair<AppModel, CoroutineScope> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         val names = ProfileNames(
             seeds = listOf("Warm", "Clear", "Air"),
             profile = { "Profile $it" },
             fromDac = "From DAC",
         )
-        val model = AppModel(ProfileStore(dir), scope, names)
+        val model = AppModel(
+            store = ProfileStore(dir),
+            scope = scope,
+            names = names,
+            ioDispatcher = Dispatchers.Unconfined,
+            mainDispatcher = Dispatchers.Unconfined,
+        )
         model.protocol = target
+        if (load) model.load()
         return model to scope
     }
 
@@ -210,6 +222,161 @@ class DraftSessionTest {
                 caps = DeviceTarget.MAX.caps,
             )
             assertTrue(model.effectiveProfile!!.bands.all { it.gainDb == 0.0 })
+        } finally {
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `no-profile state persists across restart instead of falling back to first library profile`() {
+        val dir = Files.createTempDirectory("hs-no-profile-reload").toFile().apply { deleteOnExit() }
+        val hd600 = ProfileHeadphone("Sennheiser HD 600", "oratory1990", null, "over-ear", "oratory1990/over-ear/Sennheiser HD 600")
+        val chu2 = ProfileHeadphone("Moondrop Chu II", "crinacle", "711", "in-ear", "crinacle/711/Moondrop Chu II")
+
+        val (first, firstScope) = testModel(DeviceTarget.MAX, dir = dir, load = true)
+        try {
+            assertFalse(first.loading)
+            first.create(
+                bands = listOf(Band("b1", FilterType.PEAK, 1000.0, 4.0, 1.0)),
+                preampDb = -4.0,
+                name = "HD 600 Saved",
+                open = false,
+                headphone = hd600,
+                targetId = "harman_oe_2018",
+            )
+            first.create(
+                bands = listOf(Band("b2", FilterType.LOW_SHELF, 105.0, 3.0, 0.71)),
+                preampDb = -3.0,
+                name = "Chu II Saved",
+                open = false,
+                headphone = chu2,
+            )
+            // Exit to "no profile" (e.g. after DAC flat reset) while saved profiles remain in Library.
+            first.resetToFlatSession()
+            first.flush()
+            assertNull(first.currentId)
+        } finally {
+            firstScope.cancel()
+        }
+
+        val (reloaded, reloadScope) = testModel(DeviceTarget.MAX, dir = dir, load = true)
+        try {
+            assertFalse(reloaded.loading)
+            assertFalse(reloaded.loadError)
+            assertEquals(2, reloaded.profiles.size)
+            assertNull(reloaded.currentId)
+            assertNull(reloaded.current)
+            assertNull(reloaded.draft)
+            assertFalse(reloaded.draftEdited)
+            assertFalse(reloaded.draftFitted)
+        } finally {
+            reloadScope.cancel()
+        }
+    }
+
+    @Test
+    fun `explicit None target and manual or fitted draft session persist across restart`() {
+        val dir = Files.createTempDirectory("hs-draft-reload").toFile().apply { deleteOnExit() }
+        val hd600 = ProfileHeadphone("Sennheiser HD 600", "oratory1990", null, "over-ear", "oratory1990/over-ear/Sennheiser HD 600")
+        val ew300 = ProfileHeadphone("Simgot EW300", "crinacle", "711", "in-ear", "crinacle/711/Simgot EW300")
+
+        // 1. Library has a profile for HD 600, user clears target to "None" with EW300 connected.
+        val (m1, s1) = testModel(DeviceTarget.MAX, dir = dir, load = true)
+        try {
+            m1.create(
+                bands = listOf(Band("b1", FilterType.PEAK, 2000.0, 3.5, 1.2)),
+                preampDb = -3.5,
+                name = "HD 600 Profile",
+                open = false,
+                headphone = hd600,
+                targetId = "harman_oe_2018",
+            )
+            m1.clearTargetToFlat(headphone = ew300)
+            m1.flush()
+        } finally {
+            s1.cancel()
+        }
+
+        // 2. Restart keeps "None" state (no profile selected), EW300 headphone, and flat draft protected from DAC sync.
+        val (m2, s2) = testModel(DeviceTarget.MAX, dir = dir, load = true)
+        try {
+            assertNull(m2.currentId)
+            assertNull(m2.current)
+            val restoredNone = assertNotNull(m2.draft)
+            assertEquals(AppModel.DRAFT_ID, restoredNone.id)
+            assertEquals(ew300, restoredNone.headphone)
+            assertNull(restoredNone.targetId)
+            assertNull(restoredNone.simulatedModel)
+            assertTrue(m2.draftEdited)
+            assertFalse(m2.draftFitted)
+            assertTrue(restoredNone.bands.all { it.gainDb == 0.0 })
+
+            // 3. Apply a fitted AutoEQ draft without saving, then manually tweak a band and restart.
+            m2.applyFittedEq(
+                bands = listOf(Band("f1", FilterType.PEAK, 250.0, 2.5, 1.1)),
+                preampDb = -2.5,
+                targetName = "EW300 (Harman)",
+                headphone = ew300,
+                targetId = "harman_ie_2019",
+            )
+            m2.setBand(0, m2.draft!!.bands[0].copy(gainDb = 4.0))
+            m2.flush()
+        } finally {
+            s2.cancel()
+        }
+
+        val (m3, s3) = testModel(DeviceTarget.MAX, dir = dir, load = true)
+        try {
+            assertNull(m3.currentId)
+            val restoredFitted = assertNotNull(m3.draft)
+            assertTrue(m3.draftEdited)
+            assertTrue(m3.draftFitted)
+            assertEquals(ew300, restoredFitted.headphone)
+            assertEquals("harman_ie_2019", restoredFitted.targetId)
+            assertEquals(4.0, restoredFitted.bands[0].gainDb)
+            assertEquals(-2.5, restoredFitted.preampDb)
+
+            // 4. Selecting a saved profile clears persisted draft and restores that profile on next restart.
+            val savedId = m3.profiles.first().id
+            m3.choose(savedId, open = true, reloadSaved = true)
+            m3.flush()
+        } finally {
+            s3.cancel()
+        }
+
+        val (m4, s4) = testModel(DeviceTarget.MAX, dir = dir, load = true)
+        try {
+            assertEquals(m4.profiles.first().id, m4.currentId)
+            assertNull(m4.draft)
+            assertFalse(m4.draftEdited)
+            assertFalse(m4.draftFitted)
+        } finally {
+            s4.cancel()
+        }
+    }
+
+    @Test
+    fun `legacy state json with lastOpen null and no draft field reloads with no profile selected`() {
+        val dir = Files.createTempDirectory("hs-legacy-null-open").toFile().apply { deleteOnExit() }
+        val store = ProfileStore(dir)
+        val p1 = io.github.tom3k5.headphonesshapepeq.core.Profile(
+            id = "legacy01",
+            name = "Saved First",
+            bands = listOf(Band("b1", FilterType.PEAK, 1000.0, 2.0, 1.0)),
+            preampDb = -2.0,
+            createdAt = 1L,
+            updatedAt = 1L,
+        )
+        store.save(p1)
+        File(dir, "state.json").writeText("""{"order":["legacy01"],"lastOpen":null,"lastBand":0,"lastSent":null,"seeded":true,"deletedIds":[]}""")
+
+        val (reloaded, scope) = testModel(DeviceTarget.MICRO, dir = dir, load = true)
+        try {
+            assertFalse(reloaded.loading)
+            assertFalse(reloaded.loadError)
+            assertEquals(1, reloaded.profiles.size)
+            assertNull(reloaded.currentId)
+            assertNull(reloaded.draft)
         } finally {
             scope.cancel()
         }

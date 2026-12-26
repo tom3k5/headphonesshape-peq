@@ -131,7 +131,7 @@ object WalkPlayGuard {
                 0x17 -> if (u(payload, 2) != 0 || (trn && context != Context.RESET)) return "01 17 is not a step of ${profile.name}'s write"
                 WalkPlay.CMD_GLOBAL_GAIN -> {
                     val g = payload.getOrNull(4)?.toInt() ?: 0
-                    if (g > 0 && profile.preampMaxDb <= 0) return "a positive preamp ($g dB) is not verified on a unit: never sent"
+                    if (g > profile.preampMaxDb) return "a positive preamp ($g dB) is not verified on a unit: never sent"
                 }
                 WalkPlaySettings.CMD_GAIN_MODE ->
                     if (!trn && profile.protocol != DeviceProtocol.SPACE_2) return "0x%02x (gain mode) is not a setting of ${profile.name}: ".format(cmd) + if (profile.protocol == DeviceProtocol.MAX) "its physical Eco / Boost switch sets it and wins after every replug" else "WalkPlay shows it for SchemeNo16 only"

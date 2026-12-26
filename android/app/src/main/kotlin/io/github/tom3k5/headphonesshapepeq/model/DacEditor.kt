@@ -131,6 +131,8 @@ class DacEditor(
 
     private fun openConnected(s: DacSnapshot) {
         if (model.loadError) return
+        if (!s.hasActiveEqCurve()) return
+        if (model.currentId == null && model.draftEdited) return
         val c = device.contentOf(s) ?: return
         // A slot DAC on a stock preset or Close EQ holds nothing the editor could open: it stays as it is.
         if (device.slotPicker && c.slot == null && !c.unknownUser) return

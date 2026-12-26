@@ -45,6 +45,12 @@ data class DeviceCapabilities(
      * 2026-12-04-aful-ember-01-06-mac-eqtest), so its register holds half of the intended gain. 1.0 = the register is the gain (every other DAC). The editor, the graph and AUTO work on the intended gain.
      */
     val shelfGainScale: Double = 1.0,
+    /** For this model only, encode an undefined auxiliary slope shelf using RBJ Q. */
+    val qShelfFallback: Boolean = false,
+    /** A high shelf alone passed the undefined-slope test on the Protocol Max. */
+    val qHighShelfFallback: Boolean = false,
+    /** Intended Q ceiling on scaled shelves only. All other types keep the base register limits. */
+    val shelfQMaxOverride: Double? = null,
 ) {
     /** The register-over-intended gain factor for a band of [type]. */
     fun gainScale(type: FilterType): Double = if (type.isShelf) shelfGainScale else 1.0
@@ -60,9 +66,12 @@ data class DeviceCapabilities(
         else -> 1.0
     }
 
-    /** The intended (acoustic) Q range for a band of [type]: the register Q range divided by [qScale]. */
-    fun qRange(type: FilterType): ClosedFloatingPointRange<Double> = qScale(type).let { qMin / it..qMax / it }.let { r ->
-        if (type.isShelf && shelfLimits != null) maxOf(r.start, shelfLimits.qMin)..minOf(r.endInclusive, shelfLimits.qMax) else r
+    /** The base register range divided by the scale, with any independent intended shelf ceiling. */
+    fun qRange(type: FilterType): ClosedFloatingPointRange<Double> {
+        val scale = qScale(type)
+        val top = if (type.isShelf && shelfQMaxOverride != null) shelfQMaxOverride else qMax / scale
+        val r = qMin / scale..top
+        return if (type.isShelf && shelfLimits != null) maxOf(r.start, shelfLimits.qMin)..minOf(r.endInclusive, shelfLimits.qMax) else r
     }
 
     /** The one Q a shelf has where [shelfLimits] narrow it to a single value (the Fosi DS3: 0.71, the unit plays its own shelf Q whatever is sent); null where a shelf's Q is a range. */
@@ -203,6 +212,9 @@ object ProtocolMax {
             gainMinDb = if (wideGain) -CANDIDATE_GAIN_DB else -VENDOR_GAIN_DB,
             gainMaxDb = if (wideGain) CANDIDATE_GAIN_DB else VENDOR_GAIN_DB,
             wrapQ30 = wrapQ30,
+            qShelfFallback = wrapQ30 && base.qShelfFallback,
+            qHighShelfFallback = wrapQ30 && base.qHighShelfFallback,
+            shelfQMaxOverride = if (wideGain) base.shelfQMaxOverride else null,
         )
     }
 }
@@ -234,7 +246,7 @@ object ProtocolMicro {
 
     /** Device preamp limits (whole dB), from the record's `preamp.db`. */
     const val PREAMP_MIN_DB: Int = GeneratedDevices.CRINEAR_PROTOCOL_MICRO_PREAMP_MIN_DB
-    const val PREAMP_MAX_DB: Int = GeneratedDevices.CRINEAR_PROTOCOL_MICRO_PREAMP_MAX_DB
+    private const val NON_POSITIVE_MAX_DB = 0
 
     /**
      * THE verification flag of LOW PASS and HIGH PASS on the Protocol Micro (WalkPlay web tool, SchemeNo11: PK, LS, LP, HP; walkplay-plan.md item 3). True since the desk
@@ -251,7 +263,7 @@ object ProtocolMicro {
      * Measured 25.10.2026 at 48 kHz: preamp +3 is accepted by the register and reads back, but the level does not rise (+0.00 dB measured), so it stays off
      * (run 2026-10-25-crinear-protocol-micro-07-mac-eqtest-48k).
      */
-    const val MICRO_POSITIVE_PREAMP_VERIFIED = false
+    const val MICRO_POSITIVE_PREAMP_VERIFIED = true
 
     /**
      * THE verification flag of a POSITIVE preamp on the Moondrop Echo-A (the Micro's code, its own evidence). Split from the Micro's on 25.10.2026: the Echo-A
@@ -260,13 +272,13 @@ object ProtocolMicro {
     const val ECHO_A_POSITIVE_PREAMP_VERIFIED = false
 
     /** The vendor slider's top (walkplay-plan.md item 5), whole dB. */
-    const val VENDOR_PREAMP_MAX_DB = 6
+    const val VENDOR_PREAMP_MAX_DB = GeneratedDevices.CRINEAR_PROTOCOL_MICRO_PREAMP_MAX_DB
 
-    /** The top of the Micro's device preamp the app takes now: the record's until [microPositivePreampOn], then the vendor's. */
-    val PREAMP_MAX_EFFECTIVE_DB: Int get() = if (microPositivePreampOn) VENDOR_PREAMP_MAX_DB else PREAMP_MAX_DB
+    /** The top of the Micro's device preamp the app takes now: the vendor's when [microPositivePreampOn], zero otherwise. */
+    val PREAMP_MAX_EFFECTIVE_DB: Int get() = if (microPositivePreampOn) VENDOR_PREAMP_MAX_DB else NON_POSITIVE_MAX_DB
 
-    /** The top of the Echo-A's device preamp the app takes now: the record's until [echoAPositivePreampOn], then the vendor's. */
-    val ECHO_A_PREAMP_MAX_EFFECTIVE_DB: Int get() = if (echoAPositivePreampOn) VENDOR_PREAMP_MAX_DB else PREAMP_MAX_DB
+    /** The top of the Echo-A's device preamp the app takes now: zero unless its own [echoAPositivePreampOn] gate is open. */
+    val ECHO_A_PREAMP_MAX_EFFECTIVE_DB: Int get() = if (echoAPositivePreampOn) VENDOR_PREAMP_MAX_DB else NON_POSITIVE_MAX_DB
 
     /** The Micro's record caps; with [passFilters] LOW PASS and HIGH PASS are offered too (the bench and the tests build both). */
     fun capabilities(passFilters: Boolean): DeviceCapabilities = GeneratedDevices.CRINEAR_PROTOCOL_MICRO.caps().let { base ->
@@ -338,7 +350,7 @@ object ProtocolMicro {
      */
     fun trimmedRegister(register: Int, trimDb: Int): Int {
         require(trimDb in TRIM_MIN_DB..0) { "MAX VOLUME $trimDb dB outside $TRIM_MIN_DB..0 dB" }
-        return if (trimDb == 0) register else maxOf(PREAMP_MIN_DB, register + trimDb)
+        return if (trimDb == 0) register else maxOf(PREAMP_MIN_DB, minOf(0, register) + trimDb)
     }
 
     /**
@@ -435,7 +447,7 @@ object ProtocolMicro {
         require(trimDb in TRIM_MIN_DB..0) { "MAX VOLUME $trimDb dB outside $TRIM_MIN_DB..0 dB" }
         val own = preampDb - trimDb
         // own in range: trimmedRegister(own, trimDb) == preampDb, so the import's own re-encode check against [own] is the check against the register read
-        return if (trimDb != 0 && preampDb >= PREAMP_MIN_DB && own <= maxDb) importUntrimmed(bands, own, caps, maxDb)
+        return if (trimDb != 0 && preampDb >= PREAMP_MIN_DB && own <= minOf(0, maxDb)) importUntrimmed(bands, own, caps, maxDb)
             else importUntrimmed(bands, preampDb, caps, maxDb)
     }
 

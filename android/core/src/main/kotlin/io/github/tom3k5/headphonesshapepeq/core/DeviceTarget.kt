@@ -190,7 +190,7 @@ data class DeviceTarget private constructor(
 
         DeviceCapabilities(f.productName, f.capture?.vendorId ?: 0, f.capture?.productId ?: 0, f.maxFilters,
             f.minGainDb, f.maxGainDb, f.minQ, f.maxQ, f.minFrequencyHz.toDouble(), f.maxFrequencyHz.toDouble(),
-            f.typeCodes.keys, f.preampWholeDb, shelfForm = f.shelfForm, shelfQScale = f.shelfQScale, peakQScale = f.peakQScale)
+            f.typeCodes.keys, f.preampWholeDb, shelfForm = f.shelfForm, shelfQScale = f.shelfQScale, peakQScale = f.peakQScale, shelfQMaxOverride = f.shelfQMaxOverride)
     } ?: familyCaps()
     /** The limits of the 1.6 families, from their :core catalogs; only what HeadphonesShape PEQ offers is in [DeviceCapabilities.types] (the Dawn Pro 2: PEAK, plus its shelves and pass filters behind their flags). */
     private fun familyCaps(): DeviceCapabilities = when {

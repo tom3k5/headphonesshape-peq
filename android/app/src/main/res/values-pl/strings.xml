@@ -133,6 +133,7 @@
     <string name="reset_failure_no_dac">BRAK DAC-A. Nic nie wysłano.</string>
     <string name="reset_failure_no_permission">BRAK UPRAWNIEŃ. Nic nie wysłano.</string>
     <string name="reset_failure_not_replugged">DAC nie został odłączony i podłączony ponownie. Odłącz go, podłącz i przywróć zapisaną kopię.</string>
+    <string name="reset_failure_not_replugged_no_backup">DAC nie został odłączony i podłączony ponownie. Odłącz go i podłącz ponownie przed dalszym użyciem.</string>
     <string name="reset_failure_not_replugged_kept">DAC nie został odłączony i podłączony ponownie. Odłącz go, podłącz i zapisz kopię z powrotem; kopia została zachowana.</string>
     <string name="reset_failure_read_after">Nie udało się odczytać DAC-a po resecie. Odłącz go, podłącz ponownie i odczytaj jeszcze raz.</string>
     <string name="reset_failure_not_connected_kept">DAC nie jest podłączony. Podłącz go i spróbuj ponownie; kopia została zachowana.</string>
@@ -544,11 +545,12 @@
     <string name="send_failed_title">WYSYŁANIE NIEUDANE</string>
 
     <!-- Factory reset -->
-    <string name="reset_erase_note_walkplay">Reset fabryczny przywraca domyślne płaskie pasma i 0 dB. HeadphonesShape PEQ najpierw zapisze kopię pasm, preampu i odczytanych ustawień, aby można było je przywrócić.</string>
-    <string name="reset_erase_note_fiio">Reset fabryczny może wyczyścić sloty USER z nazwami oraz ustawienia DAC-a. Aplikacja najpierw zapisze ich kopię, aby później przywrócić dane.</string>
+    <string name="reset_erase_note_walkplay">Reset fabryczny przywraca domyślne płaskie pasma i 0 dB. HeadphonesShape PEQ może najpierw zapisać kopię pasm, preampu i odczytanych ustawień, aby można było je przywrócić.</string>
+    <string name="reset_erase_note_fiio">Reset fabryczny może wyczyścić sloty USER z nazwami oraz ustawienia DAC-a. Aplikacja może najpierw zapisać ich kopię, aby później przywrócić dane.</string>
     <string name="reset_keep_plugged_walkplay">Nie odłączaj DAC-a do momentu zakończenia resetu.</string>
     <string name="reset_keep_plugged_fiio">Nie odłączaj DAC-a, dopóki aplikacja nie poprosi o ponowne podłączenie po resecie.</string>
     <string name="reset_confirm">ZAPISZ KOPIĘ I ZRESETUJ</string>
+    <string name="reset_confirm_no_backup">ZRESETUJ BEZ KOPII</string>
     <string name="reset_step_copy">ODCZYT I ZAPIS KOPII DAC-A</string>
     <string name="reset_step_send">WYSYŁANIE RESETU</string>
     <string name="reset_step_replug">ODŁĄCZ DAC I PODŁĄCZ GO PONOWNIE</string>
@@ -558,6 +560,7 @@
     <string name="reset_do_not_unplug">Nie odłączaj DAC-a.</string>
     <string name="reset_stop_waiting">PRZERWIJ OCZEKIWANIE</string>
     <string name="reset_sent_title">WYSŁANO RESET</string>
+    <string name="reset_done_no_backup">Przywracanie ustawień fabrycznych zakończone. DAC został ponownie odczytany po resecie.</string>
     <string name="reset_unchanged">DAC zwraca te same wartości co w kopii: reset mógł nie zadziałać lub nic nie wyczyścił.</string>
     <string name="reset_changed">Zmiany po resecie:</string>
     <string name="reset_copy_saved_before">Kopia sprzed resetu została zapisana w telefonie (%1$s).</string>
@@ -1060,5 +1063,41 @@
     <string name="library_detail_open_eq">OTWÓRZ W EQ</string>
     <string name="library_detail_edit_export">EDYTUJ / EKSPORT</string>
     <string name="autoeq_advanced_target_csv">Zaawansowane: korekta targetów CSV</string>
+
+    <!-- C5 GraphicEQ / Wavelet export & I1 Offline FR Measurement Import -->
+    <string name="edit_save_graphiceq">GRAPHICEQ .TXT</string>
+    <string name="edit_save_wavelet">WAVELET .TXT</string>
+    <string name="new_fr_import">IMPORTUJ POMIAR FR</string>
+    <string name="new_fr_import_detail">squig.link / REW CSV, GraphicEQ.txt, ASR CSV/XLSX (offline)</string>
+    <string name="fr_import_title">IMPORT POMIARU FR</string>
+    <string name="fr_import_subtitle">Offline · dopasowanie pod %1$s (%2$d pasm)</string>
+    <string name="fr_import_pick_file">WYBIERZ PLIK FR</string>
+    <string name="fr_import_change_file">ZMIEŃ PLIK</string>
+    <string name="fr_import_formats_hint">Obsługuje squig.link / REW CSV, AutoEq GraphicEQ.txt, ASR CSV L/P oraz starszy ASR XLSX.</string>
+    <string name="fr_import_format_squig">squig.link / REW CSV</string>
+    <string name="fr_import_format_graphiceq">AutoEq GraphicEQ</string>
+    <string name="fr_import_format_asr_csv">ASR CSV (L/P)</string>
+    <string name="fr_import_format_asr_xlsx">ASR XLSX</string>
+    <string name="fr_import_points_summary">%1$s · %2$d pkt · %3$d–%4$d Hz</string>
+    <string name="fr_import_lr_averaged">Uśredniono kanały L/P (maks. Δ %1$.1f dB przy %2$d Hz)</string>
+    <string name="fr_import_lr_imbalance_warn">Duży rozjazd kanałów L/P (%1$.1f dB przy %2$d Hz) — sprawdź szczelność lub parowanie przetworników.</string>
+    <string name="fr_import_mode_correction">KOREKCJA EQ</string>
+    <string name="fr_import_mode_measurement">KRZYWA FR</string>
+    <string name="fr_import_rig_label">RIG POMIAROWY</string>
+    <string name="fr_import_rig_unspecified">Nieokreślony</string>
+    <string name="fr_import_rig_45ca">GRAS 45CA/43AC</string>
+    <string name="fr_import_rig_711">IEC 711</string>
+    <string name="fr_import_rig_5128">B&amp;K 5128</string>
+    <string name="fr_import_rig_other">Inny</string>
+    <string name="fr_import_rig_unspecified_warn">Brak deklaracji rigu: wyrównanie do Flat (0 dB) lub własnego pliku celu z tego samego rigu.</string>
+    <string name="fr_import_target_label">KRZYWA CELU</string>
+    <string name="fr_import_target_flat">Flat (odniesienie 0 dB)</string>
+    <string name="fr_import_target_pick">WCZYTAJ CEL</string>
+    <string name="fr_import_target_clear">UŻYJ FLAT</string>
+    <string name="fr_import_target_rig_note">Własny cel: %1$s — upewnij się, że pochodzi z tego samego rigu co pomiar.</string>
+    <string name="fr_import_fitting">Dopasowywanie filtrów PEQ pod %1$s…</string>
+    <string name="fr_import_above_10k_note">Korekta obejmuje 20 Hz – 10 kHz; odchyłka &gt;10 kHz ma charakter informacyjny.</string>
+    <string name="fr_import_error_read">Nie udało się odczytać pliku: %1$s</string>
+    <string name="fr_import_error_fit">Nie udało się dopasować PEQ w limitach %1$s.</string>
 
 </resources>

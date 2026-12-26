@@ -514,6 +514,30 @@ object AutoEqTargets {
     }
 
     /**
+     * Fits a local headphone measurement correction (`target - original`, evaluated on [TARGET_GRID]) onto [target]'s
+     * hardware capabilities using the standard AutoEQ dip-protection, treble smoothing, and psychoacoustic weights.
+     */
+    fun fitMeasurementCurve(
+        rawDesiredDb: DoubleArray,
+        target: DeviceTarget,
+    ): RetargetResult? {
+        if (rawDesiredDb.size != GRID_POINTS) return null
+        return fitCurveForTarget(rawDesiredDb, prepareFitDesired(rawDesiredDb, TARGET_GRID), emptyList(), target, include48kHeadroom = true)
+    }
+
+    /**
+     * Fits an already-authored EQ correction curve (e.g. a user-supplied `GraphicEQ.txt` evaluated on [TARGET_GRID])
+     * onto [target]'s hardware capabilities without re-smoothing treble or altering the target shape.
+     */
+    fun fitCorrectionCurve(
+        rawDesiredDb: DoubleArray,
+        target: DeviceTarget,
+    ): RetargetResult? {
+        if (rawDesiredDb.size != GRID_POINTS) return null
+        return fitCatalogCurveForTarget(rawDesiredDb, emptyList(), target)
+    }
+
+    /**
      * Retargets directly from the headphone's reconstructed [originalDb] (`GraphicEQ.txt`) onto [targetCurveDb],
      * avoiding double-approximation through `ParametricEQ.txt` while still seeding [initialBands] into multi-start.
      */

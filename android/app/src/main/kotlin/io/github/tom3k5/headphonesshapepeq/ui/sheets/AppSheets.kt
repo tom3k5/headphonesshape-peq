@@ -70,6 +70,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -134,6 +135,7 @@ internal val FIELD = RoundedCornerShape(Radii.M)
 sealed interface Sheet {
     data class Edit(val id: String) : Sheet
     data object New : Sheet
+    data object FrImport : Sheet
     data class AutoEq(val forTune: Boolean = false) : Sheet
     data object Headphones : Sheet
     data class Value(val param: Param) : Sheet
@@ -150,13 +152,20 @@ fun SheetFrame(
     onDismiss: () -> Unit,
     dismissible: Boolean = true,
     doneHandle: Boolean = false,
+    fixedHeight: Dp? = null,
     content: @Composable () -> Unit,
 ) {
     val metrics = LocalAdaptiveMetrics.current
+    val lockedHeight = fixedHeight?.takeIf { !metrics.useSideSheet }
     AdaptiveSheetHost(onDismiss = onDismiss, dismissible = dismissible) { requestClose ->
-        Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .then(if (lockedHeight != null) Modifier.height(lockedHeight) else Modifier),
+        ) {
             when {
                 doneHandle || (metrics.useSideSheet && dismissible) -> DoneHandle(requestClose)
+                lockedHeight != null && !dismissible -> Spacer(Modifier.height(50.dp))
                 !metrics.useSideSheet -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     BottomSheetDefaults.DragHandle()
                 }
@@ -164,6 +173,7 @@ fun SheetFrame(
             Column(
                 Modifier
                     .fillMaxWidth()
+                    .then(if (lockedHeight != null) Modifier.weight(1f) else Modifier)
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = Grid.SIDE)
                     .padding(bottom = Grid.SIDE),
@@ -370,6 +380,28 @@ fun EditSheet(
                 modifier = Modifier.weight(1f).testTag("edit_save_biquad"),
             )
         }
+        Row(horizontalArrangement = Arrangement.spacedBy(Grid.GAP)) {
+            AppButton(
+                stringResource(R.string.edit_save_graphiceq),
+                onClick = {
+                    if (!featureGate.canExportFiles) { onUpgradePro(); return@AppButton }
+                    val cur = model.byId(id) ?: return@AppButton
+                    onSaveExport(id, EqExport.fileNameFor(cur.name, ExportFormat.GRAPHIC_EQ), ExportFormat.GRAPHIC_EQ)
+                },
+                enabled = sharePreamp != null,
+                modifier = Modifier.weight(1f).testTag("edit_save_graphiceq"),
+            )
+            AppButton(
+                stringResource(R.string.edit_save_wavelet),
+                onClick = {
+                    if (!featureGate.canExportFiles) { onUpgradePro(); return@AppButton }
+                    val cur = model.byId(id) ?: return@AppButton
+                    onSaveExport(id, EqExport.fileNameFor(cur.name, ExportFormat.WAVELET_TXT), ExportFormat.WAVELET_TXT)
+                },
+                enabled = sharePreamp != null,
+                modifier = Modifier.weight(1f).testTag("edit_save_wavelet"),
+            )
+        }
         if (p.headphone?.opraEqId != null || p.simulatedModel?.opraEqId != null) {
             Text(stringResource(R.string.opra_export_attribution), style = Type.small, color = pal.textDim)
         }
@@ -491,6 +523,7 @@ fun NewProfileSheet(
     currentDacSettings: Map<String, Int> = emptyMap(),
     onRestoreBackup: () -> Unit = {},
     onAutoEq: () -> Unit = {},
+    onFrImport: () -> Unit = {},
     pickedFile: Uri? = null,
     onFileRead: () -> Unit = {},
     onPickFile: () -> Unit = {},
@@ -583,6 +616,13 @@ fun NewProfileSheet(
             if (!featureGate.canSaveNewCustomProfile(model.customProfileCount())) onUpgradePro()
             else { fileMessage = null; onPickFile() }
         }
+        SheetOptionCard(
+            title = stringResource(R.string.new_fr_import),
+            detail = stringResource(R.string.new_fr_import_detail),
+            enabled = true,
+            tag = "new_fr_import",
+            onClick = onFrImport,
+        )
         SheetOptionCard(stringResource(R.string.new_autoeq), stringResource(R.string.new_autoeq_detail), true, "new_autoeq", onAutoEq)
         SheetOptionCard(stringResource(R.string.library_restore_backup), stringResource(R.string.new_restore_backup_detail), true, "new_backup") {
             if (!featureGate.canImportMultiProfileBackup) onUpgradePro() else onRestoreBackup()
@@ -833,13 +873,17 @@ fun ReplugSheet(guide: TestWatch.Guide, onToast: (UiText) -> Unit) {
 @Composable
 fun FactoryResetSheet(device: DeviceController) {
     val c = pal
+    val metrics = LocalAdaptiveMetrics.current
     val state = device.resetUi
     val context = LocalContext.current
     val dacName = device.protocol.caps.name
     val busy = state is ResetUi.Running || state == ResetUi.Restoring
     val close = { if (state == ResetUi.Confirm) device.cancelFactoryReset() else device.dismissFactoryReset() }
+    val stableHeight = if (!metrics.useSideSheet) {
+        (metrics.maxHeight * 0.66f).coerceIn(380.dp, 540.dp).coerceAtMost(metrics.maxHeight * 0.84f)
+    } else null
 
-    SheetFrame(close, dismissible = !busy, doneHandle = !busy) {
+    SheetFrame(close, dismissible = !busy, doneHandle = !busy, fixedHeight = stableHeight) {
         when (state) {
             ResetUi.Idle -> Unit
             ResetUi.Confirm -> {
@@ -866,9 +910,14 @@ fun FactoryResetSheet(device: DeviceController) {
                 }
                 AppButton(
                     text = stringResource(R.string.reset_confirm),
-                    onClick = { device.confirmFactoryReset() },
+                    onClick = { device.confirmFactoryReset(saveBackup = true) },
                     modifier = Modifier.fillMaxWidth().testTag("reset_confirm"),
                     primary = true,
+                )
+                AppButton(
+                    text = stringResource(R.string.reset_confirm_no_backup),
+                    onClick = { device.confirmFactoryReset(saveBackup = false) },
+                    modifier = Modifier.fillMaxWidth().testTag("reset_confirm_no_backup"),
                 )
                 AppButton(
                     text = stringResource(R.string.action_cancel),
@@ -892,23 +941,22 @@ fun FactoryResetSheet(device: DeviceController) {
                         ResetUi.Step.READ -> R.string.reset_step_read
                     }
                 }
-                val steps = if (device.resetIsWalkPlay && state.step != ResetUi.Step.REPLUG && state.step != ResetUi.Step.WAIT) {
-                    listOf(ResetUi.Step.COPY, ResetUi.Step.SEND, ResetUi.Step.READ)
-                } else {
-                    listOf(ResetUi.Step.COPY, ResetUi.Step.SEND, ResetUi.Step.REPLUG, ResetUi.Step.WAIT, ResetUi.Step.READ)
-                }
+                val steps = state.steps
                 val activeIdx = steps.indexOf(state.step).coerceAtLeast(0)
                 ProtoCard(spacing = 8.dp) {
                     Text(
                         stringResource(stepLabelRes(state.step)),
                         style = Type.rowName,
                         color = c.text,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.testTag("reset_step"),
                     )
                     Text(
                         stringResource(if (state.step == ResetUi.Step.REPLUG) R.string.reset_replug_note else R.string.reset_do_not_unplug),
                         style = Type.small,
                         color = c.textDim,
+                        minLines = 2,
                     )
                     LinearProgressIndicator(
                         modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(99.dp)),
@@ -956,6 +1004,7 @@ fun FactoryResetSheet(device: DeviceController) {
                 }
             }
             is ResetUi.Result -> {
+                val hasBackup = state.backupFile != null
                 ResetSheetHeader(
                     title = stringResource(R.string.reset_sent_title),
                     subtitle = dacName,
@@ -963,7 +1012,14 @@ fun FactoryResetSheet(device: DeviceController) {
                     tint = c.ok,
                 )
                 ResetAccentCard(accentColor = c.ok) {
-                    if (state.changes.isEmpty()) {
+                    if (!hasBackup) {
+                        Text(
+                            stringResource(R.string.reset_done_no_backup),
+                            style = Type.notice,
+                            color = c.text,
+                            modifier = Modifier.testTag("reset_done_no_backup"),
+                        )
+                    } else if (state.changes.isEmpty()) {
                         Text(
                             stringResource(R.string.reset_unchanged),
                             style = Type.notice,
@@ -986,13 +1042,15 @@ fun FactoryResetSheet(device: DeviceController) {
                         )
                     }
                     state.sentNote?.let { Text(it, style = Type.small, color = c.textDim) }
-                    ResetNoteRow(
-                        icon = MaterialIcons.Outlined.Save,
-                        iconTint = c.ok,
-                        text = stringResource(R.string.reset_copy_saved_before, state.backupFile),
-                    )
+                    state.backupFile?.let { file ->
+                        ResetNoteRow(
+                            icon = MaterialIcons.Outlined.Save,
+                            iconTint = c.ok,
+                            text = stringResource(R.string.reset_copy_saved_before, file),
+                        )
+                    }
                 }
-                if (state.changes.isNotEmpty()) {
+                if (hasBackup && state.changes.isNotEmpty()) {
                     AppButton(
                         text = stringResource(R.string.reset_write_back),
                         onClick = { device.restoreAfterFactoryReset() },
@@ -1004,7 +1062,7 @@ fun FactoryResetSheet(device: DeviceController) {
                     text = stringResource(R.string.action_done),
                     onClick = { device.dismissFactoryReset() },
                     modifier = Modifier.fillMaxWidth().testTag("reset_done"),
-                    primary = state.changes.isEmpty(),
+                    primary = !hasBackup || state.changes.isEmpty(),
                 )
             }
             ResetUi.Restoring -> {

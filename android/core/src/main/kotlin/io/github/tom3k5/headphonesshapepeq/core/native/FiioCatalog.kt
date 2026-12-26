@@ -3,6 +3,7 @@ package io.github.tom3k5.headphonesshapepeq.core.native
 import io.github.tom3k5.headphonesshapepeq.core.FilterType
 import io.github.tom3k5.headphonesshapepeq.core.ShelfForm
 import io.github.tom3k5.headphonesshapepeq.core.devices.GeneratedDevices
+import io.github.tom3k5.headphonesshapepeq.core.isShelf
 
 /** Source rules are evidence, not transport authorisation or hardware support claims. */
 data class FiioCaptureIdentity(val vendorId: Int, val productId: Int, val productName: String, val fixturePath: String)
@@ -125,10 +126,15 @@ data class FiioConfig(
     // Catalog records specify the acoustic preamp range independently of the filter gain range (e.g. SnowSky Melody gain -24..12 with preamp -24..0).
     val preampMinDb: Double = minGainDb - preampOffsetDb,
     val preampMaxDb: Double = maxGainDb - preampOffsetDb,
+    val shelfQMaxOverride: Double? = null,
 ) {
-    /** Intended (acoustic) shelf Q range: the register Q range divided by [shelfQScale]. */
+    val registerPreampMinDb: Double get() = preampMinDb + preampOffsetDb
+    val registerPreampMaxDb: Double get() = preampMaxDb + preampOffsetDb
+    /** Intended (acoustic) shelf Q range: the register Q range divided by [shelfQScale], or [shelfQMaxOverride]. */
     val shelfQMin: Double get() = minQ / shelfQScale
-    val shelfQMax: Double get() = maxQ / shelfQScale
+    val shelfQMax: Double get() = shelfQMaxOverride ?: (maxQ / shelfQScale)
+    internal fun nativeMaxQ(type: FilterType): Double =
+        if (type.isShelf && shelfQMaxOverride != null) shelfQMaxOverride * shelfQScale else maxQ
     /** Intended (acoustic) peak Q range: the register Q range divided by [peakQScale]. */
     val peakQMin: Double get() = minQ / peakQScale
     val peakQMax: Double get() = maxQ / peakQScale

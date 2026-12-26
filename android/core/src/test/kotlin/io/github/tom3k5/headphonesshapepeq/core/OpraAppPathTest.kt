@@ -128,14 +128,14 @@ class OpraAppPathTest {
         assertTrue(jm12.refitted)
         assertTrue(jm12.eq.bands.all { it.q >= 0.2 - 1e-6 })
 
-        // 3. LOW_PASS preset (Tin HiFi P1) on CrinEar Protocol Micro (which lacks LOW_PASS)
+        // 3. LOW_PASS preset (Tin HiFi P1) on a DAC without LOW_PASS (MOONDROP FreeDSP Mini)
         val lp = assertNotNull(catalog().preset("tin_hifi:p1::oratory1990_harman_target"))
-        val micro = OpraCatalog.fitForDevice(lp.eq, DeviceTarget.MICRO, catalogHeadroom = true)
-        assertTrue(!micro.refused, "MICRO refused Tin HiFi P1: ${micro.issues}")
-        assertTrue(micro.refitted)
+        val mini = OpraCatalog.fitForDevice(lp.eq, DeviceTarget.FREEDSP_MINI, catalogHeadroom = true)
+        assertTrue(!mini.refused, "FREEDSP_MINI refused Tin HiFi P1: ${mini.issues}")
+        assertTrue(mini.refitted)
         assertEquals(
             emptyList(),
-            DeviceFit.block(DeviceTarget.MICRO, Profile("p", "p", bands = micro.eq.bands, preampDb = micro.eq.preampDb, createdAt = 0, updatedAt = 0)).issues,
+            DeviceFit.block(DeviceTarget.FREEDSP_MINI, Profile("p", "p", bands = mini.eq.bands, preampDb = mini.eq.preampDb, createdAt = 0, updatedAt = 0)).issues,
         )
     }
 

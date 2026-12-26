@@ -1,6 +1,7 @@
 package io.github.tom3k5.headphonesshapepeq.core
 
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
@@ -114,10 +115,10 @@ class TrnWriteTest {
         assertEquals(1.0, trn.caps.peakQScale)
         // the editor's intended shelf Q range is the register range / sqrt2; a peak keeps 0.1..10
         assertEquals(Math.sqrt(2.0), trn.caps.shelfQScale)
-        assertEquals(0.1 / Math.sqrt(2.0)..10.0 / Math.sqrt(2.0), DeviceTarget.TRN.qRange(FilterType.HIGH_SHELF))
+        assertEquals(0.1 / Math.sqrt(2.0)..8.0, DeviceTarget.TRN.qRange(FilterType.HIGH_SHELF))
         assertEquals(0.1..10.0, DeviceTarget.TRN.qRange(FilterType.PEAK))
-        assertTrue(trn.plan(listOf(Band("s", FilterType.LOW_SHELF, 100.0, 1.0, 7.07)), -3.0) is DevicePlan.Ready)
-        assertTrue(trn.plan(listOf(Band("s", FilterType.LOW_SHELF, 100.0, 1.0, 7.1)), -3.0) is DevicePlan.Rejected)
+        assertTrue(trn.plan(listOf(Band("s", FilterType.LOW_SHELF, 100.0, 1.0, 8.0)), -3.0) is DevicePlan.Ready)
+        assertTrue(trn.plan(listOf(Band("s", FilterType.LOW_SHELF, 100.0, 1.0, 8.1)), -3.0) is DevicePlan.Rejected)
         assertTrue(trn.plan(listOf(Band("p", FilterType.PEAK, 1000.0, 1.0, 9.0)), -3.0) is DevicePlan.Ready)
     }
 
@@ -172,8 +173,14 @@ class TrnWriteTest {
         assertEquals(setOf(FilterType.PEAK, FilterType.LOW_SHELF, FilterType.HIGH_SHELF, FilterType.LOW_PASS, FilterType.HIGH_PASS), trn.caps.types)
         assertEquals(WalkPlay.TYPE_LP, (trn.plan(listOf(Band("x", FilterType.LOW_PASS, 18000.0, 0.0, 0.707)), -4.0) as DevicePlan.Ready).bands[0].typeCode)
         assertEquals(WalkPlay.TYPE_HP, (trn.plan(listOf(Band("x", FilterType.HIGH_PASS, 30.0, 0.0, 0.707)), -4.0) as DevicePlan.Ready).bands[0].typeCode)
-        // beyond the editor caps, unsupported filter types and a preamp above 0 stay refused
-        assertTrue(trn.plan(listOf(Band("x", FilterType.PEAK, 500.0, -10.4, 0.1)), -4.0) is DevicePlan.Rejected)
+        // The PC capture at -10.4 dB fits (-12..+10 dB). Unsupported filter types and preamp > 0 stay refused.
+        assertTrue(trn.plan(listOf(Band("x", FilterType.PEAK, 500.0, -10.4, 0.1)), -4.0) is DevicePlan.Ready)
+        for (type in listOf(FilterType.PEAK, FilterType.LOW_SHELF, FilterType.HIGH_SHELF)) {
+            val b = Band("cut", type, 1000.0, -12.0, 0.71)
+            val cut = trn.plan(listOf(b), -6.0) as DevicePlan.Ready
+            assertEquals(-3072, cut.bands.first().registers().gain256)
+            for (g in listOf(-12.1, 10.1)) assertTrue(trn.plan(listOf(b.copy(gainDb = g)), -6.0) is DevicePlan.Rejected)
+        }
         assertTrue(trn.plan(listOf(Band("x", FilterType.BAND_PASS, 1000.0, 0.0, 0.707)), -4.0) is DevicePlan.Rejected)
         assertTrue(trn.plan(listOf(Band("x", FilterType.ALL_PASS, 1000.0, 0.0, 0.707)), -4.0) is DevicePlan.Rejected)
         assertTrue(trn.plan(profile, 1.0) is DevicePlan.Rejected)
@@ -189,16 +196,17 @@ class TrnWriteTest {
     }
 
     @Test
-    fun `a TRN high shelf boost at a low corner is refused before anything is sent - there is no exact emulation, the preamp stops at 0 dB - and a higher corner or a cut is sent`() {
+    fun `a TRN high shelf boost at a low corner is sent with its coefficients wrapped, as on the Max - the TRN plays the registers - and a higher corner or a cut is native`() {
         val trn = DeviceProtocol.TRN
-        assertEquals(0, trn.preampMax)                                       // a boost cannot be moved into a positive overall gain, as the Micro's emulation does
-        fun hs(freq: Double, gain: Double, q: Double = 0.707) = trn.plan(listOf(Band("hs", FilterType.HIGH_SHELF, freq, gain, q)), -4.0)
-        val refused = hs(1000.0, 3.0) as DevicePlan.Rejected
-        assertEquals(listOf(SendBlocked.band(trn.caps.name, 1, FilterType.HIGH_SHELF)), refused.issues)
-        assertTrue(refused.issues.all { SendBlocked.isBandRefusal(it) })
-        // the number is the editor's row: a disabled band before it counts
-        val second = trn.plan(listOf(Band("off", FilterType.PEAK, 500.0, 1.0, 1.0, enabled = false), Band("hs", FilterType.HIGH_SHELF, 1000.0, 3.0, 0.707)), -4.0) as DevicePlan.Rejected
-        assertTrue(second.issues.single().contains("band 2 "), second.issues.toString())
+        assertEquals(0, trn.preampMax)
+        assertTrue(trn.caps.wrapQ30)
+        fun hs(freq: Double, gain: Double, q: Double = 0.707) = trn.plan(listOf(Band("hs", FilterType.HIGH_SHELF, freq, gain, q)), -6.0)
+        for ((f, g, q) in listOf(Triple(1000.0, 3.0, 0.707), Triple(3000.0, 5.0, 0.35), Triple(7000.0, 4.0, 0.7))) {
+            val plan = hs(f, g, q) as DevicePlan.Ready
+            val report = WalkPlay.bandWriteReport(plan.bands[0], 0, WalkPlay.TRN_BAND_LEN)
+            assertContentEquals(WalkPlay.computeIir(plan.bands[0].freq, plan.bands[0].gainDb, plan.bands[0].q, plan.bands[0].typeCode, plan.bands[0].rateHz, wrapQ30 = true), report.copyOfRange(8, 28), "$f Hz")
+            assertTrue(trn.matches(plan, plan.bands.map { it.registers() }, plan.preampDb), "$f Hz")
+        }
         assertTrue(hs(10000.0, 3.0) is DevicePlan.Ready)                     // the same shelf at a high corner is native
         assertTrue(hs(1000.0, -3.0) is DevicePlan.Ready)                     // a cut at the low corner is native too
     }

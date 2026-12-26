@@ -126,6 +126,7 @@
     <string name="reset_failure_no_dac">NO DAC. Nothing was sent.</string>
     <string name="reset_failure_no_permission">NO PERMISSION. Nothing was sent.</string>
     <string name="reset_failure_not_replugged">The DAC was not unplugged and plugged back in. Unplug it, plug it in again, then write the saved copy back.</string>
+    <string name="reset_failure_not_replugged_no_backup">The DAC was not unplugged and plugged back in. Unplug it and plug it back in before using it.</string>
     <string name="reset_failure_not_replugged_kept">The DAC was not unplugged and plugged back in. Unplug it, plug it in again, then write the saved copy back; the copy is kept.</string>
     <string name="reset_failure_read_after">The DAC could not be read after the reset. Unplug it, plug it back in and read it again.</string>
     <string name="reset_failure_not_connected_kept">The DAC is not connected. Plug it in and try again; the copy is kept.</string>
@@ -603,11 +604,12 @@
     <string name="send_failed_title">SEND FAILED</string>
 
     <!-- FACTORY RESET sheet -->
-    <string name="reset_erase_note_walkplay">A factory reset puts the EQ back to the manufacturer\'s flat bands and 0 dB, and may erase more. HeadphonesShape PEQ saves a copy of all bands, the preamp and every setting it can read first and offers to write them back afterwards.</string>
-    <string name="reset_erase_note_fiio">A factory reset may erase the USER slots with their names and the DAC\'s settings. HeadphonesShape PEQ saves a copy of all of them first and offers to write them back afterwards.</string>
+    <string name="reset_erase_note_walkplay">A factory reset puts the EQ back to the manufacturer\'s flat bands and 0 dB, and may erase more. HeadphonesShape PEQ can save a copy of all bands, the preamp and every readable setting first and offer to write them back afterwards.</string>
+    <string name="reset_erase_note_fiio">A factory reset may erase the USER slots with their names and the DAC\'s settings. HeadphonesShape PEQ can save a copy of all of them first and offer to write them back afterwards.</string>
     <string name="reset_keep_plugged_walkplay">Keep the DAC plugged in until HeadphonesShape PEQ says the reset is done.</string>
     <string name="reset_keep_plugged_fiio">Keep the DAC plugged in until HeadphonesShape PEQ asks you to unplug it and plug it back in after the reset.</string>
     <string name="reset_confirm">SAVE A COPY AND RESET</string>
+    <string name="reset_confirm_no_backup">RESET WITHOUT BACKUP</string>
     <!-- The step in progress -->
     <string name="reset_step_copy">READING THE DAC AND SAVING A COPY</string>
     <string name="reset_step_send">SENDING THE RESET</string>
@@ -619,6 +621,7 @@
     <string name="reset_stop_waiting">STOP WAITING</string>
     <!-- After the reset -->
     <string name="reset_sent_title">RESET SENT</string>
+    <string name="reset_done_no_backup">Factory reset completed. The DAC was read back after the reset.</string>
     <string name="reset_unchanged">The DAC reads the same as the saved copy: the reset may not have run, or it erased nothing.</string>
     <string name="reset_changed">The reset changed:</string>
     <!-- %1$s = the name of the file with the copy -->
@@ -1164,5 +1167,41 @@
     <string name="library_detail_open_eq">OPEN IN EQ</string>
     <string name="library_detail_edit_export">EDIT / EXPORT</string>
     <string name="autoeq_advanced_target_csv">Advanced: target CSV correction</string>
+
+    <!-- C5 GraphicEQ / Wavelet export & I1 Offline FR Measurement Import -->
+    <string name="edit_save_graphiceq">GRAPHICEQ .TXT</string>
+    <string name="edit_save_wavelet">WAVELET .TXT</string>
+    <string name="new_fr_import">IMPORT FR MEASUREMENT</string>
+    <string name="new_fr_import_detail">squig.link / REW CSV, GraphicEQ.txt, ASR CSV/XLSX (offline)</string>
+    <string name="fr_import_title">IMPORT FR MEASUREMENT</string>
+    <string name="fr_import_subtitle">Offline · fitted to %1$s (%2$d bands)</string>
+    <string name="fr_import_pick_file">CHOOSE FR FILE</string>
+    <string name="fr_import_change_file">CHANGE FILE</string>
+    <string name="fr_import_formats_hint">Supports squig.link / REW CSV, AutoEq GraphicEQ.txt, ASR CSV L/R, and legacy ASR XLSX.</string>
+    <string name="fr_import_format_squig">squig.link / REW CSV</string>
+    <string name="fr_import_format_graphiceq">AutoEq GraphicEQ</string>
+    <string name="fr_import_format_asr_csv">ASR CSV (L/R)</string>
+    <string name="fr_import_format_asr_xlsx">ASR XLSX</string>
+    <string name="fr_import_points_summary">%1$s · %2$d pts · %3$d–%4$d Hz</string>
+    <string name="fr_import_lr_averaged">L/R channels averaged (max Δ %1$.1f dB at %2$d Hz)</string>
+    <string name="fr_import_lr_imbalance_warn">Large L/R imbalance (%1$.1f dB at %2$d Hz) — check headphone seal or driver match.</string>
+    <string name="fr_import_mode_correction">EQ CORRECTION</string>
+    <string name="fr_import_mode_measurement">FR CURVE</string>
+    <string name="fr_import_rig_label">MEASUREMENT RIG</string>
+    <string name="fr_import_rig_unspecified">Unspecified</string>
+    <string name="fr_import_rig_45ca">GRAS 45CA/43AC</string>
+    <string name="fr_import_rig_711">IEC 711</string>
+    <string name="fr_import_rig_5128">B&amp;K 5128</string>
+    <string name="fr_import_rig_other">Other</string>
+    <string name="fr_import_rig_unspecified_warn">Rig not declared: equalizing to Flat (0 dB) or your own matching target file.</string>
+    <string name="fr_import_target_label">TARGET CURVE</string>
+    <string name="fr_import_target_flat">Flat (0 dB reference)</string>
+    <string name="fr_import_target_pick">LOAD TARGET FILE</string>
+    <string name="fr_import_target_clear">USE FLAT</string>
+    <string name="fr_import_target_rig_note">Custom target: %1$s — ensure it matches your declared measurement rig.</string>
+    <string name="fr_import_fitting">Fitting PEQ filters for %1$s…</string>
+    <string name="fr_import_above_10k_note">Correction targets 20 Hz – 10 kHz; &gt;10 kHz residual is informational.</string>
+    <string name="fr_import_error_read">Could not read file: %1$s</string>
+    <string name="fr_import_error_fit">Could not fit PEQ within %1$s limits.</string>
 
 </resources>

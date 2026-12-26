@@ -565,7 +565,7 @@ class ProtocolParityTest {
             Case(micro, hsUp, -34.04, -34.1, null), Case(micro, hsUp, -33.6, -33.6, -30),
             Case(micro, hsDown, -26.4, -26.4, null), Case(micro, hsDown, -25.6, -25.6, -30),
             Case(micro, hsDown, 3.5, 3.5, -1), // round 5 sent register 0 here
-            Case(micro, hsDown, 5.0, 5.0, null),
+            Case(micro, hsDown, 5.0, 5.0, 1),
             Case(micro, flat, -40.0, -40.0, null),
             Case(micro, hs394, -3.95, -4.0, -1), Case(micro, hs394, -3.94, -4.0, -1), Case(micro, hs394, -3.9, -3.9, 0),
             Case(micro, hs396, -33.96, -34.0, null), // flooring would flip the verdict: the exact value is kept (see below)
@@ -584,7 +584,7 @@ class ProtocolParityTest {
         assertEquals(true, micro.preampFits(hs396, -33.96)); assertEquals(false, micro.preampFits(hs396, -34.0))
         assertEquals(-30, register(micro, hs396, -33.96))
         // refusal texts
-        val microText = "Preamp -34.1 dB needs device preamp -30.1 dB (HIGH SHELF adjustment +4 dB), outside -30..0 dB range"
+        val microText = "Preamp -34.1 dB needs device preamp -30.1 dB (HIGH SHELF adjustment +4 dB), outside -30..6 dB range"
         assertEquals(listOf(microText), (micro.plan(hsUp, -34.1) as DevicePlan.Rejected).issues)
         assertEquals(microText, micro.preampRefusal(hsUp, -34.1))
         assertEquals("Preamp -30.04 dB outside -30..0 dB policy", max.preampRefusal(flat, -30.04))
@@ -737,13 +737,13 @@ class ProtocolParityTest {
     @Test
     fun `manual preamp rejects out of range HS adjusted register without silent clamp`() {
         val shelf = Band("hs", FilterType.HIGH_SHELF, 8000.0, 4.0, 0.7)
-        val tooHigh = ProtocolMicro.plan(listOf(shelf), 0.0)
+        val tooHigh = ProtocolMicro.plan(listOf(shelf), 3.0)
         assertTrue(tooHigh is DevicePlan.Rejected)
         assertTrue(tooHigh.issues.any { it.contains("HIGH SHELF adjustment") })
         assertEquals(-30, (ProtocolMicro.plan(listOf(shelf), -34.0) as DevicePlan.Ready).preampDb)
         assertTrue(ProtocolMicro.plan(listOf(shelf), -34.1) is DevicePlan.Rejected)
         assertEquals(0, (ProtocolMicro.plan(listOf(shelf), -3.9) as DevicePlan.Ready).preampDb) // +0.1 is sent as 0, never louder
-        assertTrue(ProtocolMicro.plan(listOf(shelf), -2.9) is DevicePlan.Rejected) // +1.1 is refused
+        assertEquals(1, (ProtocolMicro.plan(listOf(shelf), -2.9) as DevicePlan.Ready).preampDb)
     }
 
     // ---- 6: which profile is on the DAC -----------------------------------------------------------

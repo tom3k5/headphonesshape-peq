@@ -291,17 +291,20 @@ class FiioCodec(val config: FiioConfig) {
      * and a strict check there locked every read of that slot. Written registers ([compileBand]) and configs without the slack stay strict. */
     private fun validateRegisters(r: FiioRegisters, readback: Boolean = false) {
         require(r.index in 0 until config.maxFilters)
-        require(r.typeCode in config.typeCodes.values) { "Unsupported native filter type ${r.typeCode}; never coerce to PK" }
+        val type = config.typeCodes.entries.firstOrNull { it.value == r.typeCode }?.key
+            ?: throw IllegalArgumentException("Unsupported native filter type ${r.typeCode}; never coerce to PK")
         range(r.frequencyHz.toDouble(), config.minFrequencyHz.toDouble(), config.maxFrequencyHz.toDouble(), "Frequency")
         range(r.gainTenths / 10.0, config.minGainDb, config.maxGainDb, "Gain")
-        if (readback && config.qReadbackSlack && r.qHundredths in minQHundredths - qSlack(minQHundredths)..maxQHundredths + qSlack(maxQHundredths)) return
-        range(r.qHundredths / 100.0, config.minQ, config.maxQ, "Native Q")
+        val maxQ = config.nativeMaxQ(type)
+        val maxQ100 = maxQHundredths(type)
+        if (readback && config.qReadbackSlack && r.qHundredths in minQHundredths - qSlack(minQHundredths)..maxQ100 + qSlack(maxQ100)) return
+        range(r.qHundredths / 100.0, config.minQ, maxQ, "Native Q")
     }
     /** Allowed Q readback drift in hundredths for a register Q of [qHundredths] ([FiioConfig.qReadbackSlack] configs only): 1 + q/250. */
     private fun qSlack(qHundredths: Int) = 1 + qHundredths / 250
     /** The Q range as whole register hundredths, rounded inwards. */
     private val minQHundredths: Int get() = Math.ceil(config.minQ * 100 - 1e-9).toInt()
-    private val maxQHundredths: Int get() = floor(config.maxQ * 100 + 1e-9).toInt()
+    private fun maxQHundredths(type: FilterType): Int = floor(config.nativeMaxQ(type) * 100 + 1e-9).toInt()
     /** Registers equal, or on a [FiioConfig.qReadbackSlack] config differing only by the Q drift [qSlack] allows ([expected] is the side the slack is counted from). */
     private fun registersMatch(expected: FiioRegisters, actual: FiioRegisters): Boolean =
         if (!config.qReadbackSlack) expected == actual
@@ -347,7 +350,7 @@ class FiioCodec(val config: FiioConfig) {
         validateCount(s.count)
         require(s.bands.size == s.count && s.bands.map { it.index }.toSet() == (0 until s.count).toSet())
         s.bands.forEach { validateRegisters(it, readback = true) }
-        range(s.preampTenths / 10.0, config.minGainDb, config.maxGainDb, "Pregain")
+        range(s.preampTenths / 10.0, config.registerPreampMinDb, config.registerPreampMaxDb, "Pregain")
     }
     private fun amplitude(gain: Double) = 10.0.pow(abs(gain) / 40.0)
     private fun nativeQ(type: FilterType, q: Double, gain: Double): Double {
@@ -384,8 +387,9 @@ class FiioCodec(val config: FiioConfig) {
         val q = nativeQ(band.type, band.q, gain / 10.0)
         // Only an ULP-scale inverse-transform allowance, never clamp an unrepresentable Q.
         // This lets exact native boundary registers survive floating-point inverse/import.
+        val maxQ = config.nativeMaxQ(band.type)
         require(q.isFinite() && q >= config.minQ - 4 * Math.ulp(config.minQ) &&
-            q <= config.maxQ + 4 * Math.ulp(config.maxQ)) {
+            q <= maxQ + 4 * Math.ulp(maxQ)) {
             if (band.type.isShelf && config.shelfQScale != 1.0)
                 "Shelf Q outside %.2f..%.2f: %.2f".format(java.util.Locale.ROOT, config.shelfQMin, config.shelfQMax, band.q)
             else if (band.type == FilterType.PEAK && config.peakQScale != 1.0)
@@ -491,7 +495,7 @@ class FiioCodec(val config: FiioConfig) {
             require(!type.isPass || r.gainTenths == 0) {
                 "Band ${r.index + 1}: ${type.name.replace('_', ' ')} has gain ${"%+.1f".format(java.util.Locale.ROOT, r.gainTenths / 10.0)} dB on the DAC; HeadphonesShape PEQ keeps pass filters at 0 dB"
             }
-            val nativeQ = if (config.qReadbackSlack) r.qHundredths.coerceIn(minQHundredths, maxQHundredths) else r.qHundredths
+            val nativeQ = if (config.qReadbackSlack) r.qHundredths.coerceIn(minQHundredths, maxQHundredths(type)) else r.qHundredths
             Band("fiio-${r.index}", type, r.frequencyHz.toDouble(), r.gainTenths / 10.0,
                 intendedQ(type, nativeQ / 100.0, r.gainTenths / 10.0), enabled = true)
         }

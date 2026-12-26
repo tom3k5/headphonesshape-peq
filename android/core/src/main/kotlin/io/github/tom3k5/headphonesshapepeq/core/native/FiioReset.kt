@@ -264,6 +264,15 @@ class FiioResetFlow(private val config: FiioConfig) {
         return FiioResetTicket(config.productName, requireNotNull(backup).takenAtMs)
     }
 
+    /** The owner explicitly confirmed a factory reset without saving a backup first. */
+    fun confirmWithoutBackup(ownerConsent: Boolean, takenAtMs: Long = 0L): FiioResetTicket {
+        require(step == Step.START) { "A reset is already under way" }
+        require(FiioReset.offered(config)) { "${config.productName} has no factory reset in HeadphonesShape PEQ" }
+        require(ownerConsent) { "The owner has not confirmed the reset" }
+        step = Step.CONFIRMED
+        return FiioResetTicket(config.productName, takenAtMs)
+    }
+
     fun sent() {
         require(step == Step.CONFIRMED) { "No confirmed reset to send" }
         step = Step.SENT

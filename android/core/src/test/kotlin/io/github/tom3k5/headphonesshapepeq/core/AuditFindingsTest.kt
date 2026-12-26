@@ -12,21 +12,29 @@ import kotlin.test.assertTrue
 class AuditFindingsTest {
     private fun profile(vararg b: Band, preamp: Double? = null) = Profile("id", "t", bands = b.toList(), preampDb = preamp, createdAt = 0, updatedAt = 0)
 
-    /** LOW SHELF +12 dB at Q 6 is inside the Dawn Pro 2's ranges (shelf Q up to 7.07) and has no real response: (A + 1/A)(1/Q - 1) + 2 < 0. */
+    /** LOW SHELF +12 dB at Q 6 has no real slope response: (A + 1/A)(1/Q - 1) + 2 < 0.
+     *  Dawn Pro 2 has qShelfFallback = true; FreeDSP Mini keeps strict slope form and refuses it. */
     private val steepShelf = Band("a", FilterType.LOW_SHELF, 100.0, 12.0, 6.0)
 
     @Test
     fun `a family DAC names a shelf with no real response on AUTO preamp instead of throwing`() {
         // 1.6.5: IllegalArgumentException("Shelf gain/Q has no real response") out of issues(), which the EQ page calls while it draws.
-        val auto = DeviceTarget.DAWN_PRO_2.issues(profile(steepShelf))
+        val auto = DeviceTarget.FREEDSP_MINI.issues(profile(steepShelf))
         assertTrue(auto.isNotEmpty(), "AUTO: $auto")
         // the same band with a manual preamp was always an issue; AUTO now says the same thing
-        val manual = DeviceTarget.DAWN_PRO_2.issues(profile(steepShelf, preamp = 0.0))
+        val manual = DeviceTarget.FREEDSP_MINI.issues(profile(steepShelf, preamp = 0.0))
         assertTrue(manual.isNotEmpty(), "manual: $manual")
         assertEquals(manual, auto)
         // an issue found before the preamp is still the one reported
-        val alsoOutOfRange = DeviceTarget.DAWN_PRO_2.issues(profile(steepShelf, Band("b", FilterType.PEAK, 1000.0, 12.5, 1.0)))
+        val alsoOutOfRange = DeviceTarget.FREEDSP_MINI.issues(profile(steepShelf, Band("b", FilterType.PEAK, 1000.0, 12.5, 1.0)))
         assertTrue(alsoOutOfRange.any { it.startsWith("Band 2: gain") }, "$alsoOutOfRange")
+        // Opted-in Q-shelf fallback devices (TRN, SPACE II, Dawn Pro 2) encode steep cuts cleanly
+        for (type in listOf(FilterType.LOW_SHELF, FilterType.HIGH_SHELF)) {
+            val b = steepShelf.copy(type = type, gainDb = -12.0)
+            for (t in listOf(DeviceTarget.TRN, DeviceTarget.SPACE_2, DeviceTarget.DAWN_PRO_2))
+                assertEquals(emptyList(), DeviceFit.blockIssues(t, profile(b, preamp = 0.0)), t.caps.name)
+            assertTrue(DeviceTarget.AFUL_EMBER_01.issues(profile(b, preamp = 0.0)).isNotEmpty())
+        }
     }
 
     @Test

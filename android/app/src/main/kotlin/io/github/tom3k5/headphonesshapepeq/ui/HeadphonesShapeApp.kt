@@ -975,9 +975,18 @@ fun HeadphonesShapeApp(
                     currentDacSettings = device.currentPlaybackSettings(),
                     onRestoreBackup = { close(); onRestoreBackup() },
                     onAutoEq = { sheet = Sheet.AutoEq(forTune = false) },
+                    onFrImport = { sheet = Sheet.FrImport },
                     pickedFile = pickedFile,
                     onFileRead = { pickedFile = null },
                     onPickFile = { picker.launch(arrayOf("text/plain", "application/octet-stream", "*/*")) },
+                    featureGate = featureGate,
+                    onUpgradePro = openUpgrade,
+                )
+                Sheet.FrImport -> io.github.tom3k5.headphonesshapepeq.ui.sheets.FrImportSheet(
+                    model = model,
+                    connectedHeadphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                    currentDacSettings = device.currentPlaybackSettings(),
+                    onDone = close,
                     featureGate = featureGate,
                     onUpgradePro = openUpgrade,
                 )

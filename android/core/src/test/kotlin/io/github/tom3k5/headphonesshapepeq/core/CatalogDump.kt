@@ -714,7 +714,7 @@ internal object CatalogDump {
         val writable = DeviceTarget.forEcho(on)
         entries["writableProfiles"] = JsonObject(profiles(familySpecs.getValue("ECHO_A")).associate { pr ->
             pr.name to familyProfile(writable, pr) { p ->
-                when (val plan = ProtocolMicro.plan(p, on.caps)) {
+                when (val plan = ProtocolMicro.plan(p, on.caps, on.preampMaxDb)) {
                     is DevicePlan.Ready -> obj("status" to s("ready"), "preampDb" to toJson(plan.preampDb),
                         "bands" to strs(plan.bands.map { hexTrim(WalkPlay.bandWriteReport(it, 0)) }))
                     is DevicePlan.Rejected -> obj("status" to s("rejected"), "issues" to strs(plan.issues))
@@ -750,7 +750,7 @@ internal object CatalogDump {
         entries["profileOfSession"] = obj("id" to s(profile.id), "protocol" to s(profile.protocol.name), "bands" to toJson(profile.bands), "usbName" to toJson(profile.usbName), "added" to toJson(profile.added))
         entries["profiles"] = JsonObject(profiles(familySpecs.getValue(name)).associate { pr ->
             pr.name to familyProfile(t, pr) { p ->
-                val plan = if (t.echo != null) ProtocolMicro.plan(p, profile.caps) else profile.protocol.plan(p)
+                val plan = if (t.echo != null) ProtocolMicro.plan(p, profile.caps, profile.preampMaxDb) else profile.protocol.plan(p)
                 when (plan) {
                     is DevicePlan.Ready -> obj("status" to s("ready"), "preampDb" to toJson(plan.preampDb), "bandWrites" to strs(plan.bands.map { write(it) }), "sequenceSlot0" to steps(profile.writeSequence(plan, 0)))
                     is DevicePlan.Rejected -> obj("status" to s("rejected"), "issues" to strs(plan.issues))

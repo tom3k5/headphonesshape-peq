@@ -138,8 +138,10 @@ data class WalkPlayResetBackup(
         if (profileId != profile.id) return listOf("The backup is of $profileId, not ${profile.id}")
         val out = ArrayList<String>()
         if (bands.size != profile.bands || bands.map { it.index }.sorted() != (0 until profile.bands).toList()) out += "Expected all ${profile.bands} bands, the backup holds ${bands.size}"
+        // The EQ probe's positive-preamp permission does not cover restoring a reset backup.
+        val restoreRange = profile.protocol.preampMin..minOf(0, profile.preampMaxDb)
         if (preampDb !in Byte.MIN_VALUE..Byte.MAX_VALUE) out += "The preamp ($preampDb dB) does not fit one byte"
-        else if (preampDb > profile.preampMaxDb) out += "The DAC holds a preamp of $preampDb dB, above the ${profile.preampMaxDb} dB HeadphonesShape PEQ writes: it could not be written back"
+        else if (preampDb !in restoreRange) out += "The DAC holds a preamp of $preampDb dB outside the reset restore range $restoreRange dB"
         val len = if (profile.protocol == DeviceProtocol.TRN) WalkPlay.TRN_BAND_LEN else WalkPlay.BAND_LEN
         for (w in runCatching { writes(profile.caps.coefficientRateHz) }.getOrDefault(emptyList())) {
             val n = w.index + 1
@@ -259,6 +261,15 @@ class WalkPlayResetFlow(private val profile: WalkPlayProfile) {
         require(ownerConsent) { "The owner has not confirmed the reset" }
         step = Step.CONFIRMED
         return WalkPlayResetTicket(profile.id, requireNotNull(backup).takenAtMs)
+    }
+
+    /** The owner explicitly confirmed a factory reset without saving a backup first. */
+    fun confirmWithoutBackup(ownerConsent: Boolean, takenAtMs: Long = 0L): WalkPlayResetTicket {
+        require(step == Step.START) { "A reset is already under way" }
+        require(WalkPlayReset.offered(profile)) { "${profile.name} has no factory reset in HeadphonesShape PEQ" }
+        require(ownerConsent) { "The owner has not confirmed the reset" }
+        step = Step.CONFIRMED
+        return WalkPlayResetTicket(profile.id, takenAtMs)
     }
 
     fun sent() {

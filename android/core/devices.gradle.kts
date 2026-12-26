@@ -304,6 +304,7 @@ abstract class GenerateDeviceCatalog : DefaultTask() {
         p("userSlotNames", userSlotNames.toString())
         p("userSlotPicker", bool(slots, "picker", "$at.slots").toString())
         p("shelfQScale", shelfQScale)
+        shelfQMax(peq, at)?.let { p("shelfQMaxOverride", it) }
         p("peakQScale", peakQScale)
         p("shelfForm", shelfForm)
         p("preampOffsetDb", dl(offset))
@@ -454,6 +455,13 @@ abstract class GenerateDeviceCatalog : DefaultTask() {
         }
         // optional (absent = false): measured to play the registers, so a biquad that overflows signed Q30 goes out wrapped
         if (peq.containsKey("wrapQ30")) p("wrapQ30", bool(peq, "wrapQ30", "$at.peq").toString())
+        shelfQMax(peq, at)?.let { p("shelfQMaxOverride", it) }
+        for (flag in listOf("qShelfFallback", "qHighShelfFallback")) {
+            if (flag in peq && bool(peq, flag, "$at.peq")) {
+                if (peq["wrapQ30"] != true || peq["shelfForm"] != "q") fail("$at: Q fallback requires register-driven Q shelves")
+                p(flag, "true")
+            }
+        }
         out.append("    )\n")
     }
 
@@ -567,6 +575,11 @@ abstract class GenerateDeviceCatalog : DefaultTask() {
         if (preGainUnknown) { p("preGainMinDb", "PendingRecords.${name}_PRE_GAIN_DB.start"); p("preGainMaxDb", "PendingRecords.${name}_PRE_GAIN_DB.endInclusive") }
         else { p("preGainMinDb", dl(preGain.first)); p("preGainMaxDb", dl(preGain.second)) }
         p("globalGainMinDb", dl(globalGain.first)); p("globalGainMaxDb", dl(globalGain.second))
+        if (peq.containsKey("wrapQ30")) p("wrapQ30", bool(peq, "wrapQ30", "$at.peq").toString())
+        if (peq.containsKey("qShelfFallback") && bool(peq, "qShelfFallback", "$at.peq")) {
+            if (peq["wrapQ30"] != true || peq["shelfForm"] != "q") fail("$at: Q fallback requires register-driven Q shelves")
+            p("qShelfFallback", "true")
+        }
         out.append("    )\n")
     }
 
@@ -978,6 +991,16 @@ abstract class GenerateDeviceCatalog : DefaultTask() {
     private fun rateHz(m: Map<String, Any?>, key: String, at: String): String = when (val v = field(m, key, at)) {
         is Number -> if (v.toDouble().isFinite() && v.toDouble() > 0) dl(v.toDouble()) else fail("$at.$key must be a positive number of Hz")
         else -> fail("$at.$key must be a number of Hz")
+    }
+
+    // Optional intended Q ceiling for scaled shelves, independent of the PK/pass register range.
+    private fun shelfQMax(peq: Map<String, Any?>, at: String): String? {
+        if ("shelfQMax" !in peq) return null
+        val top = dbl(peq, "shelfQMax", "$at.peq")
+        val base = range(peq, "q", "$at.peq")
+        if (peq["shelfQScale"] != "sqrt2" || peq["shelfForm"] != "q" || top !in (base.second / Math.sqrt(2.0))..base.second)
+            fail("$at.peq.shelfQMax must extend scaled Q shelves within the base Q maximum")
+        return dl(top)
     }
 
     private fun hex(i: Int): String = "0x%02X".format(i)

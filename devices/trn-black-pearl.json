@@ -41,13 +41,16 @@
     "bands": 10,
     "fixedBandCount": true,
     "freqHz": [20, 20000],
-    "gainDb": [-10, 10],
+    "gainDb": [-12, 10],
     "q": [0.1, 10],
     "types": { "PEAK": 2, "LOW_SHELF": 1, "HIGH_SHELF": 3, "LOW_PASS": 4, "HIGH_PASS": 5 },
     "heldTypes": {},
     "shelfQScale": "sqrt2",
+    "shelfQMax": 8,
     "shelfForm": "q",
     "coefficientRateHz": 96000,
+    "wrapQ30": true,
+    "qShelfFallback": true,
     "emulation": null
   },
   "preamp": { "present": true, "db": [-30, 0], "step": 0.1, "wholeDb": true, "registerOffsetDb": 0 },
@@ -91,13 +94,13 @@
     "oracle": false
   },
   "tested": {
-    "date": "2026-10-28",
+    "date": "2026-12-16",
     "firmware": "0.6 (VERSION command)",
-    "contour": null,
-    "rangesAccepted": { "result": "pass", "note": "The factory state (10 PK bands at 0 dB) was read; PK +10 dB Q 1, PK -10 dB Q 10 and both shelves were stored as sent and read back byte identical on the PC, and a five-band profile and a -6 dB preamp sent from a Pixel were verified. The unit also stores values beyond +-10 dB as sent (-10.4 dB seen); Contour sends within +-10." },
+    "contour": "1.9.9 bench 48121ceb (Mac, 48 kHz), plus owner phone verification on FW 0.6",
+    "rangesAccepted": { "result": "pass", "note": "The factory state (10 PK bands at 0 dB) was read; PK +10 dB Q 1, PK -10 dB Q 10, both shelves and LP 18 kHz / HP 30 Hz were stored as sent and read back byte identical on the PC, and a five-band profile and a -6 dB preamp sent from a Pixel were verified. Firmware 0.6 on 2026-12-15: PK, LS and HS at -12 dB returned -3072, both shelves returned Q 8 (2896), wrapped shelf boosts and Q-shelf fallback verified on rig." },
     "persistence": { "result": "pass", "note": "The whole state including a -12 dB preamp came back after unplug and replug (after 01 04 00), and a write from the phone survived the move to the PC; the preamp without 01 04 00 was not tested." },
     "settings": { "result": "pass", "note": "The DAC page offers FILTER (FAST-LL, FAST-PC, SLOW-LL, SLOW-PC, NON-OS), OUTPUT (CLASS H, CLASS AB), GAIN (LOW, HIGH), BALANCE (15 steps to either side) and MIC GAIN (HID 0x02, Q8.8 1.5 dB steps -15.0..+15.0 dB): all five verified live on FW 0.6 (2026-12-16) and earlier Pixel runs." },
-    "beyondVendor": "devicePEQ and FreeDSP list SchemeNo16 as PK, LS and HS only; the app also offers LOW PASS and HIGH PASS (native codes 4 and 5) on the TRN.",
-    "runs": ["run:2026-10-21-trn-black-pearl-01", "run:2026-10-21-trn-black-pearl-02", "run:2026-10-25-trn-black-pearl-01-mac-eqtest"]
+    "beyondVendor": "devicePEQ and FreeDSP list SchemeNo16 as PK, LS and HS at +-10 dB only; the app offers cuts to -12 dB, shelf Q to 8, wrapped Q30 shelves, and LOW PASS / HIGH PASS (native codes 4 and 5) on the TRN.",
+    "runs": ["run:2026-10-21-trn-black-pearl-01", "run:2026-10-21-trn-black-pearl-02", "run:2026-10-25-trn-black-pearl-01-mac-eqtest", "run:2026-12-14-trn-black-pearl-03-mac-eqtest-wrap", "run:2026-12-15-trn-015612-mac-desk-cut-27270", "run:2026-12-15-trn-020002-mac-desk-pass-8136", "run:2026-12-15-trn-020124-mac-desk-shelf-30876", "run:2026-12-15-trn-020425-mac-desk-scaled-9351"]
   }
 }

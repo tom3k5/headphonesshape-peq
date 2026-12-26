@@ -54,11 +54,11 @@ class ProvenTest {
 
     @Test fun `the Micro's pass filters and positive preamp follow their own flags and the channel`() {
         release {
-            assertTrue(ProtocolMicro.passFiltersOn); assertFalse(ProtocolMicro.microPositivePreampOn) // LP and HP proven at 48 kHz on 25.10.2026, the positive preamp not (+3 does not raise the level)
+            assertTrue(ProtocolMicro.passFiltersOn); assertTrue(ProtocolMicro.microPositivePreampOn)
             assertTrue(FilterType.LOW_PASS in DeviceProtocol.MICRO.caps.types); assertTrue(FilterType.HIGH_PASS in DeviceTarget.MICRO.caps.types)
-            assertEquals(0, ProtocolMicro.PREAMP_MAX_EFFECTIVE_DB); assertEquals(0, DeviceProtocol.MICRO.preampMax); assertEquals(0.0, DeviceTarget.MICRO.preampMax)
-            assertEquals(0, WalkPlayProfiles.micro.preampMaxDb); assertTrue(FilterType.LOW_PASS in WalkPlayProfiles.micro.caps.types)
-            assertFalse(DeviceTarget.MICRO.preampFits(listOf(pk), 3.0))
+            assertEquals(6, ProtocolMicro.PREAMP_MAX_EFFECTIVE_DB); assertEquals(6, DeviceProtocol.MICRO.preampMax); assertEquals(6.0, DeviceTarget.MICRO.preampMax)
+            assertEquals(6, WalkPlayProfiles.micro.preampMaxDb); assertTrue(FilterType.LOW_PASS in WalkPlayProfiles.micro.caps.types)
+            assertTrue(DeviceTarget.MICRO.preampFits(listOf(pk), 3.0))
         }
         review {
             assertTrue(ProtocolMicro.passFiltersOn); assertTrue(ProtocolMicro.microPositivePreampOn)
@@ -163,9 +163,9 @@ class ProvenTest {
             assertContentEquals(WalkPlay.computeIir(10000.0, 9.0, 0.71, WalkPlay.TYPE_HSQ, 96000.0, wrapQ30 = true), report.copyOfRange(8, 28))
             assertEquals(Math.round(0.71 * Math.sqrt(2.0) * 256).toInt(), plan.bands[0].registers().q256)
             assertTrue(max.matches(plan, plan.bands.map { it.registers() }, plan.preampDb))
-            // the other WalkPlay DACs never wrap
+            // the Micro plays the coefficient bytes and never wraps; the TRN plays the registers and wraps (its record's peq.wrapQ30)
             assertFailsWith<WalkPlay.Q30Overflow> { WalkPlay.bandWriteReport(plan.bands[0].copy(wrapQ30 = false), 0) }
-            assertFalse(DeviceProtocol.TRN.caps.wrapQ30); assertFalse(DeviceProtocol.MICRO.caps.wrapQ30)
+            assertTrue(DeviceProtocol.TRN.caps.wrapQ30); assertFalse(DeviceProtocol.MICRO.caps.wrapQ30)
         }
     }
 

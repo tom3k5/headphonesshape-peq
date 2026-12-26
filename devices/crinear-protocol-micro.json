@@ -50,7 +50,7 @@
     "coefficientRateHz": 93750,
     "emulation": "micro-hs-as-ls"
   },
-  "preamp": { "present": true, "db": [-30, 0], "step": 0.1, "wholeDb": true, "registerOffsetDb": 0 },
+  "preamp": { "present": true, "db": [-30, 6], "step": 0.1, "wholeDb": true, "registerOffsetDb": 0 },
   "slots": {
     "user": [0],
     "declaredWritable": [0],
