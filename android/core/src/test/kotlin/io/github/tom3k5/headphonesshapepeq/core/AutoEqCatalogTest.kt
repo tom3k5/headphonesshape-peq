@@ -68,8 +68,8 @@ class AutoEqCatalogTest {
         assertEquals("DT 770 Pro", AutoEqCatalog.extractModelName("Beyerdynamic DT 770 Pro (250 Ohm)"))
         assertEquals("ATH-M50xBT2", AutoEqCatalog.extractModelName("Audio-Technica ATH-M50xBT2"))
 
-        assertEquals("EW300 -> IE 600", AutoEqCatalog.pairedProfileName("Simgot EW300", "Sennheiser IE 600"))
-        assertEquals("ZSN Pro X -> EW300 (silver)", AutoEqCatalog.pairedProfileName("KZ ZSN Pro X", "Simgot Audio EW300 (silver)"))
+        assertEquals("EW300 → IE 600", AutoEqCatalog.pairedProfileName("Simgot EW300", "Sennheiser IE 600"))
+        assertEquals("ZSN Pro X → EW300 (silver)", AutoEqCatalog.pairedProfileName("KZ ZSN Pro X", "Simgot Audio EW300 (silver)"))
         assertEquals("EW300 (Harman IE)", AutoEqCatalog.targetProfileName("Simgot EW300", "Harman IE"))
 
         val longPair = AutoEqCatalog.pairedProfileName(
@@ -78,7 +78,7 @@ class AutoEqCatalogTest {
             maxLen = 36,
         )
         assertTrue(longPair.length <= 36)
-        assertEquals("ATH-M50xBT2 -> DT 1990 Pro", longPair)
+        assertEquals("ATH-M50xBT2 → DT 1990 Pro", longPair)
     }
 
     @Test fun `profileName and profileSubtitle match identically across Tune and Library flows`() {
@@ -93,9 +93,14 @@ class AutoEqCatalogTest {
         assertEquals("EW300 (Harman IE 19)", AutoEqCatalog.profileName(ew300.name, null, "Harman IE 19"))
         assertEquals("Simgot Audio EW300 · Harman IE 19", AutoEqCatalog.profileSubtitle(ew300, null, "Harman IE 19", isDefaultTarget = false))
 
-        // Simulating another model uses source -> target and keeps source entry subtitle
-        assertEquals("EW300 -> IE 600", AutoEqCatalog.profileName(ew300.name, ie600.name, "AutoEq"))
+        // Simulating another model uses source → target and keeps source entry subtitle
+        assertEquals("EW300 → IE 600", AutoEqCatalog.profileName(ew300.name, ie600.name, "AutoEq"))
         assertEquals("Simgot Audio EW300 · crinacle", AutoEqCatalog.profileSubtitle(ew300, ie600, "AutoEq", isDefaultTarget = true))
+        // Legacy ASCII arrow profiles still parse cleanly
+        assertTrue(AutoEqCatalog.hasSimulationArrow("EW300 -> IE 600"))
+        assertTrue(AutoEqCatalog.hasSimulationArrow("EW300 → IE 600"))
+        assertEquals(ie600, AutoEqCatalog.matchSimulatedModelName(listOf(ew300, ie600), "EW300 -> IE 600"))
+        assertEquals(ie600, AutoEqCatalog.matchSimulatedModelName(listOf(ew300, ie600), "EW300 → IE 600"))
     }
 
     @Test fun `matchProfileSubtitle resolves exact source, retargeted target, and truncated names`() {

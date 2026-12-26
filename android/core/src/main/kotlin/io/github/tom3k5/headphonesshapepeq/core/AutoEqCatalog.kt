@@ -263,9 +263,9 @@ object AutoEqCatalog {
         return s.take(maxLen).trimEnd()
     }
 
-    /** Builds a compact, readable `"Source -> Target"` simulation profile name within [maxLen], preserving edition tags like `(silver)` when they fit. */
+    /** Builds a compact, readable `"Source → Target"` simulation profile name within [maxLen], preserving edition tags like `(silver)` when they fit. */
     fun pairedProfileName(sourceName: String, targetName: String, maxLen: Int = 36): String {
-        val sep = " -> "
+        val sep = " → "
         val budget = (maxLen - sep.length).coerceAtLeast(2)
         val srcWithVariant = stripBrandPrefix(sourceName)
         val tgtWithVariant = stripBrandPrefix(targetName)

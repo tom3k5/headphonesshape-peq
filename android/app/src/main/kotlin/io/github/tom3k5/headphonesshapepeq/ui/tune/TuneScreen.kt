@@ -109,8 +109,8 @@ interface TuneActions {
     fun service()
 }
 
-private val GRAPH_MIN_SIMPLE = 200.dp
-private val GRAPH_MIN_EXPERT = 236.dp
+private val GRAPH_MIN_SIMPLE = 168.dp
+private val GRAPH_MIN_EXPERT = 188.dp
 
 /** True when [p] matches what the connected DAC is currently playing. */
 internal fun playsOnDac(device: DeviceController, sender: Sender, p: Profile?): Boolean {
