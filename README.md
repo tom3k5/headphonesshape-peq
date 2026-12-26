@@ -107,6 +107,8 @@ End-user binaries are distributed **exclusively through app stores** (once publi
 
 ## Supported Hardware
 
+Covers the onboard-PEQ smart dongles featured in [**Crinacle’s “The BEST headphone dongles in 2027 (for every budget)”**](https://www.youtube.com/watch?v=eGLIWSkPnGo&t=829s) *(independent app — not affiliated with the video creator or hardware manufacturers)*.
+
 `devices/*.json` contains **39 device records** (`47` USB VID:PID entries) across 5 USB protocol families (**38 active profiles** recognized in Release/Play builds; `1` `records-only` record). Write access is gated per device and per USB mode:
 
 - **Directly bench-tested &amp; verified by this project's author (`tom3k5`, 2 models):** **MOONDROP Position (`35D8:0123`)** and **TRN Black Pearl (`3302:43E8`)** — personally tested, refined, and verified end-to-end on physical hardware.
