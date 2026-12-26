@@ -1,18 +1,36 @@
-HeadphonesShape PEQ zamienia smartfon z Androidem w niezależne studio akustyczne słuchawek oraz precyzyjny sterownik DAC/AMP USB-C.
+HeadphonesShape PEQ w prosty sposób poprawia brzmienie słuchawek i pozwala zapisać korekcję EQ bezpośrednio w pamięci obsługiwanego DAC-a USB-C.
 
-Najważniejsze funkcje:
-- Studio parametrycznego korektora PEQ (5–32 pasma): edytuj częstotliwość, dobroć Q i wzmocnienie z ochroną przed przesterowaniem (preamp i headroom), przeciągaj węzły na wykresie z blokadą osi XY/Hz/dB i kontroluj podgląd zawijania Nyquista (48 kHz vs 384 kHz).
-- Ponad 6 200 modeli i 12 500 presetów PEQ z katalogu OPRA (CC BY-SA 4.0): przeglądaj OPRA, przełączaj modele w zakładce MOJE, symuluj jedne słuchawki na drugich z odpowiedzi PEQ (EQ_A − EQ_B przy 96 kHz) i przełączaj profile OPRA tej samej pary. Fit symulacji zostaje w dotychczasowych granicach solvera (półki LS/HS 40–300 Hz / 5–12 kHz, Peak ≤ 9 kHz przy HS, ochrona headroomu oraz raport RMS 20 Hz–10 kHz i >10 kHz). Presety katalogowe przechodzą przez DeviceFit przed wysyłką.
-- Narzędzia Sound Studio: szybka regulacja barwy Tone Tilt (Bas, Wokal, Powietrze), suwak siły korekcji (Morph) oraz sprzętowe porównanie A/B z wyrównaniem głośności ITU-R BS.1770-4 (w tym RAM-only A/B co 0,1 dB na TRN Black Pearl).
-- Sprzętowe sterowanie DAC/AMP USB-C (30 aktywnych profili): bezpośrednio przetestowane i zweryfikowane przez autora na MOONDROP Position (zapis EQ i slotów A/B; Global/Mic Gain tylko do odczytu) oraz TRN Black Pearl (10 pasm z LP/HP, RAM A/B i pełne ustawienia DAC). Kolejnych 27 modeli ze wspólnej bazy Contour (m.in. CrinEar Protocol Max i Micro, FiiO KA15 / K13 R2R / JA11 / JIEZI / Air Link, SnowSky RETRO NANO USB / Melody / Tiny A, TANCHJIM SPACE II, Fosi Audio DS3, JCally JM12, Kiwi Ears AD1 / AD1 Pro / Allegro Mini, MOONDROP Dawn Pro 2 / FreeDSP Mini / DUSK-SP / Echo-A / CHU II DSP, LETSHUOER LC01, EPZ TP65, Truthear KEYX, NiceHCK Octave, Hi-MAX, AFUL EMBER-01) ma odczyt i zapis odziedziczony z Contour z ograniczeniami sprzętowymi (np. tylko odczyt w UAC 1.0 dla JA11, JIEZI i DS3, preamp tylko do odczytu w EPZ TP65, Global Gain tylko do odczytu w Dawn Pro 2, wyłącznie USB w RETRO NANO; nietestowane osobiście przez autora). JCALLY PJ3 (beta) działa w Release wyłącznie w trybie odczytu. Z kartą limitów sprzętu i weryfikacją odczytu zwrotnego.
-- Spójna synchronizacja profili i DAC: wybór profilu ustawia podłączone słuchawki i przywraca zapisane ustawienia DAC (klasa wyjścia, filtr cyfrowy, wzmocnienie, DRE, balans); zmiana na zakładce DAC oznacza profil jako zmodyfikowany (nadpisanie lub zapis pod nową nazwą).
-- Eksport wieloformatowy i praca offline: eksport do Equalizer APO (.txt), PipeWire / EasyEffects (.json) oraz RBJ Biquad SOS; lokalna edycja EQ, wbudowane presety, wbudowany katalog OPRA, zakładka MOJE i strojenie USB działają offline, natomiast odświeżenie katalogu OPRA wymaga internetu (z lokalnym cache).
+Zacznij w kilka sekund w trybie Prosty albo przełącz się na Ekspert (PEQ), gdy zechcesz precyzyjnie dostroić każde pasmo. W DAC-ach z wbudowaną pamięcią ustawienia zostają w sprzęcie także po podłączeniu do laptopa, tabletu, konsoli lub innego telefonu.
+
+PROSTY DLA KAŻDEGO, PRECYZYJNY DLA WYMAGAJĄCYCH
+- Wbudowany katalog słuchawek OPRA (ponad 6 200 modeli i 12 500 gotowych presetów, CC BY-SA 4.0): działa od razu offline, z możliwością opcjonalnego odświeżenia bazy z internetu.
+- Tryb Prosty: wybierz swoje słuchawki, włącz gotowy preset lub zasymuluj brzmienie innego modelu i dopasuj Bas, Wokal oraz Powietrze wygodnymi suwakami.
+- Tryb Ekspert (PEQ): przełączaj się między graficznym Mikserem (5–32 pasma) a Precyzyjnym PEQ (częstotliwość, wzmocnienie, Q, typy filtrów, przeciąganie na wykresie XY/Hz/dB i podgląd 48 kHz Nyquist) z automatyczną ochroną przed przesterowaniem.
+- Uczciwe porównanie A/B: wyrównanie głośności ITU-R BS.1770-4 eliminuje złudzenie „głośniej = lepiej”, dzięki czemu słyszysz realną zmianę barwy (w tym szybkie A/B w pamięci RAM na TRN Black Pearl).
+- Profile i ustawienia DAC w jednym miejscu: zapisuj ulubione strojenia razem z ustawieniami DAC-a (filtr cyfrowy, gain, klasa wyjścia, balans) i przywracaj je jednym dotknięciem.
+- Eksport na komputer i tryb offline: edytuj EQ bez podłączonego DAC-a i eksportuj gotowe presety do Equalizer APO (.txt), PipeWire / EasyEffects (.json) oraz RBJ Biquad SOS.
 - Interfejs w języku polskim, angielskim i chińskim uproszczonym.
 
-Prywatność i otwarty kod:
-- Zero telemetrii, zero reklam i zero trackerów.
-- Połączenie sieciowe służy wyłącznie do odświeżenia katalogu OPRA na żądanie użytkownika (a w edycji Google Play dodatkowo do obsługi i przywracania zakupu Google Play Billing; wydania FOSS nie zawierają bibliotek rozliczeniowych).
-- Otwarte oprogramowanie na licencji Apache 2.0.
+38 OBSŁUGIWANYCH PROFILI DAC USB-C
+Modele przetestowane i zweryfikowane osobiście przez autora:
+- MOONDROP Position (8 pasm PEQ + sloty A/B; Global/Mic Gain tylko do odczytu)
+- TRN Black Pearl (10 pasm PEQ, filtry LP/HP, RAM A/B i pełne sterowanie DAC)
 
-Strona projektu: https://innovibe.pl/headphonesshape-peq/
+Dodatkowe 36 profili z otwartej bazy protokołów Contour (nietestowane osobiście przez autora; zakres sterowania i zapisu zależy od modelu i trybu USB):
+- FiiO / JadeAudio: KA15, K13 R2R, JA11, JIEZI, Air Link
+- SnowSky: Melody, Tiny A, RETRO NANO (przewodowo USB)
+- TANCHJIM: SPACE Pro, SPACE II, STARGATE II
+- CrinEar: Protocol Max, Protocol Micro
+- MOONDROP: Dawn Pro 2, FreeDSP Mini, MAY, DUSK-SP, CHU II DSP
+- iBasso DC04 Ultra, Fosi Audio DS3 (do 32 pasm), AFUL EMBER-01, MUSE HiFi U3
+- Kiwi Ears: Allegro Mini, AD1, AD1 Pro
+- JCally: JM12, JM98MAX2, PJ3 (beta — tylko do odczytu)
+- BGVP: MX1, MX1 Pro · EPZ: TP35 Pro, TP65
+- Truthear KEYX, LETSHUOER LC01, NiceHCK Octave, TTGK Hi-MAX
+
+PRYWATNOŚĆ I OTWARTY KOD
+- Zero reklam, zero kont użytkowników, zero analityki i trackerów.
+- Otwarty kod na licencji Apache 2.0. Lokalna edycja, wbudowany katalog OPRA i sterowanie USB działają offline; internet jest używany wyłącznie przy ręcznym odświeżaniu bazy OPRA (oraz do opcjonalnych zakupów Google Play Billing w wydaniu Google Play).
+
+Strona projektu i symulator w przeglądarce: https://innovibe.pl/headphonesshape-peq/
 Kod źródłowy i lista urządzeń: https://github.com/tom3k5/headphonesshape-peq

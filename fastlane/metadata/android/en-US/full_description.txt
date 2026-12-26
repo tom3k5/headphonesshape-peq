@@ -1,18 +1,36 @@
-HeadphonesShape PEQ turns your Android phone into a standalone headphone acoustic studio and USB-C DAC/AMP controller.
+HeadphonesShape PEQ makes it easy to improve the sound of your headphones and save your EQ directly onto a supported USB-C DAC.
 
-Features:
-- 5–32 band Parametric EQ Studio: edit frequency, Q factor, and gain with preamp & headroom clipping protection, drag bands on a logarithmic chart with XY/Hz/dB axis lock, and verify every curve visually (including 48 kHz vs 384 kHz Nyquist cramping preview).
-- 6,200+ OPRA headphone models and 12,500+ parametric EQ presets (CC BY-SA 4.0): browse OPRA, switch recent models in the MY tab, simulate one headphone on another from PEQ responses (EQ_A − EQ_B at 96 kHz), and switch OPRA profiles of the same pair. Simulation fits keep the existing solver bounds (LS/HS shelves within 40–300 Hz / 5–12 kHz, Peak ≤ 9 kHz with HS, anti-clipping headroom, and live 20 Hz–10 kHz RMS + >10 kHz residual reporting). Catalog presets go through DeviceFit before send.
-- Built-in Sound Studio helpers: quick Tone Tilt controls (Bass, Vocals, and Air), strength morph slider, and ITU-R BS.1770-4 loudness-matched hardware A/B comparison (including 0.1 dB RAM-only bypass on TRN Black Pearl).
-- Precision USB-C DAC/AMP hardware control (30 active profiles): directly bench-tested and verified by the author on MOONDROP Position (EQ + slot A/B writable; Global/Mic Gain read-only) and TRN Black Pearl (10-band EQ with LP/HP, RAM A/B, and full DAC settings). Another 27 upstream Contour-verified USB-C DACs (CrinEar Protocol Max & Micro, FiiO KA15 / K13 R2R / JA11 / JIEZI / Air Link, SnowSky RETRO NANO USB / Melody / Tiny A, TANCHJIM SPACE II, Fosi Audio DS3, JCally JM12, Kiwi Ears AD1 / AD1 Pro / Allegro Mini, MOONDROP Dawn Pro 2 / FreeDSP Mini / DUSK-SP / Echo-A / CHU II DSP, LETSHUOER LC01, EPZ TP65, Truthear KEYX, NiceHCK Octave, Hi-MAX, AFUL EMBER-01) have read/write support inherited from Contour with per-device limits (e.g., UAC 1.0 read-only on JA11, JIEZI, and DS3; read-only preamp on EPZ TP65; read-only Global Gain on Dawn Pro 2; wired USB only on RETRO NANO; not personally bench-tested by the author). JCALLY PJ3 (beta) is read-only in Release. Includes a Hardware Limits card and verified read-back.
-- Unified Profile & DAC Sync: selecting a profile updates your connected headphones and restores saved DAC playback settings (amp class, digital filter, gain, DRE, balance); editing DAC settings marks the profile modified so you can overwrite it or save under a new name.
-- Multi-format export & offline reliability: export to Equalizer APO (.txt), PipeWire / EasyEffects (.json), and normalized RBJ Biquad SOS; local EQ editing, built-in presets, bundled OPRA catalogue, MY headphones, and USB DAC tuning work offline, while refreshing the OPRA catalogue requires internet (cached locally afterwards).
-- Multi-language UI: English, Polish, and Simplified Chinese.
+Start in seconds with Simple mode, or switch to Expert (PEQ) whenever you want full parametric control. On DACs with onboard memory, your tuning stays inside the DAC when you plug it into a laptop, tablet, console, or another phone.
 
-Privacy & Open Source:
-- Zero telemetry, zero ads, and zero analytics SDKs.
-- Network access is used only for on-demand OPRA catalogue refresh (and Google Play Billing purchase/restore checks in the Google Play edition; FOSS builds contain zero billing SDKs).
-- Apache 2.0 open-source license.
+SIMPLE FOR EVERYONE, POWERFUL WHEN YOU WANT IT
+- Built-in OPRA headphone catalog (6,200+ models, 12,500+ ready presets, CC BY-SA 4.0): works offline out of the box, with optional catalog refresh online.
+- Simple mode: pick your headphones, apply a ready EQ preset or simulate how another headphone model sounds, and shape Bass, Vocals, and Air with effortless sliders.
+- Expert (PEQ) mode: switch between a 5–32 band graphic Mixer and Precision PEQ (frequency, gain, Q, filter types, XY/Hz/dB chart drag, and 48 kHz Nyquist check) with automatic headroom protection.
+- Fair A/B listening: ITU-R BS.1770-4 equal-loudness A/B comparison keeps volume matched so you hear real tonal changes instead of volume jumps (including RAM-only A/B on TRN Black Pearl).
+- Profiles & DAC sync: save your favorite headphone tunings together with DAC settings (filters, gain, output class, balance) and switch them in one tap.
+- Desktop export & offline studio: edit EQ without a DAC attached and export presets to Equalizer APO (.txt), PipeWire / EasyEffects (.json), and RBJ Biquad SOS.
+- Available in English, Polish, and Simplified Chinese.
 
-Official website: https://innovibe.pl/en/headphonesshape-peq/
-Source code & supported hardware list: https://github.com/tom3k5/headphonesshape-peq
+38 SUPPORTED USB-C DAC PROFILES
+Directly tested and verified by the author:
+- MOONDROP Position (8-band PEQ + A/B slots; Global/Mic Gain read-only)
+- TRN Black Pearl (10-band PEQ, LP/HP filters, RAM A/B, full DAC controls)
+
+Additional 36 profiles from the open Contour protocol database (not personally tested by the author; controls and write access depend on model and USB mode):
+- FiiO / JadeAudio: KA15, K13 R2R, JA11, JIEZI, Air Link
+- SnowSky: Melody, Tiny A, RETRO NANO (wired USB)
+- TANCHJIM: SPACE Pro, SPACE II, STARGATE II
+- CrinEar: Protocol Max, Protocol Micro
+- MOONDROP: Dawn Pro 2, FreeDSP Mini, MAY, DUSK-SP, CHU II DSP
+- iBasso DC04 Ultra, Fosi Audio DS3 (up to 32 bands), AFUL EMBER-01, MUSE HiFi U3
+- Kiwi Ears: Allegro Mini, AD1, AD1 Pro
+- JCally: JM12, JM98MAX2, PJ3 (read-only beta)
+- BGVP: MX1, MX1 Pro · EPZ: TP35 Pro, TP65
+- Truthear KEYX, LETSHUOER LC01, NiceHCK Octave, TTGK Hi-MAX
+
+PRIVACY & OPEN SOURCE
+- Zero ads, zero accounts, zero analytics or tracking SDKs.
+- Apache 2.0 open-source license. Local editing, bundled OPRA presets, and USB DAC tuning work offline; internet is used only when refreshing the OPRA catalog (or for optional Google Play Billing in the Play edition).
+
+Website & interactive browser demo: https://innovibe.pl/en/headphonesshape-peq/
+Source code & device records: https://github.com/tom3k5/headphonesshape-peq

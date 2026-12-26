@@ -4,8 +4,8 @@
 
 # HeadphonesShape PEQ
 
-**Flash precision AutoEQ straight into your USB-C DAC’s onboard memory — once and for all.**<br />
-Offline-first Android parametric EQ studio (`5–32` bands), `8,850+` AutoEQ models, and direct USB-C DAC/AMP hardware control with zero accounts, ads, or telemetry.
+**Make your headphones sound better in seconds — and save your EQ straight into your USB-C DAC.**<br />
+Simple for everyday listening, full **5–32 band Parametric EQ** when you want precision: **6,200+ built-in OPRA headphone models (12,500+ presets)** and direct USB-C DAC/AMP hardware control across **38 active DAC profiles** — zero accounts, ads, or telemetry.
 
 [![Version: 1.0.0](https://img.shields.io/badge/Version-1.0.0-ff8a1f)](#get-the-app--editions)
 [![Platform: Android 9+](https://img.shields.io/badge/Platform-Android%209%2B-2ea44f?logo=android&logoColor=white)](#quick-start)
@@ -13,7 +13,7 @@ Offline-first Android parametric EQ studio (`5–32` bands), `8,850+` AutoEQ mod
 [![Live Demo: innovibe.pl](https://img.shields.io/badge/Live%20Demo-innovibe.pl-ff8a1f)](https://innovibe.pl/en/headphonesshape-peq/)
 [![Buy me a coffee](https://img.shields.io/badge/Support-Buy%20me%20a%20coffee-ff8a1f?logo=ko-fi&logoColor=white)](https://innovibe.pl/en/ko-fi/)
 
-[Interactive Browser Demo](https://innovibe.pl/en/headphonesshape-peq/) · [Why HeadphonesShape PEQ](#why-headphonesshape-peq) · [AutoEQ Precision](#autoeq-solver-precision) · [Get the App](#get-the-app--editions) · [31 Supported DACs](#supported-hardware) · [Build from Source](#build--verification)
+[Interactive Browser Demo](https://innovibe.pl/en/headphonesshape-peq/) · [Why HeadphonesShape PEQ](#why-headphonesshape-peq) · [AutoEQ Precision](#autoeq-solver-precision) · [Get the App](#get-the-app--editions) · [38 Supported DACs](#supported-hardware) · [Build from Source](#build--verification)
 
 </div>
 
@@ -21,17 +21,21 @@ Offline-first Android parametric EQ studio (`5–32` bands), `8,850+` AutoEQ mod
 
 <table>
   <tr>
-    <td align="center" width="33%">
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="EQ Studio: triple-curve graph, 48 kHz Nyquist check, Bipolar Mixer, and loudness-matched A/B" width="240" /><br />
-      <sub><strong>EQ Studio &amp; Nyquist 48 kHz</strong><br />Triple-curve graph, Mixer &amp; matched A/B</sub>
+    <td align="center" width="25%">
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/2.png" alt="Simple mode: pick your headphones, apply an OPRA preset or simulate another model, and adjust Bass, Vocals, and Air" width="210" /><br />
+      <sub><strong>Simple Mode</strong><br />One-tap presets &amp; Tone Tilt</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Connected Headphones picker with MY quick switcher and 8,850+ AutoEQ models" width="240" /><br />
-      <sub><strong>MY Switcher &amp; 8,850+ AutoEQ</strong><br />Instant switching &amp; target simulation</sub>
+    <td align="center" width="25%">
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/1.png" alt="Expert EQ Studio: 10-band TRN Black Pearl Mixer, EW300 to 7Hz Zero 2 simulation, 48 kHz Nyquist check, and matched A/B" width="210" /><br />
+      <sub><strong>Expert (PEQ) &amp; 10-Band Mixer</strong><br />Triple-curve, 48 kHz &amp; fair A/B</sub>
     </td>
-    <td align="center" width="33%">
-      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="USB-C DAC hardware settings: EQ bypass, channel balance, Class H/AB, gain, and digital filter" width="240" /><br />
-      <sub><strong>USB-C DAC Hardware Control</strong><br />Filters, output class, gain &amp; read-back</sub>
+    <td align="center" width="25%">
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/3.png" alt="Connected Headphones picker with MY quick switcher and 6,200+ built-in OPRA headphone models" width="210" /><br />
+      <sub><strong>6,200+ Built-In OPRA Models</strong><br />Offline catalog &amp; MY switcher</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="fastlane/metadata/android/en-US/images/phoneScreenshots/4.png" alt="USB-C DAC hardware settings on TRN Black Pearl: balance, mic gain, Class H/AB, gain, digital filter, and audio chain" width="210" /><br />
+      <sub><strong>USB-C DAC Hardware Control</strong><br />38 DAC profiles &amp; verified flash</sub>
     </td>
   </tr>
 </table>
@@ -40,14 +44,14 @@ Offline-first Android parametric EQ studio (`5–32` bands), `8,850+` AutoEQ mod
 
 ## Why HeadphonesShape PEQ?
 
-One clean, open-source Android studio instead of separate vendor apps (`Walk Play`, `FiiO Control`, `Moondrop Link`):
+One clean, open-source Android app instead of separate vendor tools (`Walk Play`, `FiiO Control`, `Moondrop Link`):
 
-- **High-Precision AutoEQ Solver (`0.09–0.13 dB` RMS):** Fits **8,850+ AutoEQ models** and curated reference targets (`Harman IE/OE`, `oratory1990`, `JM-1 / B&K 5128`, `LMG 5128`, `Diffuse Field`, `Flat`) with rig-aware default target filtering and live `20 Hz–10 kHz` RMS + `>10 kHz` residual reporting.
-- **Hardware PEQ Flash (30 active USB-C DACs · 31 records):** Writes `5–32` PEQ bands straight to supported DAC EEPROM with automatic post-write read-back verification (respecting per-device read-only modes and UAC 1.0 limits). Unplug from Android and keep your EQ on iOS, Windows, Linux, consoles, and DAPs with zero background apps.
-- **Objective BS.1770-4 Equal-Loudness A/B &amp; 48 kHz Nyquist:** **ITU-R BS.1770-4** K-weighted loudness compensation removes “louder sounds better” bias (including `0.1 dB` RAM-only bypass on TRN Black Pearl and factory-Default reference on MOONDROP Position), while the `48 kHz vs 384 kHz` overlay exposes high-frequency IIR cramping.
-- **Two Tactile Editors + Sound Shaping:** Switch between the **Bipolar Graphic Mixer** (`2× tap = 0 dB`) and **Precision PEQ** (`XY / Hz / dB` drag lock, micro-steps, `PK / LS / HS / LP / HP` &amp; advanced filters), plus `0–100%` **Strength Morph**, **Tone Tilt (`Bass / Vocals / Air`)**, and automatic anti-clipping headroom.
-- **Unified Profile &amp; DAC Sync + Multi-Format Export:** Loading a profile restores your headphones, target/simulation, and saved DAC settings together (amp class, digital filter, gain, DRE, balance, slots). Export presets to **Equalizer APO (`.txt`)**, **PipeWire / EasyEffects (`equalizer#0` `.json`)**, and **RBJ Biquad SOS**.
-- **Offline-First, Private &amp; Localized:** Zero accounts, zero ads, zero analytics SDKs. Local EQ editing, built-in presets, cached AutoEQ profiles, saved profiles, and USB DAC tuning work offline (**Offline Studio**); browsing the remote AutoEQ catalog and fetching new models/targets for the first time requires internet (cached locally afterwards). Localized in **English, Polish, and Simplified Chinese**.
+- **Simple Mode + Expert (PEQ) Mode:** Start in seconds with **Simple** mode (pick your headphones, apply a ready preset or simulate another headphone model, and shape **Bass / Vocals / Air**), or switch to **Expert (PEQ)** for a **5–32 band Bipolar Mixer** and **Precision PEQ** (`XY / Hz / dB` drag lock, `PK / LS / HS / LP / HP` filters, `48 kHz` Nyquist check).
+- **Built-In Offline OPRA Catalog (`6,200+` models, `12,500+` presets):** Works completely offline out of the box (CC BY-SA 4.0) with optional online refresh, headphone-to-headphone simulation (`Simgot EW300 → 7Hz x Crinacle Zero 2`), and live `20 Hz–10 kHz` RMS + `>10 kHz` residual reporting.
+- **Hardware PEQ Flash (38 active USB-C DAC profiles · 39 records):** Covers the most popular PEQ dongles across every budget — including **TRN Black Pearl**, **MOONDROP Position**, **FiiO JA11 / KA15 / K13 R2R / JIEZI**, **SnowSky Melody / Tiny A / RETRO NANO**, **CrinEar Protocol Max &amp; Micro**, **TANCHJIM SPACE Pro / SPACE II / STARGATE II**, **iBasso DC04 Ultra**, **MOONDROP Dawn Pro 2 / FreeDSP Mini / MAY**, **JCally JM12**, **Kiwi Ears Allegro Mini / AD1 Pro**, **EPZ TP35 Pro**, and **Fosi Audio DS3** — with automatic post-write read-back verification. Unplug from Android and keep your EQ on iOS, Windows, Linux, consoles, and DAPs.
+- **Objective BS.1770-4 Equal-Loudness A/B &amp; 48 kHz Nyquist:** **ITU-R BS.1770-4** K-weighted loudness compensation removes “louder sounds better” bias (including RAM-only A/B on TRN Black Pearl and factory-Default reference on MOONDROP Position), while the `48 kHz vs 384 kHz` overlay exposes high-frequency IIR cramping.
+- **Unified Profile &amp; DAC Sync + Multi-Format Export:** Save headphone EQ together with DAC settings (amp class, digital filter, gain, DRE, balance, slots) and export presets to **Equalizer APO (`.txt`)**, **PipeWire / EasyEffects (`equalizer#0` `.json`)**, and **RBJ Biquad SOS**.
+- **Offline-First, Private &amp; Localized:** Zero accounts, zero ads, zero analytics SDKs. Localized in **English, Polish, and Simplified Chinese**.
 
 ---
 
@@ -87,7 +91,7 @@ End-user binaries are distributed **exclusively through app stores** (once publi
 | **Google Play Store** *(coming soon)* | **Free** + optional **Pro Lifetime** (`$5.99` / `19.99 PLN` one-time, no subscription) | **Free:** full DSP engine, supported USB-C DAC control &amp; verified flashing (subject to per-device write/read-only capabilities below), unlimited AutoEQ &amp; target simulation auditioning, 1 saved custom profile, 1 saved headphone in `MY`. Zero ads.<br>**Pro Lifetime:** unlimited saved profiles, unlimited `MY` headphones, multi-format export (`APO .txt`, `EasyEffects .json`, `RBJ SOS`, share), and full JSON library backup/restore. |
 | **F-Droid** *(planned)* | Pure FOSS `release` source build | Zero proprietary dependencies (`NoopBillingGateway`, `dependenciesInfo` disabled). Metadata in [`fastlane/metadata/android/`](fastlane/metadata/android/) and recipe in [`docs/distribution/io.github.tom3k5.headphonesshapepeq.yml`](docs/distribution/io.github.tom3k5.headphonesshapepeq.yml). |
 | **Live Browser Demo** | Interactive web simulator | Try the full 3-tab workflow in your browser at [**innovibe.pl/en/headphonesshape-peq/**](https://innovibe.pl/en/headphonesshape-peq/) ([PL](https://innovibe.pl/headphonesshape-peq/)). |
-| **GitHub Repository** | Source code (`Apache 2.0`) | Full auditable source code, 31 DAC protocol specs, and `900+` unit/DSP/parity tests. |
+| **GitHub Repository** | Source code (`Apache 2.0`) | Full auditable source code, 39 DAC protocol records, and `900+` unit/DSP/parity tests. |
 
 > ☕ **Support independent development:** HeadphonesShape PEQ has zero ads and zero telemetry. If the app or open-source code saves you time, you can support ongoing development and purchasing additional USB-C DACs for direct hardware testing via [**Buy me a coffee (Ko-fi / Stripe)**](https://innovibe.pl/en/ko-fi/) — or via the one-time **Pro Lifetime** upgrade in Google Play.
 
@@ -103,37 +107,41 @@ End-user binaries are distributed **exclusively through app stores** (once publi
 
 ## Supported Hardware
 
-`devices/*.json` contains **31 device records** across 5 USB protocol families (`30` recognized in Release/Play builds; `1` catalog-only record disabled until verified). Write access is gated per device and per USB mode:
+`devices/*.json` contains **39 device records** (`47` USB VID:PID entries) across 5 USB protocol families (**38 active profiles** recognized in Release/Play builds; `1` `records-only` record). Write access is gated per device and per USB mode:
 
 - **Directly bench-tested &amp; verified by this project's author (`tom3k5`, 2 models):** **MOONDROP Position (`35D8:0123`)** and **TRN Black Pearl (`3302:43E8`)** — personally tested, refined, and verified end-to-end on physical hardware.
-- **Inherited from upstream [Contour](https://github.com/Chronosauros/contour) — writable in Release (27 models):** `19` upstream bench-verified and `8` upstream community-verified models. Enabled for read &amp; write in Release based on upstream Contour verification records, though **not personally bench-tested by this project's author**. Some models have mode or feature write restrictions (e.g., UAC 1.0 read-only on `FiiO JA11`, `FiiO JIEZI`, and `Fosi Audio DS3`; read-only preamp on `EPZ TP65`; read-only Global Gain on `MOONDROP Dawn Pro 2` / `Position`; wired USB only on `SnowSky RETRO NANO`).
+- **Inherited from upstream [Contour](https://github.com/Chronosauros/contour) — writable in Release (35 models):** includes **FiiO** (`KA15`, `K13 R2R`, `JA11`, `JIEZI`, `Air Link`), **SnowSky** (`Melody`, `Tiny A`, `RETRO NANO` wired USB), **TANCHJIM** (`SPACE Pro`, `SPACE II`, `STARGATE II`), **CrinEar** (`Protocol Max`, `Protocol Micro`), **MOONDROP** (`Dawn Pro 2`, `FreeDSP Mini`, `MAY`, `DUSK-SP`, `CHU II DSP`), **iBasso DC04 Ultra**, **Fosi Audio DS3**, **AFUL EMBER-01**, **MUSE HiFi U3**, **Kiwi Ears** (`Allegro Mini`, `AD1`, `AD1 Pro`), **JCally** (`JM12`, `JM98MAX2`), **BGVP** (`MX1`, `MX1 Pro`), **EPZ** (`TP35 Pro`, `TP65`), **Truthear KEYX**, **LETSHUOER LC01**, **NiceHCK Octave**, and **TTGK Hi-MAX**. Enabled based on upstream Contour verification records, though **not personally bench-tested by this project's author** (per-device mode/register limits apply).
 - **Read-only in Release (1 model):** **JCALLY PJ3 (`31B2:1132`, beta)** — recognized and read-only in Release/Play until hardware-verified.
-- **Disabled / catalog-only in Release (1 record):** **MOONDROP MAY (`35D8:1497`)** — protocol record exists in `devices/moondrop-may.json`, currently not recognized in Release/Play builds until a hardware write is verified.
+- **Records-only (1 record):** **Moondrop Echo-A (`3302:12C5`)** — protocol record preserved in `devices/moondrop-echo-a.json`.
 
 Compatibility reports and feedback are warmly welcome via [GitHub Issues](https://github.com/tom3k5/headphonesshape-peq/issues) or `hspeq@innovibe.pl`.
 
 <details>
-<summary>Supported DAC Matrix, Release Write Status &amp; Verification — 31 device records (expand)</summary>
+<summary>Supported DAC Matrix, Release Write Status &amp; Verification — 39 device records (expand)</summary>
 
 | DAC / Family | USB VID:PID | Bands &amp; Filters | Release Mode (Recognize / Read / Write) | Physical Verification |
 |---|---|---|---|---|
 | **MOONDROP Position** | `35D8:0123` | 8 (`PK, LS, HS, LP, HP`), `0.5 dB` preamp | Recognize · Read · **Write EQ + Slot A/B** (`Global Gain`, `Mic Gain` read-only) | **Author (`tom3k5`)** |
 | **TRN Black Pearl** | `3302:43E8` | 10 (`PK, LS, HS, LP, HP`) | Recognize · Read · **Write EQ + RAM A/B + Full Settings** | **Author (`tom3k5`)** + upstream |
-| **TANCHJIM SPACE II** / **AFUL EMBER-01** | `3302:4381` / `44D9` | 10 (`PK, LS, HS, LP, HP`) | Recognize · Read · **Write EQ + Settings** | Upstream Contour bench |
+| **TANCHJIM SPACE Pro / SPACE II / STARGATE II** | `3302:4367` / `4381` / `43D4` | 10 / 10 / 8 (`PK, LS, HS`; +`LP, HP` on SPACE II) | Recognize · Read · **Write EQ + Settings** | Upstream Contour bench |
+| **AFUL EMBER-01** | `3302:44D9` | 10 (`PK, LS, HS, LP, HP`) | Recognize · Read · **Write EQ + Settings** | Upstream Contour bench |
+| **iBasso DC04 Ultra** | `0661:0883` | 10 (`PK, LS, HS`) | Recognize · Read · **Write EQ** | Upstream Contour bench |
+| **BGVP MX1 / MX1 Pro** | `3302:43EB` / `4324` | 8 / 10 (`PK, LS, HS`) | Recognize · Read · **Write EQ** | Upstream Contour bench |
+| **MUSE HiFi U3** | `3302:2043` | 5 (`PK, LS, HS`) | Recognize · Read · **Write EQ** | Upstream Contour bench |
 | **CrinEar Protocol Micro / Max** | `3302:C20F` / `43CC` | 8 / 10 (`PK, LS, HS, LP, HP`) | Recognize · Read · **Write EQ + Settings** (RAM A/B on Micro) | Upstream Contour bench |
 | **Fosi Audio DS3** | `152A:889B` · UAC1 `20B1:80D5` | 32 (UAC1: 8), `PK, LS, HS, LP, HP, NO, AP, BP, BS` | UAC 2.0: **Write EQ + Settings** · UAC 1.0: **EQ read-only** (USB mode &amp; game writable) | Upstream Contour bench |
 | **FiiO KA15 / K13 R2R** | `2972:0104` / `0120` | 10 (`PK, LS, HS` + pass filters) | Recognize · Read · **Write EQ + Settings** | Upstream Contour bench |
 | **FiiO JA11 / JIEZI** | `2972:0102` / `0151` | 5 / 10 (`PK, LS, HS, LP, HP`; +`BP, AP` on JIEZI) | UAC 2.0: **Write EQ + Settings** (`uac`/`volume-steps` read-only) · UAC 1.0: **Read-only** | Upstream Contour bench |
 | **FiiO Air Link** | `2972:0158` | 10 (`PK, LS, HS`) | Recognize · Read · **Write EQ** (slots USER2–3; no DAC settings) | Upstream Contour community |
 | **SnowSky Melody / Tiny A / RETRO NANO** | `2972:0126` / `0147` (`0146`) / `0A12:4007` | 10 (`PK, LS, HS` + pass filters) | Recognize · Read · **Write EQ** (`uac` read-only; RETRO NANO **wired USB only**, BT disabled) | Upstream Contour bench |
-| **MOONDROP Dawn Pro 2 / DUSK-SP / Echo-A / CHU II DSP** | `35D8:011D` / `1499`, `3302:12C5`, `31B2:0113` | 5–9 (`PK, LS, HS`; +`LP, HP` on Dawn Pro 2 &amp; Echo-A) | Recognize · Read · **Write EQ** (`Global Gain` read-only on Dawn Pro 2) | Upstream Contour bench |
+| **MOONDROP Dawn Pro 2 / DUSK-SP / MAY / CHU II DSP** | `35D8:011D` / `1499` / `1497`, `31B2:0113` | 5–9 (`PK, LS, HS`) | Recognize · Read · **Write EQ** (`Global Gain` read-only on Dawn Pro 2) | Upstream Contour bench / community |
 | **MOONDROP FreeDSP Mini** | `35D8:98D4` | 8 (`PK, LS, HS`) | Recognize · Read · **Write Custom EQ (slot 7) only** | Upstream Contour community |
-| **Kiwi Ears Allegro Mini / AD1 · JCally JM12** | `31B2:0111`, `3302:20E3` | 5 (`PK` on Allegro Mini; `PK, LS, HS` on AD1 / JM12) | Recognize · Read · **Write EQ + EQ Switch + Global Gain** | Upstream Contour bench |
+| **Kiwi Ears Allegro Mini / AD1 · JCally JM12 / JM98MAX2** | `31B2:0111`, `3302:20E3`, `0661:0881` | 5–8 (`PK` on Allegro Mini; `PK, LS, HS` on others) | Recognize · Read · **Write EQ + Settings** | Upstream Contour bench |
 | **Kiwi Ears AD1 Pro** | `31B2:0113` | 5 (`PK, LS, HS`) | Recognize · Read · **Write EQ + EQ Switch + Global Gain** | Upstream Contour community |
-| **EPZ TP65** | `3302:4325` | 10 (`PK, LS, HS`) | Recognize · Read · **Write EQ bands** (**preamp read-only**, fixed `0 dB`) | Upstream Contour community |
+| **EPZ TP35 Pro / TP65** | `3302:43E6` / `4325` | 10 (`PK, LS, HS`) | Recognize · Read · **Write EQ bands** (preamp read-only on TP65) | Upstream Contour bench / community |
 | **Truthear KEYX / LETSHUOER LC01 / Hi-MAX / NiceHCK Octave** | `3302:4362` / `43EF` / `12CA` / `39C3` | 8 / 10 (`PK, LS, HS`; `PK` only on Octave) | Recognize · Read · **Write EQ** (no DAC settings) | Upstream Contour community |
 | **JCALLY PJ3** *(beta)* | `31B2:1132` | 6 (`PK, LS, HS`) | Recognize · Read · **Read-only in Release** | Unverified (beta) |
-| **MOONDROP MAY** *(catalog only)* | `35D8:1497` | 9 (`PK, LS, HS`) | **Not recognized / disabled in Release** | Unverified (write never confirmed) |
+| **Moondrop Echo-A** *(records only)* | `3302:12C5` | 8 (`PK, LS, HS, LP, HP`) | Protocol record only | Upstream Contour record |
 
 Full per-device protocol records live in [`devices/README.md`](devices/README.md) and [`devices/`](devices/).
 

@@ -1,18 +1,36 @@
-HeadphonesShape PEQ 将您的 Android 手机变成独立的耳机声学工作站与 USB-C DAC/耳放硬件控制器。
+HeadphonesShape PEQ 让您轻松优化耳机音色，并将均衡器设置直接保存到支持的 USB-C DAC 硬件内存中。
 
-主要功能：
-- 5–32 频段参量均衡器 (PEQ) 工作站：支持在对数频响图上锁定 XY/Hz/dB 轴拖拽频段，精确调整频率、Q 值和增益，内置前级增益防削波保护及 48 kHz 与 384 kHz 奈奎斯特频响对比预览。
-- 6,200+ OPRA 耳机型号与 12,500+ 参量 EQ 预设（CC BY-SA 4.0）：浏览 OPRA，在“我的”分页切换型号，用 PEQ 响应（96 kHz 下的 EQ_A − EQ_B）模拟另一副耳机，并切换同一副耳机的 OPRA 配置。仿真拟合仍遵守原有求解器边界（LS/HS 搁架 40–300 Hz / 5–12 kHz，有 HS 时 Peak ≤ 9 kHz，防削波余量，以及 20 Hz–10 kHz RMS 与 >10 kHz 残差报告）。目录预设在写入前经过 DeviceFit。
-- Sound Studio 快捷微调：支持 Tone Tilt（低频、人声、空气感）三段音色微调、强度混合滑块以及基于 ITU-R BS.1770-4 K 加权的硬件等响 A/B 即时对比（TRN Black Pearl 支持 0.1 dB 级纯 RAM 旁路）。
-- USB-C DAC/耳放硬件控制（30 款启用配置）：作者已在 MOONDROP Position（支持 EQ 与 A/B 槽位写入，Global/Mic Gain 仅读取）和 TRN Black Pearl（含 LP/HP 滤波、纯 RAM A/B 及完整硬件设置）上完成实机测试与验证。其余 27 款来自上游 Contour 设备库并经社区/上游验证的型号（包括 CrinEar Protocol Max / Micro、FiiO KA15 / K13 R2R / JA11 / JIEZI / Air Link、SnowSky RETRO NANO USB / Melody / Tiny A、TANCHJIM SPACE II、Fosi Audio DS3、JCally JM12、Kiwi Ears AD1 / AD1 Pro / Allegro Mini、MOONDROP Dawn Pro 2 / FreeDSP Mini / DUSK-SP / Echo-A / CHU II DSP、LETSHUOER LC01、EPZ TP65、Truthear KEYX、NiceHCK Octave、Hi-MAX、AFUL EMBER-01）支持读写并受硬件模式限制（如 JA11、JIEZI 与 DS3 在 UAC 1.0 下仅读取，EPZ TP65 前级增益仅读取，Dawn Pro 2 的 Global Gain 仅读取，RETRO NANO 仅支持有线 USB，尚未经作者本人实机测试）；JCALLY PJ3（测试版）在正式版中仅支持读取。内置硬件能力与限制卡片及回读校验。
-- 配置与 DAC 联动同步：选择配置即可自动切换已连接耳机并恢复保存的 DAC 播放设置（输出模式、数字滤波、增益、DRE、声道平衡）；在 DAC 页面修改后可将更改覆盖原配置或另存为新配置。
-- 多格式导出与离线优先：支持导出 Equalizer APO (.txt)、PipeWire / EasyEffects (.json) 和归一化 RBJ 二阶滤波系数 (SOS)；本地 EQ 编辑、内置预设、内置 OPRA 目录、“我的”耳机列表及 USB 调音均可离线使用，刷新 OPRA 目录时需联网（之后本地缓存）。
-- 支持英语、波兰语和简体中文界面。
+使用“简易”模式即可在几秒内上手调音，需要精细调节时可随时切换至“专家 (PEQ)”模式。在支持持久存储的 DAC 上，拔下手机连接到电脑、平板、游戏机或其他设备后，您的 EQ 依然保持生效。
 
-隐私与开源：
-- 零遥测、零广告、零分析统计 SDK。
-- 仅在您按需刷新 OPRA 目录时发起网络请求（Google Play 版本还会连接 Google Play Billing 以处理或恢复 Pro 终身版购买；FOSS 开源构建不含任何结算库）。
-- 基于 Apache 2.0 协议开源。
+上手简单，专业强大
+- 内置 OPRA 耳机预设库（6,200+ 耳机型号、12,500+ 现成预设，CC BY-SA 4.0）：安装后即可离线使用，也可按需联网刷新目录。
+- 简易模式：选择您的耳机型号，一键应用现成预设或模拟另一副耳机的听感，并用直观滑块微调低音、人声与空气感。
+- 专家 (PEQ) 模式：在 5–32 频段图形混音器与精确参量均衡器之间自由切换（频率、增益、Q 值、滤波器类型、XY/Hz/dB 图表拖拽及 48 kHz 奈奎斯特对比），自带防削波前级保护。
+- 客观等响 A/B 对比：基于 ITU-R BS.1770-4 响度补偿自动匹配音量，消除“声音更大就更好听”的错觉（TRN Black Pearl 支持纯 RAM 即时 A/B）。
+- 配置与 DAC 联动保存：将耳机 EQ 与 DAC 硬件设置（数字滤波、增益、输出模式、声道平衡）保存在同一配置中，一键切换。
+- 离线编辑与桌面导出：无需连接 DAC 也可离线编辑，并支持导出为 Equalizer APO (.txt)、PipeWire / EasyEffects (.json) 及 RBJ 二阶滤波系数。
+- 支持简体中文、英语和波兰语界面。
 
-项目主页：https://innovibe.pl/en/headphonesshape-peq/
+支持 38 款 USB-C DAC 配置
+作者亲自实机测试并验证的型号：
+- MOONDROP Position（8 频段 PEQ 与 A/B 槽位；Global/Mic Gain 仅读取）
+- TRN Black Pearl（10 频段 PEQ、LP/HP 滤波、RAM A/B 及完整 DAC 设置）
+
+来自开放 Contour 协议数据库的 36 款附加型号（作者尚未亲自测试；可用功能与写入支持取决于设备与 USB 模式）：
+- FiiO / JadeAudio：KA15、K13 R2R、JA11、JIEZI、Air Link
+- SnowSky：Melody、Tiny A、RETRO NANO（有线 USB）
+- TANCHJIM：SPACE Pro、SPACE II、STARGATE II
+- CrinEar：Protocol Max、Protocol Micro
+- MOONDROP：Dawn Pro 2、FreeDSP Mini、MAY、DUSK-SP、CHU II DSP
+- iBasso DC04 Ultra、Fosi Audio DS3（最高 32 频段）、AFUL EMBER-01、MUSE HiFi U3
+- Kiwi Ears：Allegro Mini、AD1、AD1 Pro
+- JCally：JM12、JM98MAX2、PJ3（测试版，仅读取）
+- BGVP：MX1、MX1 Pro · EPZ：TP35 Pro、TP65
+- Truthear KEYX、LETSHUOER LC01、NiceHCK Octave、TTGK Hi-MAX
+
+隐私与开源
+- 零广告、无需注册账号、零遥测与分析 SDK。
+- 基于 Apache 2.0 开源协议。本地编辑、内置 OPRA 预设与 USB 调音均可离线运行；仅在手动刷新 OPRA 目录时联网（Google Play 版本还用于可选的 Google Play Billing 购买与恢复）。
+
+项目主页与浏览器在线体验：https://innovibe.pl/en/headphonesshape-peq/
 源代码与支持设备列表：https://github.com/tom3k5/headphonesshape-peq

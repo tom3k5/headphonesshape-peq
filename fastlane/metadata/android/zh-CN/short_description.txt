@@ -1,1 +1,1 @@
-Android 耳机参量均衡器、8,850+ AutoEQ 仿真与 USB-C DAC 硬件调音工具。
+内置 6,200+ 耳机 EQ 预设，直接调校并控制 38 款 USB-C DAC。

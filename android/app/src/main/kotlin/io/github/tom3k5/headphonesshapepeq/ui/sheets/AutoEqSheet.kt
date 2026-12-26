@@ -16,6 +16,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -100,6 +101,7 @@ import io.github.tom3k5.headphonesshapepeq.ui.asString
 import io.github.tom3k5.headphonesshapepeq.ui.kit.LocalHaptics
 import io.github.tom3k5.headphonesshapepeq.ui.kit.MaterialIcons
 import io.github.tom3k5.headphonesshapepeq.ui.layout.AdaptiveSheetHost
+import io.github.tom3k5.headphonesshapepeq.ui.layout.LocalAdaptiveMetrics
 import io.github.tom3k5.headphonesshapepeq.ui.oneDecimalDb
 import io.github.tom3k5.headphonesshapepeq.ui.pal
 import java.io.ByteArrayOutputStream
@@ -526,10 +528,16 @@ fun AutoEqSheet(
         }
     }
 
+    val metrics = LocalAdaptiveMetrics.current
+    val stableSheetHeight = if (forTune && !metrics.useSideSheet) {
+        (metrics.maxHeight * 0.76f).coerceIn(360.dp, 620.dp)
+    } else null
+
     AdaptiveSheetHost(onDismiss = onDone) { requestClose ->
         Column(
             Modifier
                 .fillMaxWidth()
+                .then(if (stableSheetHeight != null) Modifier.height(stableSheetHeight) else Modifier)
                 .padding(horizontal = Grid.SIDE)
                 .padding(bottom = Grid.SIDE),
             verticalArrangement = Arrangement.spacedBy(Grid.GAP),
@@ -571,7 +579,10 @@ fun AutoEqSheet(
                         AutoEqRepository.siblingTargets(initialEntry)
                     }
                     LazyColumn(
-                        Modifier.fillMaxWidth().heightIn(max = 360.dp).testTag("autoeq_target_list"),
+                        Modifier
+                            .fillMaxWidth()
+                            .then(if (stableSheetHeight != null) Modifier.weight(1f) else Modifier.heightIn(max = 360.dp))
+                            .testTag("autoeq_target_list"),
                         contentPadding = PaddingValues(vertical = 2.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -699,12 +710,16 @@ fun AutoEqSheet(
                         myLimited = featureGate.maxMyHeadphones != null,
                         onUpgradePro = onUpgradePro,
                         preferMyFilter = !forTune,
+                        fillRemainingHeight = stableSheetHeight != null,
                     )
                 }
             } else {
                 val compatible = remember(currentEntry, index.entries) { AutoEqRepository.siblingTargets(currentEntry) }
                 Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                    Modifier
+                        .fillMaxWidth()
+                        .then(if (stableSheetHeight != null) Modifier.weight(1f) else Modifier)
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(Grid.GAP),
                 ) {
                     ProtoCard(spacing = 8.dp) {
@@ -1002,7 +1017,7 @@ private fun OpraSimulationTargets(
 }
 
 @Composable
-internal fun HeadphoneBrowser(
+internal fun ColumnScope.HeadphoneBrowser(
     entries: List<AutoEqCatalog.Entry>,
     preferredSource: AutoEqCatalog.Entry? = null,
     loading: Boolean,
@@ -1014,6 +1029,7 @@ internal fun HeadphoneBrowser(
     myLimited: Boolean = false,
     onUpgradePro: (() -> Unit)? = null,
     preferMyFilter: Boolean = true,
+    fillRemainingHeight: Boolean = false,
 ) {
     val c = pal
     val haptics = LocalHaptics.current
@@ -1091,32 +1107,45 @@ internal fun HeadphoneBrowser(
         }
     }
 
+    val contentAreaModifier = if (fillRemainingHeight) {
+        Modifier.fillMaxWidth().weight(1f)
+    } else {
+        Modifier.fillMaxWidth()
+    }
     when {
         loading && entries.isEmpty() -> {
-            Box(Modifier.fillMaxWidth().height(120.dp), contentAlignment = Alignment.Center) {
+            Box(contentAreaModifier.heightIn(min = 120.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(26.dp), strokeWidth = 2.5.dp, color = c.accent)
             }
         }
         error != null && entries.isEmpty() -> {
-            ProtoCard(spacing = 8.dp) {
-                Text(error, style = Type.small, color = c.textDim)
-                AppButton(stringResource(R.string.action_retry), onRetry, Modifier.fillMaxWidth().testTag("autoeq_retry"), primary = true)
+            Box(contentAreaModifier, contentAlignment = Alignment.TopCenter) {
+                ProtoCard(spacing = 8.dp) {
+                    Text(error, style = Type.small, color = c.textDim)
+                    AppButton(stringResource(R.string.action_retry), onRetry, Modifier.fillMaxWidth().testTag("autoeq_retry"), primary = true)
+                }
             }
         }
         isMyFilter && results.isEmpty() -> {
-            ProtoCard(spacing = 8.dp) {
-                Text(stringResource(R.string.autoeq_my_empty), style = Type.small, color = c.textDim)
-                AppButton(
-                    stringResource(R.string.autoeq_search_in_all),
-                    onClick = { userPickedFilter = true; sourceFilter = null },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+            Box(contentAreaModifier, contentAlignment = Alignment.TopCenter) {
+                ProtoCard(spacing = 8.dp) {
+                    Text(stringResource(R.string.autoeq_my_empty), style = Type.small, color = c.textDim)
+                    AppButton(
+                        stringResource(R.string.autoeq_search_in_all),
+                        onClick = { userPickedFilter = true; sourceFilter = null },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
         else -> {
             LazyColumn(
                 state = listState,
-                modifier = Modifier.fillMaxWidth().heightIn(max = 340.dp).testTag("autoeq_results"),
+                modifier = if (fillRemainingHeight) {
+                    Modifier.fillMaxWidth().weight(1f).testTag("autoeq_results")
+                } else {
+                    Modifier.fillMaxWidth().heightIn(max = 340.dp).testTag("autoeq_results")
+                },
                 verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 items(results, key = { it.relativeDir }) { entry ->
