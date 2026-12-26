@@ -275,7 +275,11 @@ class WalkPlaySessionTest {
         WalkPlaySession(WalkPlayProfiles.trn, trnMatched).writeTemporary(bands, 0, explicitHold = true, preampDb = -4)
         val wantTrnMatched = WalkPlay.temporaryBandSequence(bands, 0, WalkPlay.TRN_BAND_LEN, 25, 50, preampDb = -4).flatMap { listOf("tx:${hex(it.report)}") + if (it.delayAfterMs > 0) listOf("pause:${it.delayAfterMs}") else emptyList() }
         assertEquals(wantTrnMatched, trnMatched.events)
-        assertTrue(trnMatched.sentReports().none { it.startsWith("4b 01 01") || it.startsWith("4b 01 04") || it.startsWith("4b 01 05") || it.startsWith("4b 01 17") })
+        val sentTrn = trnMatched.sentReports()
+        val preampIdx = sentTrn.indexOfFirst { it.startsWith("4b 01 03") }
+        val commitIdx = sentTrn.indexOfFirst { it.startsWith("4b 01 0a") }
+        assertTrue(preampIdx in 0 until commitIdx, "RAM preamp 01 03 must precede TEMP_WRITE 01 0A on TRN/Micro A/B: $sentTrn")
+        assertTrue(sentTrn.none { it.startsWith("4b 01 01") || it.startsWith("4b 01 04") || it.startsWith("4b 01 05") || it.startsWith("4b 01 17") })
 
         val max = FakeDac(WalkPlayProfiles.max)
         assertFailsWith<IllegalArgumentException> { WalkPlaySession(WalkPlayProfiles.max, max).writeTemporary(bands, 0, explicitHold = true) }

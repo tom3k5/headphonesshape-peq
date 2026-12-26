@@ -45,6 +45,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -52,6 +53,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -127,6 +129,11 @@ internal fun ExpertTunePanel(
     onManualEdit: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val hasFilterTypes = model.protocol.caps.types.size > 1
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val valueRowHeight = (42f * fontScale).dp
+    val expertCardHeight = maxOf(160.dp, (if (hasFilterTypes) 136.dp else 96.dp) + valueRowHeight)
+
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ProtoSegmentedControl(
             labels = listOf(
@@ -146,6 +153,7 @@ internal fun ExpertTunePanel(
                     profile = profile,
                     sender = sender,
                     enabled = enabled,
+                    cardHeight = expertCardHeight,
                     onManualEdit = onManualEdit,
                 )
             } else {
@@ -156,6 +164,7 @@ internal fun ExpertTunePanel(
                     actions = actions,
                     enabled = enabled,
                     activeParam = activeParam,
+                    cardHeight = expertCardHeight,
                     onParamChange = onParamChange,
                     onManualEdit = onManualEdit,
                 )
@@ -170,6 +179,7 @@ private fun BipolarVerticalMixer(
     profile: Profile,
     sender: Sender,
     enabled: Boolean,
+    cardHeight: Dp,
     onManualEdit: () -> Unit,
 ) {
     val c = pal
@@ -183,13 +193,13 @@ private fun BipolarVerticalMixer(
     val manualState = rememberUpdatedState(onManualEdit)
 
     ProtoCard(
-        modifier = Modifier.testTag("bipolar_mixer"),
+        modifier = Modifier.height(cardHeight).testTag("bipolar_mixer"),
         paddingHorizontal = 8.dp,
         paddingVertical = 9.dp,
         spacing = 2.dp,
     ) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-            BoxWithConstraints(Modifier.fillMaxWidth().height(142.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val fitsAll = sorted.size <= 10
                 val colW = if (fitsAll) maxWidth / sorted.size.coerceAtLeast(1) else 34.dp
                 Row(
@@ -366,6 +376,7 @@ private fun PrecisionPeqCard(
     actions: TuneActions,
     enabled: Boolean,
     activeParam: Param,
+    cardHeight: Dp,
     onParamChange: (Param) -> Unit,
     onManualEdit: () -> Unit,
 ) {
@@ -377,7 +388,7 @@ private fun PrecisionPeqCard(
     val types = remember(caps) { caps.types.toList() }
 
     ProtoCard(
-        modifier = Modifier.testTag("precision_peq_panel"),
+        modifier = Modifier.height(cardHeight).testTag("precision_peq_panel"),
         paddingHorizontal = 10.dp,
         paddingVertical = 8.dp,
         spacing = 6.dp,
@@ -484,6 +495,7 @@ private fun PrecisionPeqCard(
             actions = actions,
             enabled = enabled,
             onManualEdit = onManualEdit,
+            modifier = Modifier.fillMaxWidth().weight(1f),
         )
     }
 }
@@ -637,6 +649,7 @@ private fun PeqValueSliderRow(
     actions: TuneActions,
     enabled: Boolean,
     onManualEdit: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = pal
     val haptics = LocalHaptics.current
@@ -690,7 +703,7 @@ private fun PeqValueSliderRow(
     }
 
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 38.dp),
+        modifier.fillMaxWidth().heightIn(min = 38.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {

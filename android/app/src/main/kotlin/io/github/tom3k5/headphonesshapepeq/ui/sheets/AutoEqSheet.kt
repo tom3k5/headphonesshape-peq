@@ -391,10 +391,12 @@ fun AutoEqSheet(
     initialEntry: AutoEqCatalog.Entry? = null,
     initialTargetId: String = AutoEqTargets.DEFAULT.id,
     initialSimulatedModel: AutoEqCatalog.Entry? = null,
+    initialHasTarget: Boolean = true,
     forTune: Boolean = false,
     currentDacSettings: Map<String, Int> = emptyMap(),
     onTargetSelected: (String) -> Unit = {},
     onSimulatedModelSelected: (AutoEqCatalog.Entry?) -> Unit = {},
+    onClearTarget: (() -> Unit)? = null,
     onImportedProfileHeadphone: (AutoEqCatalog.Entry) -> Unit = {},
     onApplyToTune: ((bands: List<Band>, preampDb: Double?, profileName: String, userEditedName: Boolean) -> Unit)? = null,
     onDone: () -> Unit,
@@ -573,8 +575,35 @@ fun AutoEqSheet(
                         contentPadding = PaddingValues(vertical = 2.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
+                        if (onClearTarget != null) {
+                            item(key = "__none__") {
+                                val noneActive = !initialHasTarget && initialSimulatedModel == null
+                                val shape = RoundedCornerShape(Radii.M)
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(shape)
+                                        .background(if (noneActive) c.accent.copy(alpha = 0.12f) else c.surface2)
+                                        .border(1.dp, if (noneActive) c.accent else c.grid, shape)
+                                        .clickable(role = Role.Button) {
+                                            haptics.tap()
+                                            onClearTarget()
+                                            onDone()
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 11.dp)
+                                        .testTag("autoeq_target_none"),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(stringResource(R.string.tune_target_none), style = Type.segment, color = if (noneActive) c.accent else c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        Text(stringResource(R.string.autoeq_target_none_desc), style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                        }
                         items(targetChoices, key = { it.id }) { spec ->
-                            val active = initialSimulatedModel == null && initialTargetId == spec.id
+                            val active = initialHasTarget && initialSimulatedModel == null && initialTargetId == spec.id
                             val shape = RoundedCornerShape(Radii.M)
                             Row(
                                 Modifier
@@ -605,6 +634,30 @@ fun AutoEqSheet(
                         }
                     }
                 } else {
+                    if (forTune && initialSimulatedModel != null && onClearTarget != null) {
+                        val shape = RoundedCornerShape(Radii.M)
+                        Row(
+                            Modifier
+                                .fillMaxWidth()
+                                .clip(shape)
+                                .background(c.surface2)
+                                .border(1.dp, c.grid, shape)
+                                .clickable(role = Role.Button) {
+                                    haptics.tap()
+                                    onClearTarget()
+                                    onDone()
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                                .testTag("autoeq_sim_none"),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(stringResource(R.string.tune_target_none), style = Type.segment, color = c.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(stringResource(R.string.autoeq_target_none_desc), style = Type.small, color = c.textDim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
                     if (initialEntry != null && !forTune) {
                         val shape = RoundedCornerShape(Radii.M)
                         Column(

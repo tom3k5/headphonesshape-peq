@@ -993,6 +993,8 @@
     <string name="autoeq_simulate_need_source">Select YOUR HEADPHONES first to simulate another model</string>
     <string name="autoeq_simulate_fitting">Simulating %1$s on %2$s…</string>
     <string name="autoeq_target_applied">Applied %1$s</string>
+    <string name="autoeq_target_none_desc">No EQ · unmodified headphones / DAC</string>
+    <string name="autoeq_target_cleared">No target · flat 0 dB EQ</string>
     <string name="tune_session_dac_custom">Loaded from DAC Custom</string>
     <string name="tune_session_target_unsaved">Unsaved target · tap save icon</string>
     <string name="tune_session_headphone_only">No EQ profile · pick target or edit</string>

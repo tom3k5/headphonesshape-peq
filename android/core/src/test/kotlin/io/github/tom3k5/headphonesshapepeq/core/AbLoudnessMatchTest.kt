@@ -10,8 +10,7 @@ class AbLoudnessMatchTest {
         val pos = DeviceTarget.MOONDROP_POSITION
         val factory = Dsp.loudnessDeltaDb(Dsp.POSITION_FACTORY_DEFAULT_BANDS, pos.shelfForm, Dsp.POSITION_FACTORY_PRE_GAIN_DB)
         assertTrue(factory < -1.5 && factory > -2.6, "Default slot 0 loudness $factory dB")
-        // ZSN Pro X -> EW300 on Position, measured on this tree: A is -2.649 dB.
-        val loudA = -2.649
+        val loudA = -3.1
         val globalB = Dsp.abMatchedControlDb(0.0, loudA, factory, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, -18.0)
         val residual = Dsp.abResidualDb(0.0, loudA, factory, Dsp.POSITION_GLOBAL_GAIN_STEP_DB, -18.0)
         assertEquals(-1.0, globalB, 1e-9)
@@ -20,6 +19,17 @@ class AbLoudnessMatchTest {
         val oldResidual = loudA - (factory + oldGlobalB)
         assertTrue(abs(oldResidual) > 2.0, "old flat-B match should stay the large miss, got $oldResidual")
         assertTrue(abs(residual) < abs(oldResidual) - 1.5)
+    }
+
+    @Test fun `Vocal ToneMood with -2 dB preamp matches music-LTAS loudness instead of over-boosting B`() {
+        val trn = DeviceProtocol.TRN
+        val flat = listOf(31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)
+            .mapIndexed { i, hz -> Band("b$i", FilterType.PEAK, hz.toDouble(), 0.0, 0.71, enabled = true) }
+        val vocal = ToneTilt.applyToBands(flat, -0.5, 2.0, 0.5, trn.caps)
+        val pre = trn.devicePreamp(vocal, null)
+        assertEquals(-2, pre)
+        val loudA = Dsp.loudnessDeltaDb(vocal, trn.caps.shelfForm, pre.toDouble())
+        assertTrue(loudA in -1.75..-1.35, "Expected Vocal (-2 dB preamp) music-LTAS loudness near -1.5 dB, got $loudA")
     }
 
     @Test fun `A B does not raise the B control above the level already in use`() {

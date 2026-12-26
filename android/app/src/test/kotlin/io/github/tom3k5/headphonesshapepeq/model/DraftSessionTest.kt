@@ -164,4 +164,54 @@ class DraftSessionTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `clearTargetToFlat clears target and simulation to flat DAC bands while keeping headphones`() {
+        val (model, scope) = testModel(DeviceTarget.MAX)
+        try {
+            val hp = io.github.tom3k5.headphonesshapepeq.core.ProfileHeadphone(
+                name = "Simgot EW300",
+                source = "oratory1990",
+                rig = "GRAS",
+                formFactor = "IEM",
+                relativeDir = "ew300",
+            )
+            model.applyFittedEq(
+                bands = listOf(Band("b1", FilterType.PEAK, 1000.0, 3.0, 1.0)),
+                preampDb = -3.0,
+                targetName = "EW300 (Harman)",
+                headphone = hp,
+                targetId = "harman_ie_2019",
+            )
+            assertTrue(model.draftFitted)
+            val epochBefore = model.profileLoadEpoch
+
+            model.clearTargetToFlat(headphone = hp)
+            assertNull(model.currentId)
+            assertFalse(model.draftFitted)
+            assertFalse(model.draftFromDac)
+            assertTrue(model.draftEdited)
+            assertTrue(model.profileLoadEpoch > epochBefore)
+
+            val flat = model.effectiveProfile!!
+            assertEquals(AppModel.DRAFT_ID, flat.id)
+            assertEquals(hp, flat.headphone)
+            assertNull(flat.targetId)
+            assertNull(flat.simulatedModel)
+            assertNull(flat.preampDb)
+            assertEquals(DeviceTarget.MAX.caps.bands, flat.bands.size)
+            assertTrue(flat.bands.all { it.gainDb == 0.0 && it.enabled })
+
+            // Existing custom EQ on the DAC must not overwrite the user's explicit "None" selection.
+            model.syncDacDraft(
+                bands = listOf(Band("old", FilterType.PEAK, 200.0, 4.0, 1.0)),
+                preampDb = -4.0,
+                hasCustom = true,
+                caps = DeviceTarget.MAX.caps,
+            )
+            assertTrue(model.effectiveProfile!!.bands.all { it.gainDb == 0.0 })
+        } finally {
+            scope.cancel()
+        }
+    }
 }

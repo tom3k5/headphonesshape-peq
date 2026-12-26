@@ -789,6 +789,8 @@ HEADPHONESSHAPE PEQ 仍保留了你的 EQ。</string>
     <string name="tune_session_target_unsaved">未保存的目标 · 点击保存图标</string>
     <string name="tune_simulate_target">模拟 / 目标</string>
     <string name="tune_target_none">无</string>
+    <string name="autoeq_target_none_desc">无 EQ · 不修改耳机 / DAC 频响</string>
+    <string name="autoeq_target_cleared">已清除目标 · 平直 0 dB EQ</string>
     <string name="tune_step_decrease">减小 %1$s</string>
     <string name="tune_step_increase">增大 %1$s</string>
     <string name="tune_strength_label">强度</string>

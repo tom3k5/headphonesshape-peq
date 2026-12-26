@@ -981,11 +981,15 @@ fun HeadphonesShapeApp(
                     featureGate = featureGate,
                     onUpgradePro = openUpgrade,
                 )
-                is Sheet.AutoEq -> io.github.tom3k5.headphonesshapepeq.ui.sheets.AutoEqSheet(
+                is Sheet.AutoEq -> {
+                    val activeProf = model.effectiveProfile
+                    val hasActiveTarget = simulatedModel != null || (activeProf != null && (if (model.isDraft(activeProf)) model.draftFitted && activeProf.targetId != null else activeProf.targetId != null))
+                    io.github.tom3k5.headphonesshapepeq.ui.sheets.AutoEqSheet(
                     model,
                     initialEntry = connectedHeadphone,
                     initialTargetId = selectedTargetId,
                     initialSimulatedModel = simulatedModel,
+                    initialHasTarget = hasActiveTarget,
                     forTune = s.forTune,
                     currentDacSettings = device.currentPlaybackSettings(),
                     onTargetSelected = { targetId ->
@@ -1010,6 +1014,16 @@ fun HeadphonesShapeApp(
                             simulationTargetDelta = selectedSimulationDelta(),
                         )
                     },
+                    onClearTarget = if (s.forTune) {
+                        {
+                            resetTuneSessionUi()
+                            model.clearTargetToFlat(
+                                headphone = connectedHeadphone?.let(ProfileHeadphone::fromEntry),
+                                dacSettings = device.currentPlaybackSettings(),
+                            )
+                            toast(UiText.res(R.string.autoeq_target_cleared))
+                        }
+                    } else null,
                     onImportedProfileHeadphone = { entry ->
                         headphoneRecalcJob?.cancel(); headphoneRecalcJob = null
                         AutoEqRepository.setConnectedHeadphone(appContext, dacKey, entry)
@@ -1042,6 +1056,7 @@ fun HeadphonesShapeApp(
                     featureGate = featureGate,
                     onUpgradePro = if (billing.isBillingAvailable) openUpgrade else null,
                 )
+                }
                 Sheet.Headphones -> HeadphonePickerSheet(
                     model = model,
                     dacName = model.importTarget.caps.name,

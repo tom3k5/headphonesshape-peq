@@ -382,13 +382,17 @@ object Dsp {
     private fun loudnessWeightsFor(grid: FreqGrid): DoubleArray {
         val kw = DoubleArray(grid.size)
         // Official ITU-R BS.1770-4 Stage 1 (+4 dB high shelf @ 1681.974 Hz, Q 0.707175) and Stage 2 (RLB HPF @ 38.135 Hz, Q 0.500327),
-        // combined with a music programme spectral envelope (55 Hz .. 4.0 kHz over the 1/f log grid) so bass body,
-        // midrange, and presence cuts match real music loudness without over-attenuating bass-boosted targets.
+        // combined with a commercial music LTAS envelope relative to pink noise (sub-bass roll-off < 55 Hz, -3 dB/oct above 350 Hz,
+        // treble roll-off > 5 kHz) so vocal/mid boosts do not over-dominate broadband music loudness during A/B matching.
         addBandDb(Band("kw_hs", FilterType.HIGH_SHELF, 1_681.974, 3.9998, 0.707175, enabled = true), ShelfForm.Q, grid, kw)
         addBandDb(Band("kw_rlb", FilterType.HIGH_PASS, 38.135, 0.0, 0.500327, enabled = true), ShelfForm.Q, grid, kw)
-        addBandDb(Band("kw_hp", FilterType.HIGH_PASS, 55.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
-        addBandDb(Band("kw_lp", FilterType.LOW_PASS, 4_000.0, 0.0, 0.5, enabled = true), ShelfForm.Q, grid, kw)
-        return DoubleArray(grid.size) { i -> 10.0.pow(kw[i] / 10.0) }
+        return DoubleArray(grid.size) { i ->
+            val f = grid.freqs[i]
+            val sub = 55.0 / f
+            val hi = f / 5_000.0
+            val ltas = (1.0 / (1.0 + sub * sub)) * (1.0 / (1.0 + f / 350.0)) * (1.0 / (1.0 + hi * hi))
+            10.0.pow(kw[i] / 10.0) * ltas
+        }
     }
 
     /**

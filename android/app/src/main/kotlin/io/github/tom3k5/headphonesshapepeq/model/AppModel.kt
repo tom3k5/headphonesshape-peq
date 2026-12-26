@@ -996,6 +996,48 @@ class AppModel(private val store: ProfileStore, private val scope: CoroutineScop
         scheduleState()
     }
 
+    /**
+     * Clears any active target or headphone simulation on Tune and opens an unmodified flat 0 dB session
+     * matching the active DAC's band count while keeping the selected [headphone] intact.
+     */
+    fun clearTargetToFlat(
+        headphone: ProfileHeadphone? = null,
+        dacSettings: Map<String, Int> = emptyMap(),
+    ) {
+        currentId?.let { id ->
+            val saved = history[id]?.sent
+            val cur = byId(id)
+            if (saved != null && cur != null && saved != EqState(cur)) {
+                applySaved(id, saved)
+            }
+        }
+        val now = System.currentTimeMillis()
+        currentId = null
+        draftFromDac = false
+        draftEdited = true
+        draftFitted = false
+        draft = Profile(
+            DRAFT_ID,
+            "",
+            "",
+            "headphones",
+            flatBandsForDevice(protocol.caps),
+            null,
+            draft?.createdAt ?: now,
+            now,
+            headphone = headphone,
+            dacSettings = dacSettings,
+            targetId = null,
+            simulatedModel = null,
+            simulationTargetDelta = null,
+        )
+        history.remove(DRAFT_ID)
+        selectedBand = 0
+        clampSelection()
+        profileLoadEpoch++
+        scheduleState()
+    }
+
     fun setType(type: FilterType) {
         val p = effectiveProfile ?: return
         val b = p.bands.getOrNull(selectedBand) ?: return

@@ -23,17 +23,17 @@ class Etap2CoreTest {
     @Test fun `loudnessDeltaDb accounts for preamp and midrange EQ gain`() {
         val bassBoostOnly = listOf(Band("b1", FilterType.LOW_SHELF, 80.0, 4.0, 0.7, enabled = true))
         val bassDelta = Dsp.loudnessDeltaDb(bassBoostOnly, ShelfForm.Q, effectivePreampDb = -4.0)
-        // Low shelf at 80 Hz barely touches 300-3000 Hz, so -4 dB preamp makes custom ~4 dB quieter than bypass.
-        assertTrue(bassDelta in -4.1..-3.5, "Expected around -4.0 dB, got $bassDelta")
+        // Low shelf at 80 Hz adds modest bass-body loudness on music LTAS while -4 dB preamp still lowers overall level by ~3.3 dB.
+        assertTrue(bassDelta in -3.8..-3.0, "Expected around -3.4 dB, got $bassDelta")
 
         val flat = listOf(Band("b2", FilterType.PEAK, 1_000.0, 2.0, 0.7, enabled = true))
         val flatDelta = Dsp.loudnessDeltaDb(flat, ShelfForm.Q, effectivePreampDb = -2.0)
-        assertTrue(abs(flatDelta) < 1.2, "Mid boost roughly offsets preamp: $flatDelta")
+        assertTrue(flatDelta in -1.7..-1.1, "1 kHz +2 dB peak partially offsets -2 dB preamp on music LTAS: $flatDelta")
 
-        // K-weighted loudness also reflects 3-8 kHz presence/treble cuts (e.g. bright planar -> Harman OE).
+        // K-weighted music-LTAS loudness also reflects 4.5 kHz presence cuts (e.g. bright planar -> Harman OE).
         val brightCut = listOf(Band("b3", FilterType.PEAK, 4_500.0, -5.0, 1.2, enabled = true))
         val cutDelta = Dsp.loudnessDeltaDb(brightCut, ShelfForm.Q, effectivePreampDb = 0.0)
-        assertTrue(cutDelta < -0.5, "Expected K-weighted loudness drop for 4.5 kHz -5 dB cut, got $cutDelta")
+        assertTrue(cutDelta < -0.2, "Expected K-weighted loudness drop for 4.5 kHz -5 dB cut, got $cutDelta")
     }
 
     @Test fun `ToneTilt returns identical bands at zero and shares clustered bass boost without double counting`() {

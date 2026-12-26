@@ -354,7 +354,7 @@ object WalkPlay {
     /** One report and the pause after it. */
     class Step(val report: ByteArray, val delayAfterMs: Long)
 
-    /** Changed bands only, then TEMP_WRITE (+ optional RAM preamp for equal-loudness A/B): RAM-only, no flash commit. */
+    /** Changed bands only, optional RAM preamp, then TEMP_WRITE: RAM-only, no flash commit. */
     fun temporaryBandSequence(
         bands: List<BandWrite>,
         slot: Int,
@@ -364,8 +364,9 @@ object WalkPlay {
         preampDb: Int? = null,
     ): List<Step> {
         val tail = buildList {
-            add(Step(report(WRITE, 0x0A, 0x04, 0x00, 0x00, 0xFF, 0xFF, END), if (preampDb != null) maxOf(commitDelayMs, 50L) else commitDelayMs))
+            // Send RAM preamp BEFORE TEMP_WRITE (01 0A) so bands + preamp latch together and TRN FW 0.6 never drops 01 03 while busy committing 01 0A.
             if (preampDb != null) add(Step(preampWriteReport(preampDb.toDouble()), 50))
+            add(Step(report(WRITE, 0x0A, 0x04, 0x00, 0x00, 0xFF, 0xFF, END), if (preampDb != null) maxOf(commitDelayMs, 80L) else commitDelayMs))
         }
         return bands.map { Step(bandWriteReport(it, slot, lenByte), bandDelayMs) } + tail
     }

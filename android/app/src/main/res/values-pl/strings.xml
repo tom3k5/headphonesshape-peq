@@ -887,6 +887,8 @@
     <string name="autoeq_simulate_need_source">Wybierz najpierw TWOJE SŁUCHAWKI, aby zasymulować inny model</string>
     <string name="autoeq_simulate_fitting">Symulacja %1$s na %2$s…</string>
     <string name="autoeq_target_applied">Zastosowano %1$s</string>
+    <string name="autoeq_target_none_desc">Bez EQ · bez modyfikacji słuchawek / DAC</string>
+    <string name="autoeq_target_cleared">Brak celu · płaskie EQ 0 dB</string>
     <string name="tune_session_dac_custom">Wczytano z DAC Custom</string>
     <string name="tune_session_target_unsaved">Niezapisany cel · dotknij ikony zapisu</string>
     <string name="tune_session_headphone_only">Brak profilu EQ · wybierz cel lub edytuj</string>

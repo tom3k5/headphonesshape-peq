@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -344,10 +345,11 @@ private fun GraphInspectorBar(
         else -> stringResource(R.string.graph_inspect_prompt)
     }
 
+    val barHeight = (28f * LocalDensity.current.fontScale.coerceAtLeast(1f)).dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 26.dp)
+            .height(barHeight)
             .clip(shape)
             .background(bg)
             .border(1.dp, borderColor, shape)
