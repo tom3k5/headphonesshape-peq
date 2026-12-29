@@ -1,0 +1,40 @@
+HeadphonesShape PEQ w prosty sposób poprawia brzmienie słuchawek i pozwala zapisać korekcję EQ bezpośrednio w pamięci obsługiwanego DAC-a USB-C.
+
+Zacznij w kilka sekund w trybie Prosty albo przełącz się na Ekspert (PEQ), gdy zechcesz precyzyjnie dostroić każde pasmo. W DAC-ach z wbudowaną pamięcią ustawienia zostają w sprzęcie także po podłączeniu do laptopa, tabletu, konsoli lub innego telefonu.
+
+PROSTY DLA KAŻDEGO, PRECYZYJNY DLA WYMAGAJĄCYCH
+- Wbudowany katalog słuchawek OPRA (ponad 6 200 modeli i 12 500 gotowych presetów, CC BY-SA 4.0): działa od razu offline, z możliwością opcjonalnego odświeżenia bazy z internetu.
+- Tryb Prosty: wybierz swoje słuchawki, włącz gotowy preset lub zasymuluj brzmienie innego modelu i dopasuj Bas, Wokal oraz Powietrze wygodnymi suwakami.
+- Tryb Ekspert (PEQ): przełączaj się między graficznym Mikserem (5–32 pasma) a Precyzyjnym PEQ (częstotliwość, wzmocnienie, Q, typy filtrów, przeciąganie na wykresie XY/Hz/dB i podgląd 48 kHz Nyquist) z automatyczną ochroną przed przesterowaniem.
+- Porównanie A/B i podgląd RAM: obejście A/B dopasowane preampem eliminuje skoki głośności, a podgląd w ulotnej pamięci RAM bez zapisu flash działa na TRN Black Pearl, MOONDROP Position, CrinEar Protocol Micro i Truthear KEYX.
+- Profile i ustawienia DAC w jednym miejscu: zapisuj ulubione strojenia razem z ustawieniami DAC-a (filtr cyfrowy, gain, klasa wyjścia, balans) i przywracaj je jednym dotknięciem.
+- Eksport i import offline: edytuj EQ bez podłączonego DAC-a, eksportuj gotowe presety do Equalizer APO, Wavelet, GraphicEQ (.txt), PipeWire / EasyEffects (.json) oraz RBJ Biquad SOS i importuj lokalne pomiary FR (squig.link / REW CSV, GraphicEQ.txt, ASR CSV/XLSX).
+- Interfejs w języku polskim, angielskim i chińskim uproszczonym.
+
+39 OBSŁUGIWANYCH PROFILI DAC USB-C
+Modele przetestowane i zweryfikowane osobiście przez autora (2 modele):
+- MOONDROP Position (8 pasm PEQ, sloty RAM A/B, Global/Mic Gain)
+- TRN Black Pearl (10 pasm PEQ, filtry LP/HP, RAM A/B i pełne sterowanie DAC)
+
+Dodatkowe 37 profili z otwartej bazy protokołów Contour (nietestowane osobiście przez autora; zakres sterowania i zapisu zależy od modelu i trybu USB):
+- FiiO / JadeAudio: KA15, K13 R2R, JA11, JIEZI, Air Link
+- SnowSky: Melody, Tiny A, RETRO NANO (przewodowo USB)
+- TANCHJIM: SPACE Pro, SPACE II, STARGATE II
+- CrinEar: Protocol Max, Protocol Micro
+- MOONDROP: Dawn Pro 2, FreeDSP Mini, Echo-A, MAY, DUSK-SP, CHU II DSP
+- iBasso DC04 Ultra, Fosi Audio DS3 (do 32 pasm), AFUL EMBER-01, MUSE HiFi U3
+- Kiwi Ears: Allegro Mini, AD1, AD1 Pro
+- JCally: JM12, JM98MAX2, PJ3
+- BGVP: MX1, MX1 Pro · EPZ: TP35 Pro, TP65
+- Truthear KEYX, LETSHUOER LC01, NiceHCK Octave, TTGK Hi-MAX
+
+WERSJA FREE I OPCJONALNY ZAKUP PRO LIFETIME
+- Free: pełny silnik DSP, baza OPRA, odsłuch bez limitu i sterowanie/zapis DAC USB-C (gdzie obsługiwane), 1 własny profil oraz 1 słuchawka w MOJE. Zero reklam.
+- Pro Lifetime (opcjonalny jednorazowy zakup w aplikacji, bez subskrypcji): nielimitowane profile, nielimitowana lista MOJE, eksport w wielu formatach (APO, Wavelet, GraphicEQ, EasyEffects, RBJ SOS) oraz pełna kopia zapasowa i przywracanie biblioteki JSON.
+
+PRYWATNOŚĆ I OTWARTY KOD
+- Zero reklam, zero kont użytkowników, zero analityki i trackerów.
+- Otwarty kod na licencji Apache 2.0. Lokalna edycja, wbudowany katalog OPRA, lokalny import FR i sterowanie USB działają offline; internet jest używany wyłącznie przy ręcznym odświeżaniu bazy OPRA oraz do opcjonalnych zakupów Google Play Billing.
+
+Strona projektu i symulator w przeglądarce: https://innovibe.pl/headphonesshape-peq/
+Kod źródłowy i lista urządzeń: https://github.com/tom3k5/headphonesshape-peq

@@ -1,0 +1,130 @@
+{
+  "id": "muse-hifi-u3",
+  "name": "MUSE HiFi U3",
+  "shortName": "U3",
+  "productName": "MUSE HiFi U3",
+  "vendor": "MUSE HiFi",
+  "status": "stable",
+  "family": "ktmicro",
+  "usb": {
+    "vid": "0x3302",
+    "pid": "0x2043",
+    "productName": "MUSE HiFi U3",
+    "hidInterface": 3,
+    "matchByName": true,
+    "nameAliases": [],
+    "recognisedBy": "findDevice",
+    "listOrder": 50,
+    "notes": [
+      "VID 0x3302 PID 0x2043, USB product name \"MUSE HiFi U3\". WalkPlay's catalog lists 0x2043 under SchemeNo17, which is KT02H20 (KT Micro register protocol, 24 kHz design rate, 5 bands at 0x26-0x2F, EQ switch at 0x24, Global Gain at 0x3B), as documented in research/protocol/PROTOCOL.md (issue #25).",
+      "Full KT Micro read/write support with Global Gain and EQ switch."
+    ]
+  },
+  "driver": {
+    "reportId": 75,
+    "payloadBytes": 10,
+    "readOp": "0x52",
+    "writeOp": "0x57",
+    "bandRegisters": {
+      "base": "0x26",
+      "perBand": 2,
+      "layout": [
+        "gainFrequency",
+        "qType"
+      ]
+    },
+    "writeAck": 3,
+    "eqEnableRegister": "0x24",
+    "eqEnableOn": 3,
+    "eqEnableOff": 2,
+    "saveCommand": "0x53",
+    "digitalGainRegister": "0x66",
+    "globalGainRegister": "0x3B",
+    "reconnectAfterSave": true,
+    "eqEnableStatusBytes": true,
+    "sendTurnsEqOn": true,
+    "eqSwitchBit": true
+  },
+  "peq": {
+    "bands": 5,
+    "freqHz": [
+      10,
+      20000
+    ],
+    "designRateHz": 24000,
+    "assumedStreamHz": 48000,
+    "gainDb": [
+      -12,
+      12
+    ],
+    "q": [
+      0.2,
+      10
+    ],
+    "types": {
+      "PEAK": 0,
+      "LOW_SHELF": 3,
+      "HIGH_SHELF": 4
+    },
+    "heldTypes": {},
+    "shelfQScale": 1,
+    "shelfForm": "q",
+    "shelfGainDb": [
+      -6,
+      6
+    ],
+    "shelfQ": [
+      0.7,
+      1.0
+    ]
+  },
+  "preamp": {
+    "present": false,
+    "globalGain": {
+      "register": "0x3B",
+      "steps": 16,
+      "rangeDb": [
+        -18,
+        3
+      ],
+      "stepDb": 1.5,
+      "defaultStep": 13,
+      "defaultDb": 0,
+      "stepTableDb": [
+        -18.0, -16.5, -15.0, -13.5, -12.0, -10.5, -9.0, -7.5,
+        -6.0, -4.5, -3.0, -1.5, 0.0, 0.0, 1.5, 3.0
+      ],
+      "userSteps": [
+        1,
+        15
+      ]
+    }
+  },
+  "slots": {
+    "user": [
+      "Custom"
+    ],
+    "bypass": "EQ switch, register 0x24 bit 0",
+    "names": "none"
+  },
+  "reset": {
+    "offered": false,
+    "src": "never sent"
+  },
+  "hwVolume": {
+    "inScope": false
+  },
+  "upstream": {
+    "sourceUrl": "https://github.com/jeromeof/devicePEQ/blob/master/devicePEQ/usbDeviceConfig.js",
+    "constraintsRef": "walkplayPeq5Band10dBFullShelves",
+    "vendorIds": [13058],
+    "oracle": false,
+    "status": "stable",
+    "experimental": false,
+    "bestGuessProductName": false,
+    "codecBlockers": [],
+    "evidenceCaveats": [
+      "KT02H20 24 kHz register layout per PROTOCOL.md issue #25 and WalkPlay SchemeNo17 catalog."
+    ]
+  }
+}

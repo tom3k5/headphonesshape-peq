@@ -1,0 +1,5 @@
+v1.0.0 (100) — RAM preview, A/B matching & UAT fixes.
+- Live volatile RAM preview across confirmed RAM DACs (TRN Black Pearl, Protocol Micro, Truthear KEYX, MOONDROP Position) with accurate ON DAC status.
+- Preamp-matched A/B bypass without loudness jumps, plus verified flat-EQ cleanup on WalkPlay resets.
+- Clean headphone-switch reset, working graph edits on unsaved drafts, Strength scaling on Tone Tilt, and clean mood-suffix replacement.
+- Shortened session markers so the header never clips.

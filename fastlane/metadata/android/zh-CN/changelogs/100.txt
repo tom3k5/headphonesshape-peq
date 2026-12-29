@@ -1,0 +1,5 @@
+v1.0.0 (100) — RAM 试听、A/B 电平匹配与 UAT 修复。
+- 在已验证的 RAM DAC（TRN Black Pearl、Protocol Micro、Truthear KEYX、MOONDROP Position）上支持实时 RAM 试听，并准确显示“已在 DAC 上”状态。
+- 基于前置衰减的 A/B 对比，以及 WalkPlay 重置后的平坦 EQ 校验清理。
+- 切换耳机时自动重置旧配置；修复草稿曲线拖拽、音色倾斜的强度缩放与情绪后缀替换。
+- 缩短顶部会话标签，避免文字截断。

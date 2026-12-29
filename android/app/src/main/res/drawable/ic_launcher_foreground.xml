@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- HeadphonesShape PEQ Adaptive Launcher Foreground: minimalist headphones bracketing the dual SoundMorph EQ curves inside the 72 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.78"
+        android:scaleY="0.78"
+        android:translateY="3.47">
+
+    <!-- Headphone headband arch -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M27.5,59.5 L27.5,51.0 A26.5,26.5 0 0 1 80.5,51.0 L80.5,59.5"
+        android:strokeColor="#FAFAF9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="4.6" />
+
+    <!-- Subtle orange inner rim under headband -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M31.2,57.5 L31.2,51.0 A22.8,22.8 0 0 1 76.8,51.0 L76.8,57.5"
+        android:strokeAlpha="0.68"
+        android:strokeColor="#FF8A1F"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.15" />
+
+    <!-- Left Earcup + Cool Blue Original accent -->
+    <path
+        android:fillColor="#1C1613"
+        android:pathData="M27.5,53.5 L27.5,53.5 A4.7,4.7 0 0 1 32.2,58.2 L32.2,71.3 A4.7,4.7 0 0 1 27.5,76.0 L27.5,76.0 A4.7,4.7 0 0 1 22.8,71.3 L22.8,58.2 A4.7,4.7 0 0 1 27.5,53.5 Z"
+        android:strokeColor="#FAFAF9"
+        android:strokeWidth="1.8" />
+    <path
+        android:fillColor="#5FA8FF"
+        android:pathData="M29.95,57.7 L29.95,57.7 A0.95,0.95 0 0 1 30.9,58.65 L30.9,70.85 A0.95,0.95 0 0 1 29.95,71.8 L29.95,71.8 A0.95,0.95 0 0 1 29.0,70.85 L29.0,58.65 A0.95,0.95 0 0 1 29.95,57.7 Z" />
+
+    <!-- Right Earcup + Mandarin Orange Target accent -->
+    <path
+        android:fillColor="#1C1613"
+        android:pathData="M80.5,53.5 L80.5,53.5 A4.7,4.7 0 0 1 85.2,58.2 L85.2,71.3 A4.7,4.7 0 0 1 80.5,76.0 L80.5,76.0 A4.7,4.7 0 0 1 75.8,71.3 L75.8,58.2 A4.7,4.7 0 0 1 80.5,53.5 Z"
+        android:strokeColor="#FAFAF9"
+        android:strokeWidth="1.8" />
+    <path
+        android:fillColor="#FF8A1F"
+        android:pathData="M78.05,57.7 L78.05,57.7 A0.95,0.95 0 0 1 79.0,58.65 L79.0,70.85 A0.95,0.95 0 0 1 78.05,71.8 L78.05,71.8 A0.95,0.95 0 0 1 77.1,70.85 L77.1,58.65 A0.95,0.95 0 0 1 78.05,57.7 Z" />
+
+    <!-- Delta ribbon between Original and Target SoundMorph curves -->
+    <path
+        android:fillAlpha="0.24"
+        android:fillColor="#FF8A1F"
+        android:pathData="M35.5,67.3 C40.5,67.3 43.5,72.0 49,67.7 C54,64.0 57,56.5 62,59.3 C67,62.0 69.5,67.5 72.5,65.7 L72.5,57.3 C69,56.3 66.8,49.3 61.8,51.3 C56.8,53.3 53.8,59.0 48.8,55.7 C43.8,52.3 40.2,57.3 35.5,58.7 Z" />
+
+    <!-- Original dashed curve segments (explicit dashes for full VectorDrawable compatibility) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M35.5,67.3 Q38.0,67.4 39.8,68.2 M42.8,69.5 Q45.2,70.0 47.4,68.7 M50.5,66.5 Q52.6,64.8 54.4,62.5 M56.8,59.9 Q59.0,57.7 61.4,58.9 M64.4,60.6 Q66.6,62.7 68.4,64.9 M70.8,66.4 Q71.7,66.2 72.5,65.7"
+        android:strokeColor="#5FA8FF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2.0" />
+
+    <!-- Shaped Target / Custom solid curve -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M35.5,58.7 C40.2,57.3 43.8,52.3 48.8,55.7 C53.8,59.0 56.8,53.3 61.8,51.3 C66.8,49.3 69,56.3 72.5,57.3"
+        android:strokeColor="#FF8A1F"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="2.7" />
+
+    <!-- Active harmonic tuning node -->
+    <path
+        android:fillAlpha="0.35"
+        android:fillColor="#FF8A1F"
+        android:pathData="M58.2,51.3 a3.6,3.6 0 1,0 7.2,0 a3.6,3.6 0 1,0 -7.2,0" />
+    <path
+        android:fillColor="#FAFAF9"
+        android:pathData="M59.3,51.3 a2.5,2.5 0 1,0 5.0,0 a2.5,2.5 0 1,0 -5.0,0"
+        android:strokeColor="#FF8A1F"
+        android:strokeWidth="1.05" />
+
+    <!-- Secondary reference dot on blue curve -->
+    <path
+        android:fillColor="#5FA8FF"
+        android:pathData="M47.6,67.7 a1.4,1.4 0 1,0 2.8,0 a1.4,1.4 0 1,0 -2.8,0"
+        android:strokeColor="#0C0A09"
+        android:strokeWidth="0.55" />
+    </group>
+</vector>

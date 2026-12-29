@@ -1,0 +1,40 @@
+HeadphonesShape PEQ makes it easy to improve the sound of your headphones and save your EQ directly onto a supported USB-C DAC.
+
+Start in seconds with Simple mode, or switch to Expert (PEQ) whenever you want full parametric control. On DACs with onboard memory, your tuning stays inside the DAC when you plug it into a laptop, tablet, console, or another phone.
+
+SIMPLE FOR EVERYONE, POWERFUL WHEN YOU WANT IT
+- Built-in OPRA headphone catalog (6,200+ models, 12,500+ ready presets, CC BY-SA 4.0): works offline out of the box, with optional catalog refresh online.
+- Simple mode: pick your headphones, apply a ready EQ preset or simulate how another headphone model sounds, and shape Bass, Vocals, and Air with effortless sliders.
+- Expert (PEQ) mode: switch between a 5–32 band graphic Mixer and Precision PEQ (frequency, gain, Q, filter types, XY/Hz/dB chart drag, and 48 kHz Nyquist check) with automatic headroom protection.
+- Preamp-matched A/B listening & RAM preview: preamp-matched A/B bypass removes loudness jumps, with live volatile RAM preview without flash writes on TRN Black Pearl, MOONDROP Position, CrinEar Protocol Micro, and Truthear KEYX.
+- Profiles & DAC sync: save your favorite headphone tunings together with DAC settings (filters, gain, output class, balance) and switch them in one tap.
+- Offline export & FR import: edit EQ without a DAC attached, export presets to Equalizer APO, Wavelet, GraphicEQ (.txt), PipeWire / EasyEffects (.json), and RBJ Biquad SOS, and import local FR measurements (squig.link / REW CSV, GraphicEQ.txt, ASR CSV/XLSX).
+- Available in English, Polish, and Simplified Chinese.
+
+39 SUPPORTED USB-C DAC PROFILES
+Directly tested and verified by the author (2 models):
+- MOONDROP Position (8-band PEQ, RAM A/B slots, Global/Mic Gain)
+- TRN Black Pearl (10-band PEQ, LP/HP filters, RAM A/B, full DAC controls)
+
+Additional 37 profiles from the open Contour protocol database (not personally tested by the author; controls and write access depend on model and USB mode):
+- FiiO / JadeAudio: KA15, K13 R2R, JA11, JIEZI, Air Link
+- SnowSky: Melody, Tiny A, RETRO NANO (wired USB)
+- TANCHJIM: SPACE Pro, SPACE II, STARGATE II
+- CrinEar: Protocol Max, Protocol Micro
+- MOONDROP: Dawn Pro 2, FreeDSP Mini, Echo-A, MAY, DUSK-SP, CHU II DSP
+- iBasso DC04 Ultra, Fosi Audio DS3 (up to 32 bands), AFUL EMBER-01, MUSE HiFi U3
+- Kiwi Ears: Allegro Mini, AD1, AD1 Pro
+- JCally: JM12, JM98MAX2, PJ3
+- BGVP: MX1, MX1 Pro · EPZ: TP35 Pro, TP65
+- Truthear KEYX, LETSHUOER LC01, NiceHCK Octave, TTGK Hi-MAX
+
+FREE & OPTIONAL PRO LIFETIME (IN-APP PURCHASE)
+- Free: full DSP & OPRA catalog, unlimited auditioning & USB-C DAC control/writing (where supported), 1 saved custom profile, 1 headphone in MY. Zero ads.
+- Pro Lifetime (optional one-time purchase, no subscription): unlimited saved profiles, unlimited MY headphones, multi-format export (APO, Wavelet, GraphicEQ, EasyEffects, RBJ SOS), and full JSON library backup/restore.
+
+PRIVACY & OPEN SOURCE
+- Zero ads, zero accounts, zero analytics or tracking SDKs.
+- Apache 2.0 open-source license. Local editing, bundled OPRA presets, local FR import, and USB DAC tuning work offline; internet is used only when refreshing the OPRA catalog or for optional Google Play Billing.
+
+Website & interactive browser demo: https://innovibe.pl/en/headphonesshape-peq/
+Source code & device records: https://github.com/tom3k5/headphonesshape-peq

@@ -1,0 +1,5 @@
+v1.0.0 (100) — Podgląd RAM, dopasowanie A/B i poprawki UAT.
+- Podgląd w pamięci RAM na potwierdzonych DAC-ach (TRN Black Pearl, Protocol Micro, Truthear KEYX, MOONDROP Position) z dokładnym statusem NA DAC-U.
+- Wyrównane głośnością porównanie A/B oraz weryfikowane czyszczenie płaskiego EQ po resecie WalkPlay.
+- Pełny reset profilu przy zmianie słuchawek, edycja wykresu na drafcie, skalowanie Siły dla Barwy i czysta zamiana nazwy barwy.
+- Krótsze znaczniki sesji bez ucinania w nagłówku.

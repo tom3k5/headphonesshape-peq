@@ -1,0 +1,106 @@
+{
+  "id": "jcally-pj3",
+  "name": "JCALLY PJ3",
+  "shortName": "PJ3",
+  "productName": "KT0231H HIFI Audio",
+  "vendor": "JCALLY",
+  "status": "beta",
+  "family": "ktmicro",
+  "usb": {
+    "vid": "0x31B2",
+    "pid": "0x1132",
+    "productName": "KT0231H HIFI Audio",
+    "hidInterface": 3,
+    "matchByName": true,
+    "filterByProductName": true,
+    "nameAliases": [],
+    "recognisedBy": "findDevice",
+    "listOrder": 100,
+    "notes": [
+      "Imported from upstream Contour beta (issue #96, chip KT0231H): six bands at registers 0x35-0x40, EQ switch at 0x34, write ack 0x4F.",
+      "Beta device record: hardwareVerified stays false in release builds until confirmed on hardware."
+    ]
+  },
+  "driver": {
+    "reportId": 75,
+    "payloadBytes": 10,
+    "readOp": "0x52",
+    "bandRegisters": {
+      "base": "0x35",
+      "perBand": 2,
+      "layout": ["gainFrequency", "qType"]
+    },
+    "writeAck": 79,
+    "eqEnableRegister": "0x34",
+    "eqEnableOn": 3,
+    "eqEnableOff": 2,
+    "saveCommand": "0x53",
+    "digitalGainRegister": "0x66",
+    "globalGainRegister": "0x3B",
+    "reconnectAfterSave": true,
+    "eqEnableStatusBytes": true,
+    "sendTurnsEqOn": true,
+    "eqSwitchBit": true
+  },
+  "peq": {
+    "bands": 6,
+    "fixedBandCount": true,
+    "freqHz": [20, 20000],
+    "gainDb": [-12, 12],
+    "q": [0.2, 10],
+    "types": {
+      "PEAK": 0,
+      "LOW_SHELF": 3,
+      "HIGH_SHELF": 4
+    },
+    "heldTypes": {},
+    "shelfGainDb": [-6, 6],
+    "shelfQ": [0.7, 1.0],
+    "shelfQScale": 1,
+    "shelfForm": "q",
+    "designRateHz": 24000,
+    "assumedStreamHz": 48000
+  },
+  "preamp": {
+    "present": false,
+    "db": null,
+    "step": null,
+    "wholeDb": null,
+    "registerOffsetDb": null
+  },
+  "slots": {
+    "user": ["Custom"],
+    "bypass": "EQ switch, register 0x34 bit 0",
+    "names": "none"
+  },
+  "reset": {
+    "offered": false,
+    "src": "Upstream Contour beta template (issue #96): no verified reset command."
+  },
+  "hwVolume": {
+    "inScope": false
+  },
+  "tested": {
+    "date": "2026-12-14",
+    "firmware": "unknown",
+    "contour": "beta",
+    "rangesAccepted": {
+      "result": "not-run",
+      "note": "Imported from upstream Contour beta (issue #96); full range unverified."
+    },
+    "acoustic": {
+      "result": "not-run",
+      "note": "Playback has not been measured."
+    },
+    "persistence": {
+      "result": "not-run",
+      "note": "One PEAK write retained after replug in issue #96; automatic restart unconfirmed."
+    },
+    "settings": {
+      "result": "not-run",
+      "note": "EQ switch register 0x34 read as 1; standalone switch write unconfirmed."
+    },
+    "beyondVendor": "",
+    "runs": []
+  }
+}
