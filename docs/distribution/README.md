@@ -25,7 +25,7 @@ Located at `fastlane/metadata/android/{en-US,pl-PL,zh-CN}/`:
 
 - Text limits verified (`title.txt <= 30`, `short_description.txt <= 80`, `full_description.txt <= 4000`, `changelogs/100.txt <= 500`).
 - Store graphics in `fastlane/metadata/android/{en-US,pl-PL,zh-CN}/images/`:
-  - `icon.png` (`512x512` 32-bit PNG in `en-US/images/`, matching the centered adaptive launcher icon)
+  - `icon.png` (`512x512` 32-bit PNG in `{en-US,pl-PL,zh-CN}/images/`, matching the centered adaptive launcher icon)
   - `featureGraphic.png` (`1024x500` localized PNG — Play Console banner & F-Droid showcase)
   - `phoneScreenshots/*.png` (localized `1080×1920` captures: `1.png` Expert 10-band Mixer on TRN Black Pearl with `EW300 → 7Hz Zero 2`, `2.png` Simple Mode with Tone Tilt, `3.png` Connected Headphones picker with pinned `Flat (no OPRA)` and `MY` switcher, `4.png` TRN Black Pearl `FW 0.6` hardware settings)
 

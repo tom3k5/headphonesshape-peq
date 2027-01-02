@@ -14,7 +14,7 @@ Copyright 2024 Jerome O'Flaherty, licensed under the 0BSD licence.
 The app contains libraries from Android Jetpack (AndroidX) and Kotlin, licensed under the Apache License,
 Version 2.0.
 
-This OPRA development build includes the OPRA catalogue and logo. OPRA data is licensed under
+HeadphonesShape PEQ includes the OPRA catalogue and logo. OPRA data is licensed under
 CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). The bundled database file is
 gzip-compressed. Source: https://github.com/opra-project/OPRA. Catalog: https://innovibe.pl/opra/.
 

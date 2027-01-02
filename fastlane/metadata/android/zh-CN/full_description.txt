@@ -28,9 +28,9 @@ HeadphonesShape PEQ 让您轻松优化耳机音色，并将均衡器设置直接
 - BGVP：MX1、MX1 Pro · EPZ：TP35 Pro、TP65
 - Truthear KEYX、LETSHUOER LC01、NiceHCK Octave、TTGK Hi-MAX
 
-免费版与可选 Pro Lifetime（应用内购买）
-- 免费版：完整 DSP 引擎与内置 OPRA 预设库、无限试听与支持设备的 USB-C DAC 控制/写入、1 个自定义配置、1 款“我的”耳机。零广告。
-- Pro Lifetime（可选一次性买断，无订阅）：无限自定义配置、无限“我的”耳机列表、多格式导出（APO、Wavelet、GraphicEQ、EasyEffects、RBJ SOS）以及完整 JSON 库备份与恢复。
+F-DROID / FOSS 开源构建：
+- 全部功能均已解锁，不含应用内购买、Google Play Billing 或广告（包含无限配置、无限“我的”耳机、多格式导出与 JSON 备份/恢复）。
+- 在 Google Play 上以免费版（完整 DSP 引擎、1 个自定义配置、1 款“我的”耳机）+ 可选一次性买断 Pro Lifetime（无订阅）形式发布。
 
 隐私与开源
 - 零广告、无需注册账号、零遥测与分析 SDK。

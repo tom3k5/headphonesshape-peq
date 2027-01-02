@@ -12,8 +12,8 @@ Please do not send unverified write commands to hardware. A DAC you add manually
 
 ## Code
 
-- Two modules: `android/core` is pure Kotlin/JVM (model, DSP, AutoEQ catalog/targets, codecs, device protocols, no Android dependencies); `android/app` is the Jetpack Compose Android app. No Kotlin Multiplatform, no NDK.
-- Verification checks: `cd android && ./wsl-build.sh :core:test :app:testDebugUnitTest :app:lintDebug :app:lintRelease`.
+- Two modules: `android/core` is pure Kotlin/JVM (model, DSP, OPRA catalog / AutoEQ solver, codecs, device protocols, no Android dependencies); `android/app` is the Jetpack Compose Android app. No Kotlin Multiplatform, no NDK.
+- Verification checks: `cd android && ./wsl-build.sh :core:test :app:testDebugUnitTest :app:testPlayUnitTest :app:lintDebug :app:lintRelease :app:lintPlay`.
 - Device safety: writes to a DAC occur only on explicit user action, every EQ write is verified by read-back, and frames follow documented hardware protocols.
 - Code from other projects must have a licence compatible with Apache-2.0. Document it in `THIRD_PARTY_NOTICES.md` and `NOTICE`.
 

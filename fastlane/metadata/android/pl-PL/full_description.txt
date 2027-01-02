@@ -28,9 +28,9 @@ Dodatkowe 37 profili z otwartej bazy protokołów Contour (nietestowane osobiśc
 - BGVP: MX1, MX1 Pro · EPZ: TP35 Pro, TP65
 - Truthear KEYX, LETSHUOER LC01, NiceHCK Octave, TTGK Hi-MAX
 
-WERSJA FREE I OPCJONALNY ZAKUP PRO LIFETIME
-- Free: pełny silnik DSP, baza OPRA, odsłuch bez limitu i sterowanie/zapis DAC USB-C (gdzie obsługiwane), 1 własny profil oraz 1 słuchawka w MOJE. Zero reklam.
-- Pro Lifetime (opcjonalny jednorazowy zakup w aplikacji, bez subskrypcji): nielimitowane profile, nielimitowana lista MOJE, eksport w wielu formatach (APO, Wavelet, GraphicEQ, EasyEffects, RBJ SOS) oraz pełna kopia zapasowa i przywracanie biblioteki JSON.
+WERSJA F-DROID / FOSS (KOD ŹRÓDŁOWY):
+- Wszystkie funkcje są odblokowane bez zakupów w aplikacji, bez Google Play Billing i bez reklam (nielimitowane profile, nielimitowana lista MOJE, eksport wieloformatowy i kopia JSON).
+- W Google Play aplikacja jest dostępna jako Free (pełny silnik DSP, 1 własny profil, 1 słuchawka w MOJE) z opcjonalnym jednorazowym zakupem Pro Lifetime (bez subskrypcji).
 
 PRYWATNOŚĆ I OTWARTY KOD
 - Zero reklam, zero kont użytkowników, zero analityki i trackerów.

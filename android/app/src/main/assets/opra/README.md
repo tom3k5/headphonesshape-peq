@@ -1,10 +1,10 @@
 # OPRA catalog snapshot
 
 `database_v1.jsonl.gz` is `gzip -n -9` of OPRA `database_v1.jsonl` at commit
-`0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865`.
+`65bd1a0bb05c81f56f26cece3bb63324c730a5f5`.
 
-SHA-256 raw: `5c4cf9e2f71c696bf4fc5b4d1a46c57f31c6d0041552c2146fcd1413596fd210`
-SHA-256 gzip: `6252612840183df2bae2809aae455929d657f47d9867f03bd976663daffd0afe`
+SHA-256 raw: `789da83e4d5680bd8b3790b067cc3daab06a54768f5018ad0f5f230037a6b17b`
+SHA-256 gzip: `51a50368c60364e8e9be518b34538c83dc28dbbbd46b4c19026a4114afece1be`
 
 License: Creative Commons Attribution-ShareAlike 4.0
 https://creativecommons.org/licenses/by-sa/4.0/

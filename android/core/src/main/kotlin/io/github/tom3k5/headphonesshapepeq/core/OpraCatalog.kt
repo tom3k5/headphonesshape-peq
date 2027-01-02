@@ -15,10 +15,10 @@ import kotlinx.serialization.json.jsonObject
  * Each line is one `vendor`, `product`, or `eq` record joined later by `product_id`.
  * The 12 MB file is parsed line by line; the JSON tree of the whole file is never kept.
  *
- * Dataset: OPRA, CC BY-SA 4.0. Snapshot pin: commit `0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865`.
+ * Dataset: OPRA, CC BY-SA 4.0. Snapshot pin: commit `65bd1a0bb05c81f56f26cece3bb63324c730a5f5`.
  */
 object OpraCatalog {
-    const val PINNED_COMMIT = "0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865"
+    const val PINNED_COMMIT = "65bd1a0bb05c81f56f26cece3bb63324c730a5f5"
     const val DATABASE_FILE = "database_v1.jsonl"
     val BUTTERWORTH_Q: Double = sqrt(0.5)
     val SCHEMA_SLOPES = setOf(6, 12, 18, 24, 30, 36)

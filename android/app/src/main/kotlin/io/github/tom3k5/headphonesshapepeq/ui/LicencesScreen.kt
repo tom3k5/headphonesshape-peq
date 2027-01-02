@@ -177,7 +177,7 @@ fun LicencesScreen(onClose: () -> Unit) {
                         ) {
                             AboutMetaPill("v$version", accent = true)
                             AboutMetaPill("Apache-2.0")
-                            AboutMetaPill("© 2026 tom3k5")
+                            AboutMetaPill("© 2026–2027 tom3k5")
                         }
                         Text(
                             text = stringResource(R.string.licences_about, version),

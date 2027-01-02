@@ -28,9 +28,9 @@ Additional 37 profiles from the open Contour protocol database (not personally t
 - BGVP: MX1, MX1 Pro · EPZ: TP35 Pro, TP65
 - Truthear KEYX, LETSHUOER LC01, NiceHCK Octave, TTGK Hi-MAX
 
-FREE & OPTIONAL PRO LIFETIME (IN-APP PURCHASE)
-- Free: full DSP & OPRA catalog, unlimited auditioning & USB-C DAC control/writing (where supported), 1 saved custom profile, 1 headphone in MY. Zero ads.
-- Pro Lifetime (optional one-time purchase, no subscription): unlimited saved profiles, unlimited MY headphones, multi-format export (APO, Wavelet, GraphicEQ, EasyEffects, RBJ SOS), and full JSON library backup/restore.
+F-Droid / FOSS source build:
+- All features are unlocked with zero in-app purchases, zero Google Play Billing, and zero ads (multi-format export, unlimited profiles, unlimited MY headphones, and JSON backup/restore included).
+- On Google Play, the app is distributed as Free (full DSP engine, 1 saved profile, 1 headphone in MY) with an optional one-time Pro Lifetime upgrade (no subscription).
 
 PRIVACY & OPEN SOURCE
 - Zero ads, zero accounts, zero analytics or tracking SDKs.

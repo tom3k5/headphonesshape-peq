@@ -134,13 +134,13 @@ Formulas, formats, reference data, and design inspirations (no external GPL/inco
 - Audio EQ Cookbook by Robert Bristow-Johnson: the biquad formulas for the response graph and normalized Second-Order Sections (`SOS`) export.
 - The Equalizer APO / AutoEQ parametric text format: HeadphonesShape PEQ reads and writes it with its own parser (`TextCodecs.kt`).
 - OPRA (Open Profiles for Revealing Audio), CC BY-SA 4.0 (`https://creativecommons.org/licenses/by-sa/4.0/`):
-  the OPRA development build reads parametric EQ presets from the OPRA catalogue. The bundled snapshot is
-  `database_v1.jsonl` at commit `0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865`, stored gzip-compressed
+  HeadphonesShape PEQ reads parametric EQ presets from the OPRA catalogue. The bundled snapshot is
+  `database_v1.jsonl` at commit `65bd1a0bb05c81f56f26cece3bb63324c730a5f5`, stored gzip-compressed
   (`gzip -n -9`). Attribution belongs to the OPRA project and to each preset author (`oratory1990`, `AutoEQ`,
   `Rtings/AutoEQ`). Catalog page: `https://innovibe.pl/opra/`. The logo is `images/opra_logo.png` from the
   same OPRA snapshot, used with attribution in the catalogue browser. Upstream: `https://github.com/opra-project/OPRA`.
 - AutoEq software (`https://github.com/jaakkopasanen/AutoEq`, MIT License) is not bundled as application code.
-  The OPRA build does not fetch AutoEq at runtime. Test fixtures from its repository retain their source
+  HeadphonesShape PEQ does not fetch AutoEq at runtime. Test fixtures from its repository retain their source
   information in the fixture README. The software license alone does not establish rights for every measurement
   or target curve. Review the underlying data rights before redistributing those fixtures.
 - Test fixtures in `android/core/src/test/resources/txt/`: synthetic and public AutoEQ/APO/squig.link sample profiles used strictly for unit-testing parsers and export codecs.
@@ -166,7 +166,7 @@ Formulas, formats, reference data, and design inspirations (no external GPL/inco
 - The launcher icon and most graphics are drawn in code or as vector resources in this repo, under the
   project's Apache License 2.0.
 - OPRA logo: `android/app/src/main/res/drawable-nodpi/opra_logo.png`, from the OPRA project
-  (`images/opra_logo.png` at commit `0b88ecd4e2bef7cf69fd5d50f1d06fb586c10865`). Shown in the catalogue
+  (`images/opra_logo.png` at commit `65bd1a0bb05c81f56f26cece3bb63324c730a5f5`). Shown in the catalogue
   browser with the CC BY-SA 4.0 attribution.
 
 ## 4. Build and test tools (not inside the app)
